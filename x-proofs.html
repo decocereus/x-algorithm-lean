@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X For You · 37 illustrated Lean proofs</title>
+<style>
+:root{color-scheme:light dark;--fg:var(--foreground,CanvasText);--bg:var(--background,Canvas);--soft:color-mix(in srgb,var(--fg) 68%,var(--bg));--rule:color-mix(in srgb,var(--fg) 14%,transparent);--wash:color-mix(in srgb,var(--fg) 6%,transparent);--one:var(--chart-1,light-dark(#2455cb,#749aff));--two:var(--chart-2,light-dark(#008a78,#55c8ac));--low:var(--destructive,light-dark(#c84930,#ff9274));--blue:color-mix(in srgb,var(--one) 70%,var(--fg));--teal:color-mix(in srgb,var(--two) 70%,var(--fg));--red:color-mix(in srgb,var(--low) 70%,var(--fg))}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 var(--font-sans,system-ui);font-variant-numeric:tabular-nums;color:var(--fg)}main{max-width:820px;margin:auto;container-type:inline-size}body.alone{padding:clamp(12px,4vw,48px)}
+button,select,input{color:inherit;font:inherit;accent-color:var(--one);cursor:pointer}
+button,select{border:1px solid var(--rule);border-radius:8px;background:transparent;padding:7px 11px;min-height:38px}
+button:disabled{opacity:.4;cursor:default}
+button:hover:enabled,select:hover{background:var(--wash)}
+option,optgroup{background:var(--bg);color:var(--fg)}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:color-mix(in srgb,var(--one) 13%,transparent);color:var(--blue);border-color:color-mix(in srgb,var(--one) 55%,transparent);font-weight:600}
+:focus-visible{outline:2px solid var(--one);outline-offset:3px}
+h1,p,figure{margin:0}
+.flex,.nav,.mast,.controlhead,.foot,.label,.path,.tabs,.links{display:flex;align-items:center;gap:8px}
+.mast,.controlhead,.foot,.label{justify-content:space-between}
+.mast,.foot,.quiet,.cap{font-size:12px;color:var(--soft)}
+.mast{padding:5px 0 10px}
+.mast b{font-weight:600;color:var(--fg)}
+.nav select{min-width:0;flex:1;font-weight:550;max-width:100%}
+.nav button{display:flex;align-items:center;justify-content:center;gap:7px}
+.nav svg{width:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#next:not(:disabled){border-color:transparent;color:var(--primary-foreground,light-dark(white,#081321));background:var(--primary,var(--one))}
+#next:not(:disabled):hover{filter:brightness(1.1)}
+#rail{display:flex;gap:5px;margin:11px 0 21px}
+#rail div{display:flex;gap:2px;flex:var(--count)}
+#rail i{background:var(--rule);height:3px;flex:1;border-radius:2px}
+#rail i.here{background:var(--one)}
+#rail i.seen{background:color-mix(in srgb,var(--one) 45%,transparent)}
+h1{font-size:clamp(22px,4cqw,29px);letter-spacing:-.035em;font-weight:630;line-height:1.16;text-wrap:balance;margin-bottom:8px}
+#explain{font-size:15px;line-height:1.48;max-width:74ch;text-wrap:pretty}
+#figure{margin:20px 0 15px}
+#answer{display:flex;align-items:baseline;gap:5px 15px;flex-wrap:wrap;padding:11px 0;border-block:1px solid var(--rule)}
+#answer strong{font-size:16px;letter-spacing:-.02em;font-weight:630}
+#answer span{font-size:13px;color:var(--soft)}
+#controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px 22px;align-items:center;margin:17px 0}
+#controls:empty{display:none}
+.controlhead{margin-bottom:4px;font-size:13px;font-weight:500}
+output{font-weight:620;color:var(--blue)}
+input[type=range]{margin:3px 0;width:100%;display:block}
+.check{display:flex;gap:9px;align-items:center;font-size:14px;cursor:pointer;min-height:38px}
+input[type=checkbox]{appearance:none;position:relative;flex:none;width:34px;height:20px;background:var(--soft);margin:0;border-radius:20px}
+input[type=checkbox]:checked{background:var(--one)}
+input[type=checkbox]:before{content:'';position:absolute;background:var(--bg);width:14px;height:14px;left:3px;top:3px;border-radius:50%;transition:transform .17s}
+input[type=checkbox]:checked:before{transform:translateX(14px)}
+.tabs{gap:5px;flex-wrap:wrap}
+.tabs button{font-size:13px;min-height:34px;padding:5px 11px}
+#creator{padding:12px 15px;border-radius:9px;background:var(--wash);text-wrap:pretty}
+#creator b{display:block;font-size:12px;font-weight:600;color:var(--blue);margin-bottom:4px}
+.foot{margin-top:14px;flex-wrap:wrap}
+details{min-width:0}
+summary{cursor:pointer;font-size:13px;list-style-position:inside}
+#inspect[open]{flex-basis:100%;order:2}
+#inspect[open] summary{color:var(--fg)}
+#inspect #why{font-size:14px;color:var(--fg)}#technical{margin-top:10px}#inspect p{max-width:75ch;margin-top:10px;font-size:13px}
+pre{font:12px/1.6 var(--font-mono,ui-monospace,monospace);white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;color:var(--fg);background:var(--wash);border-radius:8px}
+.links{flex-wrap:wrap;gap:8px 15px;margin:10px 0}
+a{color:var(--blue);text-underline-offset:3px}
+.rank{display:grid;grid-template-columns:26% minmax(0,1fr) 26%;--height:66px}
+.rank>div:last-child{text-align:right}
+.cap{display:flex;align-items:center;height:30px;line-height:1.15}
+.rank>div:last-child .cap{justify-content:flex-end}
+.rank .mid .cap{justify-content:center;text-align:center}
+.rank svg{width:100%;display:block;overflow:visible}
+.person{height:var(--height);display:flex;gap:10px;align-items:center}
+.rank>div:last-child .person{flex-direction:row-reverse}
+.person i{font:12px var(--font-mono,monospace);color:var(--soft);width:17px}
+.person b{font-size:20px;letter-spacing:-.025em;line-height:1.15;display:block;font-weight:550}
+.person .name{font-size:13px;font-weight:500}
+.person .face{display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:color-mix(in srgb,var(--c) 14%,transparent);color:color-mix(in srgb,var(--c) 65%,var(--fg));font-size:13px;font-weight:600}
+.person.key b{color:var(--blue);font-weight:650}
+.bars{display:grid;gap:14px}
+.label{align-items:baseline;font-size:14px}
+.label strong{font-size:16px;font-weight:600}
+.track{margin-top:5px;height:14px;background:var(--wash);border-radius:3px;position:relative}
+.fill{height:100%;position:absolute;border-radius:3px;background:var(--c)}
+.zero{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--soft)}
+.bars .cap{height:auto;justify-content:space-between}
+.path{gap:5px;margin:14px 0;align-items:stretch}
+.step{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0;padding:13px 8px;border-radius:9px;text-align:center;line-height:1.3;background:color-mix(in srgb,var(--c) 9%,transparent)}
+.step strong{font-size:17px;color:color-mix(in srgb,var(--c) 66%,var(--fg));overflow-wrap:anywhere;letter-spacing:-.015em;font-weight:620}
+.step span{font-size:12px}
+.arrow{align-self:center;color:var(--soft)}
+.table{display:grid}
+.line{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.line:last-child{border:0}.line:first-child{font-size:12px;color:var(--soft);padding:0 0 8px}
+.line>:first-child{text-align:left}.line>:last-child{text-align:right}
+.line b{font-weight:600}
+.good{color:var(--teal)}.bad{color:var(--red)}.blue{color:var(--blue)}
+.dots{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-top:12px}
+.dots i{height:13px;border-radius:3px;background:var(--rule)}
+.dots i.kept{background:var(--one)}
+.dots i.cut{background:repeating-linear-gradient(120deg,var(--soft) 0 2px,transparent 2px 4px)}
+#matrix{display:grid;grid-template-columns:1.2fr repeat(4,1fr);gap:5px;text-align:center;align-items:center;font-size:12px}
+#matrix span{color:var(--soft)}#matrix span:nth-child(5n+1){text-align:left}
+#matrix b{padding:10px 0;border-radius:5px;background:var(--wash);font-size:16px;font-weight:500}
+#matrix b.read{background:color-mix(in srgb,var(--one) 14%,transparent);color:var(--blue)}
+#matrix b.focus{outline:2px solid var(--one);outline-offset:-2px}
+@container(max-width:640px){
+ .person .face{display:none}.rank{grid-template-columns:29% minmax(0,1fr) 29%}
+ .person{gap:5px}.person b{font-size:18px}.step strong{font-size:15px}
+ #explain{font-size:14px}.path{gap:4px}.step{padding:12px 5px}
+ .nav button span{display:none}
+ .nav button{padding:8px}.nav select{font-size:13px}
+}
+@container(max-width:440px){
+ .person i{display:none}.person .name{font-size:12px}.person b{font-size:16px}
+ .rank{grid-template-columns:31% minmax(0,1fr) 31%;--height:58px}
+ .step span{font-size:11px}.step strong{font-size:14px}
+ .path.four{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .path.four .arrow{display:none}
+ #figure{margin:16px 0 12px}#controls{gap:9px;margin:12px 0}
+ #rail{margin-bottom:15px}#answer{display:grid}
+ .line{font-size:13px;gap:5px}.label{font-size:13px}
+ .mast{font-size:11px}.foot{align-items:start}.tabs button{padding:5px 9px}
+}
+@media(pointer:coarse){button,select,.tabs button,.check{min-height:44px}input[type=range]{min-height:29px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="alone">
+<main>
+<div class="mast"><b id="category"></b><span id="count"></span></div>
+<nav class="nav" aria-label="Proof navigation">
+<button id="prev" aria-label="Previous proof"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5"/></svg><span>Back</span></button>
+<select id="jump" aria-label="Jump to any of the 37 proofs"></select>
+<button id="next" aria-label="Next proof"><span>Next</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5"/></svg></button>
+</nav>
+<div id="rail" aria-hidden="true"></div>
+<section aria-labelledby="title">
+<h1 id="title" aria-live="polite"></h1>
+<p id="explain"></p>
+<figure id="figure" aria-labelledby="title"></figure>
+<div id="answer" aria-live="polite" aria-atomic="true"></div>
+<div id="controls"></div>
+<div id="creator"><b>For creators</b><span id="lesson"></span></div>
+</section>
+<div class="foot"><span>Example inputs · Published defaults · Dec 2026</span>
+<details id="inspect"><summary>Why it works</summary>
+<p id="why"></p><p id="kind"></p><details id="technical"><summary>Lean code</summary><pre id="lean"></pre></details><div id="sources" class="links"></div>
+<p>Lean checks the rule in a mathematical model. Moving the controls runs that model in JavaScript. Scores belong to one viewer and one ranking step. They cannot predict impressions or follower growth.</p>
+</details></div>
+</main>
+<script>
+'use strict';
+const proofs={"isolated": {"text": "theorem isolated (start i j : Nat) (_hi : start ≤ i) (hj : start ≤ j) (hne : i ≠ j) :\n    visibleKey start i j = false := by simp [visibleKey, Nat.not_lt.mpr hj, hne]", "line": 14}, "audience_reversal": {"text": "theorem audience_reversal :\n    dot [1,0] [1,0] > dot [1,0] [0,1] ∧\n    dot [0,1] [1,0] < dot [0,1] [0,1] := by simp [dot]; grind", "line": 20}, "discovery_default": {"text": "theorem discovery_default (c : Context) (h : c.follows = false) (a p r t : Bool) :\n    passesKind c a false p r t = original c := by\n  simp [passesKind, original, h]\n  grind", "line": 38}, "missing_ancestors": {"text": "theorem missing_ancestors (c : Context) (h : c.reply = true) (e p r t : Bool) :\n    passesKind c false e p r t = false := by simp [passesKind, h]", "line": 43}, "reply_exception": {"text": "theorem reply_exception :\n    passesKind {follows := false, reply := true} true true true true true = true := by rfl", "line": 46}, "cached": {"text": "theorem cached (c : Context) (p q : Heads) (s : Rat) :\n    base c p (some s) = base c q (some s) := rfl", "line": 128}, "offset_order": {"text": "theorem offset_order (x y : Rat) (h : x < y) : offset x < offset y := by\n  unfold offset\n  split <;> split <;> grind", "line": 131}, "reply_gain": {"text": "theorem reply_gain (c : Context) (p : Heads) (d : Rat) :\n    raw c {p with reply := p.reply + d} = raw c p + replyWeight c * d := by\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 135}, "mutual_scope": {"text": "theorem mutual_scope (c : Context) :\n    replyWeight c = 20 ↔ original c && c.follows && c.followsBack := by\n  unfold replyWeight\n  split <;> grind", "line": 140}, "masked_reply": {"text": "theorem masked_reply (c : Context) (p : Heads) (d : Rat) (s k : Bool) :\n    raw c (mask {p with reply := d} true s k) = raw c (mask p true s k) := rfl", "line": 145}, "like_gain": {"text": "theorem like_gain (c : Context) (p : Heads) (d : Rat) :\n    raw c {p with favorite := p.favorite + d} = raw c p + 0.708 * d := by\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 148}, "negative_tradeoff": {"text": "theorem negative_tradeoff (c : Context) (p : Heads) (likes reports : Rat) :\n    raw c p < raw c {p with favorite := p.favorite + likes, report := p.report + reports}\n      ↔ 234 * reports < 0.708 * likes := by\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 153}, "more_likes_lower_score": {"text": "theorem more_likes_lower_score (c : Context) (p : Heads) :\n    base c {p with favorite := p.favorite + 0.01, not_interested := p.not_interested + 0.0002} none\n      < base c p none := by\n  apply offset_order\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 159}, "link_gain": {"text": "theorem link_gain (c : Context) (p : Heads) (d : Rat) :\n    raw c {p with open_link := p.open_link + d} = raw c p + 0.2 * d := by\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 166}, "open_gain": {"text": "theorem open_gain (c : Context) (p : Heads) (d : Rat) :\n    raw c {p with video_open := p.video_open + d} =\n    raw c p + 0.005 * d * p.home_video_continuation_secs := by\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 171}, "profile_gain": {"text": "theorem profile_gain (c : Context) (p : Heads) (d : Rat) :\n    raw c {p with profile_click := p.profile_click + d} =\n    raw c p + 0.01 * d * p.home_profile_visit_secs := by\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 177}, "completion_neutral": {"text": "theorem completion_neutral (c : Context) (p : Heads) (d : Rat) :\n    raw c {p with completion := d} = raw c p := by\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 183}, "centered_gap": {"text": "theorem centered_gap (x y mean : Rat) :\n    0.000225 * (x - mean) - 0.000225 * (y - mean) = 0.000225 * (x - y) := by grind", "line": 188}, "cold_limits": {"text": "theorem cold_limits (c : Context) (f a v : Nat) (b d l : Bool)\n    (h : coldEligible c f a v b d l = true) :\n    original c = true ∧ f ≤ 50000 ∧ a ≤ 7200 ∧ v < 200 := by\n  simp [coldEligible] at h\n  grind", "line": 197}, "cold_boundary": {"text": "theorem cold_boundary :\n    coldEligible {} 50000 7200 199 true true true = true ∧\n    coldEligible {} 50000 7200 200 true true true = false ∧\n    coldEligible {} 5 1 1 true false true = false := by decide", "line": 203}, "lift_bound": {"text": "theorem lift_bound (s t : Rat) :\n    s ≤ lift s (some t) ∧ t ≤ lift s (some t) := by\n  simp [lift, Rat.max_def]\n  grind", "line": 210}, "first_three": {"text": "theorem first_three :\n    diversity 0 = 1 ∧ diversity 1 = 0.625 ∧ diversity 2 = 0.4375 := by\n  unfold diversity\n  grind", "line": 218}, "decay": {"text": "theorem decay (k : Nat) :\n    0.25 < diversity (k+1) ∧ diversity (k+1) < diversity k := by\n  have hp : 0 < (0.5 : Rat)^k := Rat.pow_pos (by grind)\n  unfold diversity\n  rw [Rat.pow_succ]\n  grind", "line": 223}, "discovery_break_even": {"text": "theorem discovery_break_even (outside inside : Rat) (k : Nat) :\n    adjusted {follows := false} outside k > adjusted {} inside k ↔\n    3 * outside > 4 * inside := by\n  have h : 0 < diversity k := by\n    have hp : 0 < (0.5 : Rat)^k := Rat.pow_pos (by grind)\n    unfold diversity\n    grind\n  change outside * diversity k * 0.75 > inside * diversity k * 1 ↔ _\n  constructor\n  · intro hgt\n    apply Classical.byContradiction\n    intro hnot\n    have bad : 3 * outside ≤ 4 * inside := by grind\n    have := Rat.mul_le_mul_of_nonneg_right bad (Rat.le_of_lt h)\n    grind\n  · intro hgt\n    have := Rat.mul_lt_mul_of_pos_right hgt h\n    grind", "line": 235}, "different_author_can_win": {"text": "theorem different_author_can_win :\n    adjusted {} 1 1 < adjusted {} 0.7 0 ∧ adjusted {} 1 0 > adjusted {} 0.7 0 := by\n  simp only [adjusted, first_three.1, first_three.2.1]\n  change 1 * 0.625 * (1 : Rat) < 0.7 * 1 * 1 ∧ 1 * (1 : Rat) * 1 > 0.7 * 1 * 1\n  grind", "line": 254}, "dpp_contrast": {"text": "theorem dpp_contrast (q t : Rat) (h : 0.000001 < t*t) :\n    residual q 1 = 0 ∧ residual t 0 > 0.000001 ∧ residual q 1 < residual t 0 := by\n  unfold residual\n  grind", "line": 264}, "conversation_tie": {"text": "theorem conversation_tie (a : Rat) : replaceEarlier a a = false := by\n  simp [replaceEarlier]", "line": 273}, "convos_subset": {"text": "theorem convos_subset (xs : List Post) (p : Post) (h : p ∈ uniqueConvos xs) : p ∈ xs := by\n  induction xs with\n  | nil => simp [uniqueConvos] at h\n  | cons a xs ih =>\n    simp only [uniqueConvos, List.mem_cons, List.mem_filter] at h\n    exact List.mem_cons.mpr (h.imp_right fun k => ih k.1)", "line": 318}, "one_per_conversation": {"text": "theorem one_per_conversation (xs : List Post) :\n    ((uniqueConvos xs).map (·.conversation)).Nodup := by\n  induction xs with\n  | nil => simp [uniqueConvos]\n  | cons a xs ih =>\n    simp only [uniqueConvos, List.map_cons, List.nodup_cons]\n    constructor\n    · simp\n    · exact ih.sublist ((List.filter_sublist).map _)", "line": 325}, "must_qualify": {"text": "theorem must_qualify (v : Nat) (xs : List Post) (p : Post) (h : p ∈ feed v xs) :\n    p ∈ xs ∧ accept v p = true ∧ p.keepAfterRank = true ∧ p.visible = true := by\n  have hh := List.mem_filter.mp (convos_subset _ _ h)\n  have ht := List.mem_of_mem_take hh.1\n  unfold ordered at ht\n  have hp := List.mem_filter.mp ((List.mergeSort_perm _ _).mem_iff.mp ht)\n  exact ⟨(List.mem_filter.mp hp.1).1, (List.mem_filter.mp hp.1).2, hp.2, hh.2⟩", "line": 335}, "hard_gates": {"text": "theorem hard_gates (v : Nat) (xs : List Post) (p : Post) (h : p ∈ feed v xs) :\n    p.author ≠ v ∧ p.blockedOrMuted = false ∧\n    (∃ a, p.age = some a ∧ a ≤ 172800) ∧ (p.ctx.follows = false → original p.ctx = true) := by\n  have ha := (must_qualify v xs p h).2.1\n  cases he : p.age with\n  | none => simp [accept, he] at ha\n  | some a =>\n    simp [accept, he] at ha\n    refine ⟨by grind, by grind, ⟨a, rfl, by grind⟩, ?_⟩\n    intro hn\n    rw [discovery_default _ hn] at ha\n    grind", "line": 343}, "organic_limit": {"text": "theorem organic_limit (v : Nat) (xs : List Post) : (feed v xs).length ≤ 50 := by\n  have aux (ys : List Post) : (uniqueConvos ys).length ≤ ys.length := by\n    induction ys with\n    | nil => simp [uniqueConvos]\n    | cons y ys ih =>\n      simp only [uniqueConvos, List.length_cons]\n      exact Nat.succ_le_succ (Nat.le_trans (List.length_filter_le _ _) ih)\n  exact Nat.le_trans (aux _) (Nat.le_trans (List.length_filter_le _ _) (List.length_take_le _ _))", "line": 356}, "shared_id": {"text": "theorem shared_id (seen ids : List Nat) (i : Nat) (h : i ≠ 0) (a : i ∈ seen) (b : i ∈ ids) :\n    collision seen ids = true := by\n  apply List.any_eq_true.mpr\n  exact ⟨i, b, by simp [h,a]⟩", "line": 369}, "served_overlap": {"text": "theorem served_overlap (served related : List Nat) :\n    (!(related.any served.contains)) = true ↔ ∀ i ∈ related, i ∉ served := by\n  simp [List.any_eq_false]", "line": 374}, "copy_vs_reply": {"text": "theorem copy_vs_reply (c : Context) (p : Heads) (d : Rat) (h : replyWeight c = 5) :\n    raw c {p with share_via_copy_link := p.share_via_copy_link + d} =\n    raw c {p with reply := p.reply + 4*d} := by\n  rw [reply_gain, h]\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 378}, "like_interest_delta": {"text": "theorem like_interest_delta (c : Context) (p : Heads) (l n : Rat) :\n    raw c {p with favorite := p.favorite + l, not_interested := p.not_interested + n}\n      - raw c p = 0.708*l - 61.8*n := by\n  simp only [raw, interactions, attention, feedback, other]\n  grind", "line": 385}, "pool_order": {"text": "theorem pool_order (a b : Post) (hid : a.id ≠ b.id)\n    (same : a.author = b.author) (higher : strength a > strength b) :\n    earlier a [b,a] = 0 ∧ earlier b [b,a] = 1 := by\n  have h : before b a = false := by simp [before]; grind\n  have swap : [b,a].mergeSort before = [a,b] := by\n    simp [h]\n  simp [earlier, swap, hid, same]", "line": 393}},sources={"lean": "https://lean-lang.org/doc/reference/latest/", "repo": "https://github.com/xai-org/x-algorithm/tree/706805eb64838b32149655d53aad106794f71122", "omissions": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/README.md#experiments-and-configuration", "pipeline": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs#L479-L581", "vm": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/value_model.rs#L76-L320", "math": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/xai-value-model/scoring.rs#L59-L524", "params": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/params.rs#L1-L337", "fallback": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/scorers/value_model.rs", "phoenix": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/phoenix/README.md#L115-L234", "reply": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/filters/oon_retweet_reply_filter.rs#L14-L30", "served": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/filters/previously_served_posts_filter.rs", "social": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/filters/author_socialgraph_filter.rs", "age": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/filters/age_filter.rs", "limits": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/params/config.rs#L19-L41", "flags": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/params/param.rs", "inputs": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/xai-value-model/inputs.rs#L21-L25", "weights": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/xai-value-model/weights.rs#L59-L148", "cold": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/scorers/author_cold_start.rs#L240-L388", "dedup": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/content_dedup.rs#L15-L115", "dpp": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/dpp.rs#L128-L337", "top": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/selectors/top_k_score_selector.rs", "convos": "https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/filters/dedup_conversation_filter.rs"};
+const $=id=>document.getElementById(id), blue='var(--one)',teal='var(--two)',red='var(--low)',gray='var(--soft)';
+const shown=n=>Math.abs(n)<0.01&&n!==0?fmt(n,7):(+n.toFixed(7)).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:7});
+const fmt=(n,d=6)=>String(+n.toFixed(d)), num=x=>Number(x).toLocaleString('en-US'), pct=x=>fmt(x)+'%', signed=x=>(x>1e-10?'+':'')+fmt(x,7), fixed=x=>x.toFixed(2);
+const on=(label,init=true)=>({label,init}),slide=(label,min,max,init,format=fmt,step=1)=>({label,min,max,init,format,step}),pick=(label,options,init=0)=>({label,options,init});
+const ok=(x,y='Pass',n='Stop')=>x?'<b class="good">✓ '+y+'</b>':'<b class="bad">× '+n+'</b>';
+const row=(...cells)=>'<div class="line">'+cells.map(x=>'<span>'+x+'</span>').join('')+'</div>';
+const table=(head,...rows)=>'<div class="table">'+[head,...rows].map(r=>row(...r)).join('')+'</div>';
+const flow=(...steps)=>'<div class="path '+(steps.length>3?'four':'')+'">'+steps.map(([label,value,c=blue])=>'<div class="step" style="--c:'+c+'"><span>'+label+'</span><strong>'+value+'</strong></div>').join('<span class="arrow" aria-hidden="true">→</span>')+'</div>';
+function bars(rows,limit,caption='',diverge=false){
+ const cap=limit||Math.max(.000001,...rows.map(r=>Math.abs(r[1])));
+ return '<div class="bars">'+(caption?'<div class="cap">'+caption+'</div>':'')+rows.map(([name,n,c=blue,label=fmt(n,7)])=>{
+ const w=Math.abs(n)/cap*(diverge?50:100),left=diverge?(n<0?50-w:50):0;
+ return '<div><div class="label"><span>'+name+'</span><strong>'+label+'</strong></div><div class="track">'+(diverge?'<i class="zero" style="left:50%"></i>':'')+'<div class="fill" style="--c:'+c+';left:'+left+'%;width:'+w+'%"></div></div></div>'
+ }).join('')+'</div>'
+}
+function ranking(labels,items,keepOrder=false){
+ const rows=items.map(([name,a,b,c=blue],i)=>({name,a,b,c,i})),a=rows.slice(),b=rows.slice();
+ if(!keepOrder)a.sort((x,y)=>y.a-x.a);
+ b.sort((x,y)=>y.b-x.b);
+ const n=rows.length;
+ const side=(list,k,title)=>'<div><div class="cap">'+title+'</div>'+list.map((r,i)=>{
+ const tie=list.some(t=>t!==r&&Math.abs(r[k]-t[k])<1e-10),rank=tie?'=':('#'+(i+1));
+ const tag=r.name.startsWith('Post ')?r.name.slice(-1):r.name.startsWith('Your post ')?r.name.slice(-1):r.name[0];
+ return '<div class="person '+(r.i===0?'key':'')+'" style="--c:'+r.c+'"><i>'+rank+'</i><span class="face" aria-hidden="true">'+tag+'</span><div><span class="name">'+r.name+'</span><b>'+shown(r[k])+'</b></div></div>'
+ }).join('')+'</div>';
+ const links=rows.slice().reverse().map(r=>{
+ const y=a.indexOf(r)*64+32,z=b.indexOf(r)*64+32,d='M 0 '+y+' C 44 '+y+' 56 '+z+' 100 '+z;
+ return '<path d="'+d+'" stroke="var(--bg)" stroke-width="10" vector-effect="non-scaling-stroke"/><path d="'+d+'" stroke="'+r.c+'" stroke-width="'+(r.i===0?4:2.5)+'" '+(r.c===teal?'stroke-dasharray="5 5"':'')+' vector-effect="non-scaling-stroke"/>'
+ }).join('');
+ return '<div class="rank">'+side(a,'a',labels[0])+'<div class="mid"><div class="cap">'+labels[1]+'</div><svg fill="none" viewBox="0 0 100 '+64*n+'" preserveAspectRatio="none" style="height:calc('+n+' * var(--height))" aria-hidden="true">'+links+'</svg></div>'+side(b,'b',labels[2])+'</div>'
+}
+const result=(figure,headline,detail)=>({figure,headline,detail});
+const direction=n=>Math.abs(n)<1e-10?'No change':n>0?'Score rises':'Score falls';
+const winner=(a,b)=>Math.abs(a-b)<1e-10?'Tied with Maya':a>b?'You rank higher':'Maya ranks higher';
+const lessons=[];let group;
+function add(id,short,title,explain,lesson,links,controls,render,kind='Rule'){
+ lessons.push({group,id,short,title,explain,lesson,links:links.split(' '),controls,render,kind})
+}
+const div=k=>.25+.75*.5**k;
+group='Competing for a spot';
+add('different_author_can_win','Competing with yourself','How can a lower score win?',
+'A score is how X compares posts for one viewer. Higher wins. When you wrote both A and B, only the stronger post gets full credit.',
+'Two of your posts can compete for one viewer. You cannot use this rule to calculate how long to wait between posts.',
+'math params',[on('You also wrote post A'),slide('Post B starting score',80,130,100,x=>fixed(x/100))],(same,x)=>{
+ const b=x/100*div(+same);
+ return result(ranking(['Starting score','By author','Adjusted score'],[['Your post B',x/100,b],[same?'Your post A':'Noor',1.4,1.4,same?blue:gray],['Maya',.7,.7,teal]]),
+ Math.abs(b-.7)<1e-9?'Post B ties Maya':b<.7?'Maya overtakes B':'Post B beats Maya',same?'B keeps 62.5%. It needs 1.12 to tie Maya.':'Each post has a different author.')
+},'Example');
+add('pool_order','Which post comes first?','Which of your posts gets full credit?',
+'X sorts your posts by score before counting them. In this two-post example, the stronger one takes first place even if it entered the list last.',
+'A new post can outrank an older one, and vice versa. The order you hit Publish does not decide this comparison.',
+'math',[pick('Which post arrives first?',['Post B','Post A']),slide('Post B score',30,110,60,x=>fixed(x/100))],(order,x)=>{
+ const items=[['Post B',x/100,x/100],['Post A',.8,.8,teal]];
+ return result(ranking(['Input order','Sort by score','Score order'],order?items.reverse():items,true),x===80?'Scores tie':(x>80?'B':'A')+' gets full credit',x===80?'The proof assumes different scores.':'The other post gets the second multiplier.')
+});
+add('first_three','First three posts','How much score survives?',
+'Imagine three posts by you with the same starting score. The first keeps all of it. The third gets less than half before it competes with anyone else.',
+'These are fractions of a ranking score. You cannot read them as percentages of people who will see a post.',
+'math params',[slide('Starting score for all three',10,200,100,x=>fixed(x/100))],x=>
+ result(bars([0,1,2].map(i=>[['First · 100%','Second · 62.5%','Third · 43.75%'][i],x/100*div(i),blue]),x/100),'The third keeps 43.75%','The order shown breaks the starting tie.'));
+add('decay','How far can it fall?','Does the author penalty ever hit zero?',
+'Each extra post halves the gap between the share it keeps and 25%. That share gets closer to 25% without ever reaching it in the math.',
+'A lower-scoring post still has a chance to compete. Other filters can remove it completely.',
+'math params',[slide('Position among your posts',1,12,5,x=>'#'+x)],n=>
+ result(bars([['Selected post',div(n-1),blue,fmt(div(n-1)*100,5)+'%'],['Next post',div(n),teal,fmt(div(n)*100,5)+'%'],['Floor',.25,gray,'25%']],1,'Share of the starting score retained'),'Always above 25%','Only posts in this viewer’s pool count.'));
+add('discovery_break_even','Reaching non-followers','Can you outrank someone they follow?',
+'The viewer follows Maya. If they don’t follow you, your original post keeps 75% of its score here. Each author has only one post in the running.',
+'An outsider needs more than a third extra starting score to win here. That does not mean you need a third more likes.',
+'math params',[on('Viewer follows you',false),slide('Your starting score',60,160,110,x=>fixed(x/100))],(follow,x)=>{
+ const v=x/100*(follow?1:.75);
+ return result(ranking(['Before','Follow status','After'],[['You',x/100,v],['Maya',.9,.9,teal]]),winner(v,.9),follow?'Both keep 100%. You tie at 0.90.':'You keep 75%. You tie at 1.20.')
+});
+add('dpp_contrast','Similar posts','Can a weaker but different post win?',
+'Imagine the feed already picked a photo. A second copy adds nothing to this diversity score. A lower-rated photo with no overlap can win the next spot.',
+'Try offering a different example or angle. Only X knows how similar its model thinks two specific posts are.',
+'dpp',[slide('Similarity to the first pick',0,100,100,x=>x+'%'),slide('Other post’s quality factor',10,100,60,x=>fixed(x/100))],(r,t)=>{
+ const a=1-(r/100)**2,b=(t/100)**2;
+ return result(bars([['Your post · quality 1',a,blue],['Maya · zero overlap',b,teal]],1,'Diversity score for the next pick'),winner(a,b),r===100?'Your post adds zero at this step.':'Higher similarity leaves fewer points for variety.')
+});
+group='Getting considered';
+add('audience_reversal','Different audiences','Can two viewers see opposite rankings?',
+'Imagine only two interests. Jo cares about code and Sam cares about music. The same two posts trade places when the system matches them to each viewer.',
+'A post can fit one audience and miss another. Compare how similar readers respond before drawing conclusions about quality.',
+'phoenix',[pick('Compare Jo with',['Sam','Jo'])],i=>
+ result(ranking(['Jo · code','Interest match',i?'Jo · code':'Sam · music'],[['Code',1,i?1:0],['Music',0,i?0:1,teal]]),i?'Same viewer, same order':'Same posts, opposite order','In this toy example, 1 means a match and 0 means none.'),'Example');
+add('isolated','What the model sees','Does post A read post B?',
+'When the model evaluates a post, it can use the viewer’s history and the post itself. It cannot look directly at the other posts competing for this slot.',
+'Another post can still beat yours later. Predicting a reaction and choosing a winner are separate steps.',
+'phoenix',[pick('Post being scored',['A','B','C'])],idx=>{
+ const names=['A','B','C'];
+ let grid='<div id="matrix"><span>Scoring</span><span>History</span><span>A</span><span>B</span><span>C</span>';
+ names.forEach((n,i)=>{grid+='<span>Post '+n+'</span>';for(let j=-1;j<3;j++){const seen=j===-1||i===j;grid+='<b class="'+(seen?'read ':'')+(i===idx?'focus':'')+'">'+(seen?'✓':'×')+'</b>'}});
+ return result(grid+'</div>','Post '+names[idx]+' sees itself and history','✓ Visible to this step · × Hidden')
+});
+add('discovery_default','Originals and replies','Which posts reach the next step?',
+'With the reply exception off, this filter rejects replies and reposts from authors the viewer does not follow. An original passes this particular check.',
+'For discovery, test a standalone version of a useful answer. People can still find your reply inside the conversation.',
+'reply flags',[on('Viewer follows you',false)],f=>
+ result(table(['Post type','Viewer','This filter'],...['Original','Reply','Repost'].map((p,i)=>[p,f?'Follower':'Non-follower',ok(f||i===0)])),f?'All three pass here':'Only the original passes','The reply has its parent available.'));
+add('missing_ancestors','Missing context','What if X cannot load the parent post?',
+'X needs context for a reply. If it loads none of the posts the reply refers back to, this filter stops it.',
+'If a reply never appears here, its score might have had nothing to do with it. You cannot control whether the system loaded the conversation.',
+'reply',[on('Parent history loaded',false)],loaded=>
+ result(flow(['Post','Reply'],['Parent history',loaded?'Found':'Missing',loaded?teal:red],['Filter',loaded?'Pass':'Stop',loaded?teal:red]),loaded?'Reply can continue':'Reply filtered out','This viewer follows the author.'));
+add('reply_exception','A reply that passes','Can a stranger ever see a reply here?',
+'Yes. X can switch on an exception for replies found by Phoenix, its recommendation model. Here the reply must be directly under the original post.',
+'“Replies never reach strangers” is too broad. The example shows a possible configuration. It says nothing about how often X uses it.',
+'reply flags',[on('Allow qualifying replies'),on('Reply directly to the root')],(allow,root)=>
+ result(flow(['Retrieval','Phoenix'],['Exception',allow?'On':'Off',allow?teal:red],['Root reply',root?'Yes':'No',root?teal:red]),allow&&root?'This reply passes':'This reply stops','Non-follower · Root-only mode · History loaded'),'Example');
+add('served_overlap','Already served','Can a related post count as a repeat?',
+'When this check runs, X compares IDs connected to the candidate with IDs already served to this viewer. One shared ID is enough to stop the candidate.',
+'Changing the caption might leave a related ID unchanged. The proof does not establish a fixed waiting period.',
+'served',[pick('Candidate refers to',['Post 42','Post 73'])],i=>
+ result(table(['Post ID','Already served','Related now'],['17','Yes','No'],['42','Yes',i?'No':'<b class="bad">Yes · match</b>'],['73','No',i?'Yes':'No']),i?'No overlap · passes':'Post 42 overlaps · stops','This tests one viewer’s served list.'));
+add('hard_gates','Hard exclusions','Can a great score override a filter?',
+'In this feed model a returned post must pass every required check. Self-posts, blocked or muted authors, unknown ages and posts older than 48 hours fail here.',
+'The 48-hour cutoff belongs to this candidate path. Older posts can still be found elsewhere on X.',
+'age social limits reply',[slide('Age of this original post',46,50,48,x=>x+' h'),pick('Author',['Other','Muted','Blocked','Viewer'])],(h,i)=>
+ result(flow(['Author check',i?'Stop':'Pass',i?red:teal],['Age check',h>48?'Stop':'Pass',h>48?red:teal],['Eligible here',!i&&h<=48?'Yes':'No',!i&&h<=48?teal:red]),!i&&h<=48?'Can proceed':'Excluded before scoring','Exactly 48 hours passes the age check.'));
+group='Scoring a prediction';
+const change=(label,weight,x,limit,context)=>{
+ const start=.03,after=.03+x/10000,contribution=weight*x/10000;
+ return result(bars([['Before · '+pct(start*100),start*weight,gray],['After · '+pct(after*100),after*weight,blue]],limit,'Score from '+label+' alone'),signed(contribution)+' raw score',context)
+};
+const points=(label='Increase in predicted chance',init=100,max=300)=>slide(label,0,max,init,x=>'+'+fmt(x/100)+' pp',5);
+add('like_gain','Likes','What does a higher like chance buy?',
+'For one viewer, a predicted like chance of 4% instead of 3% adds 0.00708 to the raw score. The number under the heart button is a separate thing.',
+'Likes are one signal. The model does not add 0.708 points every time somebody taps the heart.',
+'math params',[points('Rise in like chance')],x=>change('likes',.708,x,.04248,'1 pp means one percentage point. Other predictions stay fixed.'));
+add('reply_gain','Replies','How much does a predicted reply add?',
+'X multiplies the chance that this viewer replies by a weight. In the ordinary case, each extra percentage point adds 0.05 to the raw score.',
+'Compare prompts that invite useful responses. The calculation cannot tell you whether a specific question will make readers reply.',
+'math weights',[points('Rise in reply chance'),pick('Reply weight',['5 · ordinary','20 · eligible mutual'])],(x,i)=>change('replies',i?20:5,x,1.2,'A change of 1 pp takes 3% to 4%.'));
+add('mutual_scope','Mutual follows','When does a reply get four times the weight?',
+'The viewer and author must follow each other, and the candidate itself must be neither a reply nor a repost. Then the weight on the viewer replying rises from 5 to 20.',
+'There are two different replies here. Posting a reply yourself does not trigger the extra weight for a reader replying to you.',
+'weights inputs params',[on('You follow the viewer back'),pick('Your post type',['Original','Reply','Repost'])],(back,type)=>{
+ const w=back&&!type?20:5;
+ return result(bars([['Ordinary reply weight',5,gray],['Weight for your post',w,blue]],20),w===20?'4× the reply term':'Ordinary weight','The viewer follows you. Only one part of the score changes.')
+});
+add('masked_reply','Ignored replies','What if the reply prediction gets removed?',
+'Some posts are marked ineligible for a reply signal. When X removes that input, changing its predicted probability cannot change this sum.',
+'A high coefficient only helps when the scoring step uses the prediction. The example does not tell us which posts get flagged.',
+'vm math',[on('Exclude the reply prediction'),slide('Predicted reply chance',0,20,8,pct)],(mask,p)=>
+ result(flow(['Prediction',pct(p)],['Used in sum',mask?'Missing':pct(p),mask?gray:blue],['Reply points',mask?'0':fmt(p*.05),mask?gray:teal]),mask?'The reply term stays at zero':'The prediction counts','Ordinary weight of 5.'));
+add('copy_vs_reply','Copying a link','How do copy-link and reply predictions compare?',
+'The model gives copying a post link weight 20. With ordinary replies at 5, a rise of 1 percentage point in copy chance adds as much as 4 percentage points in reply chance.',
+'Think about what a reader might send to a friend. The proof compares predicted chances. It cannot convert one real copy into four real replies.',
+'math params',[points('Rise in copy chance',100,200)],x=>
+ result(bars([['Copy link · +'+fmt(x/100)+' pp',20*x/10000,blue],['Reply · +'+fmt(4*x/100)+' pp',5*4*x/10000,teal]],.4,'Added raw score in two separate cases'),'Equal gain of '+fmt(x*.002),'pp = percentage points. Everything else stays fixed.'));
+add('link_gain','Opening a link','Does opening a link help this score?',
+'The predicted chance of opening a link has a positive weight of 0.2. A higher prediction adds points if all other inputs stay fixed.',
+'Adding a URL can also change reading time and other signals. This one positive term cannot settle whether links help overall reach.',
+'math params',[points('Rise in link-open chance')],x=>change('link opens',.2,x,.012,'Opening a URL differs from copying the post link.'));
+add('open_gain','Video watch time','Why can opening a video matter at weight zero?',
+'Opening a video earns zero on its own. Another term multiplies the chance of opening by the predicted seconds watched afterward. That term can still grow.',
+'Track continued watching alongside starts. A tempting thumbnail and a video people finish can affect different parts of the model.',
+'math params',[points('Rise in open chance'),slide('Predicted seconds after opening',0,60,20,x=>x+' s')],(x,s)=>{
+ const gain=.005*x/10000*s;
+ return result(flow(['Extra opens',fmt(x/100)+' pp'],['Extra expected time',fmt(x*s/10000)+' s'],['Score gain',signed(gain),teal]),gain?'Watch time adds points':'No gain from this change','The direct open term contributes zero.')
+});
+add('profile_gain','Profile visits','Is a profile click worth anything?',
+'The direct profile-click weight is zero. But the model also estimates time on the profile. More predicted visits can increase that term if readers are expected to stay.',
+'A profile that answers “Why follow?” is worth testing. Lean cannot tell you whether a visitor will actually follow.',
+'math params',[points('Rise in click chance'),slide('Predicted time per visit',0,60,15,x=>x+' s')],(x,s)=>
+ result(bars([['Direct click gain',0,gray],['Time on profile gain',.01*x/10000*s,blue]],.018,'Extra raw score'),signed(.01*x/10000*s)+' in total','Set visit time to zero to isolate the click.'));
+add('completion_neutral','Video completion','Does finishing a video earn a separate bonus?',
+'At these defaults the completion weight is zero. Change only the predicted chance of finishing and the score stays exactly the same.',
+'Completion can still move alongside watch time. A zero bonus does not mean the last seconds of your video are worthless.',
+'math params',[slide('Predicted completion',0,100,90,pct)],p=>
+ result(bars([['Original · 30% completion',.6,gray],['Changed · '+pct(p)+' completion',.6,blue]],.8,'Example raw score'),'No change','The model’s other predictions stay fixed.'));
+add('centered_gap','Time relative to others','What happens when the baseline moves?',
+'X subtracts the same group average from two predictions of future time. Both numbers move, but their distance stays the same.',
+'The pool can change your absolute score without changing your advantage over another post on this one measure.',
+'math',[slide('Average across the whole pool',20,90,50,x=>x+' s')],m=>
+ result(bars([['A · 70 seconds',70-m,blue,signed(70-m)+' s'],['B · 40 seconds',40-m,teal,signed(40-m)+' s']],55,'Seconds above or below average',true),'Always 30 seconds apart','The gap in this score term stays at 0.00675.'));
+group='When scores surprise you';
+const trade=(name,gain,loss,cap)=>result(bars([['Likes',gain,blue,signed(gain)],[name,-loss,red,signed(-loss)],['Net change',gain-loss,gray,signed(gain-loss)]],cap,'Raw score change · loss on the left, gain on the right',true),direction(gain-loss),'pp = percentage points. These are predictions for one viewer.');
+add('negative_tradeoff','Likes vs. reports','When do extra likes outweigh report risk?',
+'The score rises only if the gain from predicted likes exceeds the cost of the higher report prediction. Rare events can have large weights.',
+'You cannot say that one actual report cancels a fixed number of real likes. The starting rates and the change in risk matter.',
+'math params',[points('Rise in like chance'),slide('Rise in report chance',0,100,30,x=>'+'+fmt(x/10000)+' pp')],(l,r)=>trade('Reports',.708*l/10000,234*r/1000000,.0234));
+add('like_interest_delta','Likes vs. dismissals','How much can “Not interested” cost?',
+'Each prediction contributes independently to this sum. Add the benefit of a higher like chance, then subtract the cost of a higher dismissal chance.',
+'One audience can love a post while another wants less of it. Like counts alone do not reveal this balance.',
+'math params',[points('Rise in like chance'),slide('Rise in “Not interested”',0,400,200,x=>'+'+fmt(x/10000)+' pp',10)],(l,d)=>trade('Not interested',.708*l/10000,61.8*d/1000000,.02472));
+add('more_likes_lower_score','A counterexample','Can more predicted likes come with a lower score?',
+'Yes. Raise like chance from 3% to 4% and “Not interested” from 0.10% to 0.12%. The second change costs more than the first adds. The score still falls after conversion.',
+'The example rules out “higher like chance always means a higher score.” It does not say that likes cause dismissals.',
+'math params',[on('Include the rise in dismissals')],d=>{
+ const after=.1+.00708-(d?.01236:0);
+ return result(ranking(['Before','Feedback','After'],[['You',.1,after],['Maya',.097,.097,teal]]),direction(after-.1)+' by '+fmt(Math.abs(after-.1)),'Likes add 0.00708. Dismissals cost '+(d?'0.01236.':'zero.'))
+},'Counterexample');
+const offset=n=>n<0?(n+385.82)/456.29*.001:n+.001;
+add('offset_order','Score conversion','Can converting scores swap two posts?',
+'X converts a raw sum into a ranking score. It squeezes negative values into a narrow range, but the higher raw score always stays higher in this mathematical model.',
+'The gap can look tiny after conversion. If two posts switch places, another step must explain it in this model.',
+'math weights',[slide('Your raw score',-20,10,-5,x=>fmt(x))],x=>{
+ const a=offset(x),b=offset(-10);
+ return result(ranking(['Raw score','Conversion','Converted'],[['You',x,a],['Maya',-10,b,teal]]),x===-10?'Still tied':'Same order on both sides','Values shown to seven decimal places at most.')
+});
+add('cached','Reused scores','When can new predictions make no difference?',
+'If this step receives a saved score, it uses that number. The fresh predictions can change without changing the score this step returns.',
+'A reaction does not guarantee an immediate recalculation. The proof says nothing about how long X keeps a score.',
+'math vm',[on('Use the saved score'),slide('Fresh score',10,100,90,x=>fixed(x/100))],(cached,x)=>
+ result(flow(['Fresh',fixed(x/100),cached?gray:blue],['Saved','0.60',cached?blue:gray],['Used',cached?'0.60':fixed(x/100),teal]),cached?'The saved score wins':'Fresh calculation used','The model chooses one score. It does not average them.'));
+group='A chance for new posts';
+add('cold_limits','Who qualifies?','Which posts can get an early lift?',
+'X can give a new original post a higher score. The author must have 50,000 followers or fewer. The post must be at most two hours old and have fewer than 200 Home views.',
+'Passing these checks puts a post in contention. A lift still depends on the viewer, the available candidates and the selection process.',
+'cold flags',[slide('Author followers',49000,51000,50000,num,100),slide('Post age',110,130,120,x=>x+' min'),slide('Home views',190,210,199),on('Original post')],(f,a,v,o)=>
+ result(table(['Check','Value','Result'],['Followers',num(f),ok(f<=50000)],['Age',a+' min',ok(a<=120)],['Home views',v,ok(v<200)],['Type',o?'Original':'Reply',ok(o)]),o&&f<=50000&&a<=120&&v<200?'Eligible in this example':'Outside these limits','The other checks pass in this example.'));
+add('cold_boundary','199 vs. 200','What changes at 200 Home views?',
+'The test is strictly fewer than 200. A post at 199 can pass. One more Home view closes this route. A separate position check can rule it out even earlier.',
+'This threshold does not promise anyone 200 views. It describes when one way of getting extra exposure stops being available.',
+'cold flags',[on('Position check passes')],pass=>
+ result(table(['Home views','Below 200?','Eligible here?'],...[1,199,200].map(v=>[v,v<200?'Yes':'No',ok(pass&&v<200,'Yes','No')])),pass?'199 passes. 200 fails.':'Even one view can fail.','Other required checks pass.'),'Boundary examples');
+add('lift_bound','How a lift works','Can the lift lower a strong score?',
+'Once a post is selected, this step keeps the larger of its current score and a target score. A post already above the target keeps its advantage.',
+'An early lift is a score adjustment. Other posts and later filters still determine where the post ends up.',
+'cold math',[slide('Original score',0,100,40,x=>fixed(x/100)),slide('Target score',0,100,70,x=>fixed(x/100))],(x,y)=>
+ result(bars([['Original',x/100,gray],['Target',y/100,teal],['After lift',Math.max(x,y)/100,blue]],1),y>x?'Raised by '+fmt((y-x)/100):'No change','The result can never fall below either number.'));
+group='Choosing the final list';
+add('shared_id','Repeated media','Can two different posts count as duplicates?',
+'An ID is a label for a post or media file. If two posts point to the same file ID, this check can flag the second one. Zero means no ID.',
+'Reusing a source can create overlap even when captions differ. Similar words alone do not establish an ID match.',
+'dedup',[pick('ID on the next item',['42','73','0'])],i=>{
+ const id=[42,73,0][i];
+ return result(table(['Item','Media IDs','Outcome'],['Kept post','42, 81','Already kept'],['Next post',id,i?'<b class="good">No match</b>':'<b class="bad">Match</b>']),i?'No collision here':'Duplicate detected',i===2?'Zero is ignored.':'This example compares media IDs in one pool.')
+});
+add('conversation_tie','A tied conversation','Which reply wins a tie?',
+'For two candidates in the same conversation, a new candidate replaces the one already kept only if its score is strictly greater.',
+'A tied reply cannot displace the first one in this pass. “First” means processing order, which may differ from posting time.',
+'convos',[slide('Second reply score',60,80,70,x=>fixed(x/100))],x=>
+ result(bars([['First reply',.7,blue],['Second reply',x/100,teal]],.8),x>70?'Second reply replaces the first':'First reply stays',x===70?'The tie goes to the earlier item.':'The higher score wins.'));
+const posts=(ids,kept)=>table(['Post','Thread','Kept?'],...ids.map((v,i)=>['Post '+('ABC'[i]),v,ok(kept.includes(i),'Yes','No')]));
+add('one_per_conversation','One per thread','Can a thread fill several slots?',
+'In an already ranked list, the model keeps the first post it sees for each conversation. No two surviving posts can share that conversation key.',
+'A long thread can be useful to readers who open it. It does not buy a separate feed slot for each part on this path.',
+'convos',[pick('How are three posts grouped?',['One thread','Two threads','All separate'],1)],i=>{
+ const ids=[['T1','T1','T1'],['T1','T1','T2'],['T1','T2','T3']][i],kept=ids.map((v,k)=>ids.indexOf(v)===k?k:-1).filter(k=>k>=0);
+ return result(posts(ids,kept),kept.length+' of 3 survive','Read the rows in score order.')
+});
+add('convos_subset','No second chance','Can this step bring back a missing post?',
+'The conversation filter can leave a list alone or remove items. It cannot introduce a post it never received. This is a building block for the next proof.',
+'If a post missed an earlier cutoff, removing a duplicate later cannot bring that post back through this step.',
+'convos',[on('Post C reached this step',false)],c=>
+ result(flow(['Before filter',c?'A · B · C':'A · B'],['Same thread','A and B',gray],['Output',c?'A · C':'A',teal]),c?'C survives':'C stays absent','A precedes B. C belongs to a different thread.'),'Helper rule');
+add('must_qualify','Necessary steps','Can a perfect score skip a rejection?',
+'Every post returned by this simplified feed was retrieved, passed the early checks, survived ranking and passed visibility checks. Missing any one of them is enough to stop it.',
+'Low impressions do not identify the problem. The post might never have reached scoring, or it might have been removed afterward.',
+'pipeline top',[pick('Where does the post fail?',['Nowhere','Retrieval','Early checks','Ranking','Visibility'],2)],i=>{
+ const stages=['Retrieved','Eligible','Retained','Visible'];
+ return result(flow(...stages.map((s,j)=>[s,i===j+1?'Stop':i&&i<=j?'—':'Pass',i===j+1?red:i&&i<=j?gray:teal])),i?'Cannot appear via this path':'All four checks pass',i?'Later steps cannot undo this rejection.':'The cutoff and thread checks can still matter.')
+});
+add('organic_limit','The 50-post limit','How many posts fit in this list?',
+'The ordinary selector takes up to 50 ranked posts. Later filters can shorten that list. The upper bound holds for any number of starting posts.',
+'One viewer’s list can hold 50 posts. Your total impressions can be much higher. This proof excludes carousel extras and other feed sources.',
+'top limits pipeline',[slide('Candidates before the cutoff',0,80,64),slide('Later removals, up to',0,20,5)],(n,d)=>{
+ const selected=Math.min(n,50),kept=Math.max(0,selected-d);
+ const fig='<div class="label"><span>50 available places</span><strong>'+kept+' filled</strong></div><div class="dots" aria-hidden="true">'+Array.from({length:50},(_,i)=>'<i class="'+(i<kept?'kept':i<selected?'cut':'')+'"></i>').join('')+'</div><div class="cap">Solid = kept · Striped = removed · Empty = unused</div>';
+ return result(fig,kept+' posts left',selected+' selected · '+(n-selected)+' missed the cutoff · '+(selected-kept)+' removed later')
+});
+const reason={
+different_author_can_win:'Start with scores of 1.00 and 0.70. If the first post is second among its author’s posts, multiply 1.00 by 0.625. It falls to 0.625, below 0.70. Without that adjustment, it wins.',
+pool_order:'Take two posts with different scores. Put the weaker one first. Sorting moves the stronger one ahead, so it has zero posts above it from that author. The weaker one now has one.',
+first_three:'Start at 100%. Halfway from 100% to 25% is 62.5%. Halfway from 62.5% to 25% is 43.75%. That gives the first three multipliers.',
+decay:'Start with a 75-point gap above the floor. Halving any positive gap makes it smaller and leaves it positive. This argument works no matter how many posts came before.',
+discovery_break_even:'Suppose Maya starts at 0.90. Divide 0.90 by 0.75 and you get 1.20. You tie at 1.20 and win above it. An equal author adjustment on both sides leaves this comparison unchanged.',
+dpp_contrast:'The diversity step starts with squared quality. For a perfect match, it subtracts all of it. With zero similarity it subtracts nothing. The second post wins if its remaining value clears the tiny cutoff.',
+audience_reversal:'Give Jo one point for code and zero for music. Give Sam the reverse. Matching one post to each topic flips the order. One such example proves a reversal is possible.',
+isolated:'The model can look at earlier history or at the exact post it is scoring. A different candidate is neither. That rules out direct attention between the two in the modeled step.',
+discovery_default:'Turn off the reply exception and fix the viewer as a non-follower. The filter rejects a reply or a repost. That leaves posts marked as neither.',
+missing_ancestors:'One rejection condition reads “this is a reply and no earlier post is attached.” Once both are true, changing the other switches cannot make the reply pass.',
+reply_exception:'Set the exception on, use a Phoenix result, load the parent and reply directly to the root. These satisfy even the root-only version of this check. One working case establishes the exception.',
+served_overlap:'Check every related ID against the served list. If even one matches, the filter stops. If none match, this particular check has no reason to stop the post.',
+hard_gates:'Trace a returned post back to the early filter. All required checks had to pass together. One failure is enough to show the post cannot be in the result.',
+like_gain:'A rise from 3% to 4% is a change of 0.01. Multiply by the like weight of 0.708 and you get 0.00708. When you subtract the old score, every unchanged term cancels.',
+reply_gain:'A one percentage point change is 0.01. At weight 5 that adds 0.05. At weight 20 it adds 0.20. The proof works for any size change with the same weight.',
+mutual_scope:'Start with weight 5. Add 15 only if both follows exist and the candidate is neither a reply nor a repost. If any requirement fails, the weight stays 5.',
+masked_reply:'Replace the reply prediction with zero in both versions of the post. The inputs are now identical, even if the original predictions were far apart.',
+copy_vs_reply:'A 1 percentage point rise in copy chance times 20 adds 0.20. A 4 percentage point rise in reply chance times 5 adds the same 0.20. These are two separate changes.',
+link_gain:'A rise from 3% to 4% adds 0.01 times 0.2, or 0.002 points. All the other terms cancel when comparing the two raw scores.',
+open_gain:'If the chance of an open rises by 0.01 and a viewer would watch 20 seconds, expected time rises by 0.2 seconds. Multiply by 0.005 to get 0.001 points.',
+profile_gain:'A 0.01 increase in visit chance times 15 seconds adds 0.15 expected seconds. The time weight of 0.01 turns that into 0.0015 points.',
+completion_neutral:'The only place this prediction enters the formula multiplies it by zero at these defaults. Replacing it with any other value leaves the result unchanged.',
+centered_gap:'70 minus 40 is 30. Subtract 50 from both predictions and you get 20 and −10, still 30 apart. Multiplying by the same time weight preserves that fixed weighted gap.',
+negative_tradeoff:'Multiply the rise in like probability by 0.708 and the rise in report probability by 234. Subtract the second number from the first. Only a positive remainder improves the score.',
+like_interest_delta:'Multiply the like change by 0.708 and the dismissal change by 61.8. Subtract the cost from the gain. This is exact in the model because all other terms stay the same.',
+more_likes_lower_score:'The like change adds 0.00708. The dismissal change costs 0.01236. The difference is −0.00528 before conversion. Conversion preserves the order, so this one example disproves an unconditional claim.',
+offset_order:'Within either branch of the conversion, larger inputs produce larger outputs. Every negative input lands below 0.001, and every nonnegative one lands at or above it. That covers every possible pair.',
+cached:'The rule checks for a saved score first. If one exists, both sets of predictions return that same number. No fresh input enters the answer on this branch.',
+cold_limits:'Eligibility requires every check to be true. Start with a post that qualifies and read each condition separately. All four visible limits must hold, though other requirements remain.',
+cold_boundary:'Compare 199 and 200 with every other check open. Only 199 is strictly below 200. Now fail the position check, and even one view cannot rescue the post.',
+lift_bound:'There are only two cases. Either the target is higher and replaces the old score, or the old score is already at least as high and stays. Both cases keep the larger value.',
+shared_id:'A duplicate test asks whether any listed ID is both nonzero and already seen. A single shared nonzero ID answers yes, regardless of the remaining IDs.',
+conversation_tie:'The replacement condition is “second score greater than first.” Two identical numbers cannot satisfy it. The post already kept remains in place.',
+one_per_conversation:'Keep the first post and remove every later post from that conversation. Repeat on what remains. A conversation already represented cannot recur.',
+convos_subset:'Start with an empty list and the output is empty. For any longer list, the rule can keep the first item or drop others. It has no step that could invent a new post.',
+must_qualify:'Work backward. Conversation filtering and taking the first 50 can only remove posts. Sorting can only reorder them. Every survivor must therefore come from the retrieved list and pass the required checks.',
+organic_limit:'Taking the first 50 gives at most 50 even when fewer were available. The next two steps only remove posts, so the bound still holds at the end.'
+};
+const groups=[...new Set(lessons.map(l=>l.group))],states=lessons.map(l=>l.controls.map(c=>c.init));
+let current=0;
+const pad=x=>String(x).padStart(2,'0');
+for(const name of groups){
+ const section=document.createElement('optgroup');section.label=name;
+ const line=document.createElement('div');line.style.setProperty('--count',lessons.filter(l=>l.group===name).length);
+ lessons.forEach((l,i)=>{
+ if(l.group!==name)return;
+ section.append(new Option(pad(i+1)+'  '+l.short,i));
+ line.append(document.createElement('i'))
+ });
+ $('jump').append(section);$('rail').append(line)
+}
+function paint(){
+ const l=lessons[current],values=states[current],out=l.render(...values);
+ $('figure').innerHTML=out.figure;
+ $('answer').innerHTML='<strong>'+out.headline+'</strong><span>'+out.detail+'</span>';
+ l.controls.forEach((c,j)=>{
+ if(c.options)document.querySelectorAll('#c'+j+' button').forEach((el,k)=>el.setAttribute('aria-pressed',values[j]===k));
+ else if(c.min!==undefined){$('v'+j).textContent=c.format(values[j]);$('c'+j).setAttribute('aria-valuetext',c.format(values[j]))}
+ })
+}
+function go(i){
+ if(!Number.isInteger(i)||!lessons[i])return;
+ current=i;
+ const l=lessons[i],state=states[i],proof=proofs[l.id];
+ $('jump').value=i;$('category').innerHTML='X / For You &nbsp;·&nbsp; '+l.group;
+ $('count').textContent='Proof '+pad(i+1)+' / '+lessons.length;
+ $('prev').disabled=i===0;$('next').disabled=i===lessons.length-1;
+ document.querySelectorAll('#rail i').forEach((e,j)=>e.className=j===i?'here':j<i?'seen':'');
+ $('title').textContent=l.title;$('explain').textContent=l.explain;$('lesson').textContent=l.lesson;
+ $('controls').replaceChildren();
+ l.controls.forEach((c,j)=>{
+ const box=document.createElement('div'),id='c'+j;
+ if(c.options){
+ box.innerHTML='<div class="controlhead">'+c.label+'</div><div class="tabs" id="'+id+'" role="group" aria-label="'+c.label+'"></div>';
+ c.options.forEach((s,k)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>{state[j]=k;paint()};box.lastChild.append(b)})
+ }else if(c.min!==undefined){
+ box.innerHTML='<div class="controlhead"><label for="'+id+'">'+c.label+'</label><output id="v'+j+'" for="'+id+'"></output></div><input id="'+id+'" type="range" min="'+c.min+'" max="'+c.max+'" step="'+c.step+'" value="'+state[j]+'">';
+ box.lastChild.oninput=e=>{state[j]=e.target.valueAsNumber;paint()}
+ }else{
+ box.innerHTML='<label class="check"><input id="'+id+'" type="checkbox" '+(state[j]?'checked':'')+'>'+c.label+'</label>';
+ box.querySelector('input').onchange=e=>{state[j]=e.target.checked;paint()}
+ }
+ $('controls').append(box)
+ });
+ $('inspect').open=false;$('technical').open=false;$('why').textContent=reason[l.id];
+ $('kind').textContent=l.kind+' · Ranking.lean, line '+proof.line+' · '+(l.kind==='Rule'||l.kind==='Helper rule'?'Lean checked this for every input satisfying the stated conditions.':'Lean checked the specific case in the theorem. Other settings illustrate the surrounding rule.');
+ $('lean').textContent=proof.text;
+ $('sources').replaceChildren();
+ l.links.forEach(ref=>{const a=document.createElement('a');a.href=sources[ref];a.target='_blank';a.rel='noopener noreferrer';a.textContent='X · '+sources[ref].split('/').pop().split('#')[0]+' ↗';$('sources').append(a)});
+ paint()
+}
+$('jump').onchange=e=>go(Number(e.target.value));
+$('prev').onclick=()=>go(current-1);$('next').onclick=()=>go(current+1);
+const initial=lessons.findIndex(l=>l.id===location.hash.slice(1));
+go(Math.max(0,initial));
+</script></body></html>

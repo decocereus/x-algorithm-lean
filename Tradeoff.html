@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When predicted likes rise and the score falls</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:var(--foreground,CanvasText);font:14px/1.42 var(--font-sans,system-ui);font-variant-numeric:tabular-nums}
+p{margin:0 0 14px}section{margin:0 0 15px}label,.bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+output,strong{font-weight:600}input{width:100%;margin:7px 0;display:block;accent-color:var(--primary,#2877c8)}
+figure{margin:14px 0 12px}small{display:block;font-size:12px;color:var(--muted-foreground,GrayText)}
+.track{height:10px;position:relative;margin:5px 0 8px;background:var(--secondary,#8882);border-radius:2px}
+.bar{height:100%;border-radius:2px;background:var(--chart-1,#297ebf)}#loss{background:var(--chart-2,#c47023)}
+.bottom{padding:10px 0 8px;border-top:1px solid var(--border,#8885)}button{font:inherit;background:transparent;color:inherit;border:1px solid var(--border,#8885);border-radius:6px;padding:4px 9px;cursor:pointer}
+</style></head>
+<body>
+<p>Change two predictions for one viewer. Keep every other input fixed.</p>
+<section><label for="likes">Rise in predicted likes <output id="l"></output></label>
+<input id="likes" type="range" min="0" max="300" step="1" value="100">
+<label for="skips">Rise in predicted "Not interested" <output id="n"></output></label>
+<input id="skips" type="range" min="0" max="400" value="200"></section>
+<figure><label>Added by likes <output id="plus"></output></label>
+<div class="track"><div class="bar" id="gain"></div></div>
+<label>Lost to "Not interested" <output id="minus"></output></label>
+<div class="track"><div class="bar" id="loss"></div></div></figure>
+<div class="bottom"><strong aria-live="polite" id="net"></strong><button id="reset">Reset</button></div>
+<small id="tip"></small>
+<small>pp means percentage points. This uses the published weighted defaults before later ranking steps.</small>
+<script>
+const el = id => document.getElementById(id)
+function draw(){
+ const a = +el('likes').value, b = +el('skips').value
+ const pos = a * 708, neg = b * 618, net = pos - neg
+ el('l').value = '+'+(a/100).toFixed(2)+' pp'
+ el('n').value = '+'+(b/10000).toFixed(4)+' pp'
+ el('plus').value = '+'+(pos/1e7).toFixed(7)
+ el('minus').value = '−'+(neg/1e7).toFixed(7)
+ el('gain').style.width = pos/2472+'%'
+ el('loss').style.width = neg/2472+'%'
+ el('net').textContent = 'Raw score change  '+(net>0?'+':net<0?'−':'')+(Math.abs(net)/1e7).toFixed(7)
+ el('tip').textContent = 'At this like increase, the two effects cancel at about +'+(a/100*0.708/61.8).toFixed(5)+' pp of “Not interested”.'
+}
+el('reset').onclick=()=>{el('likes').value=100;el('skips').value=200;draw()}
+document.addEventListener('input',draw);draw()
+</script></body></html>
