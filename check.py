@@ -208,6 +208,10 @@ if __name__ == "__main__":
     with TemporaryDirectory() as directory:
         path = Path(directory)
         model = (ROOT / "Ranking.lean").read_text()
+        pipeline = (ROOT / "Pipeline.lean").read_text()
+        model += "\n" + pipeline.removeprefix("import Ranking")
         check_proofs(path, model)
         if args.rust or args.source:
+            from filter_checks import compare_filters
             compare(path, model, source_files(args.source))
+            compare_filters(path, args.source, SHA, model)

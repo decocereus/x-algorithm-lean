@@ -1,8 +1,10 @@
 # What can Lean tell us about growing on X?
 
-[Read the 37 proofs](Ranking.lean) · [Run the checks](#how-to-check-this-work) · [Download the interactive guide](https://github.com/decocereus/x-algorithm-lean/raw/refs/heads/main/x-proofs.html)
+[37 ranking proofs](Ranking.lean) · [9 pipeline proofs](Pipeline.lean) · [Findings and coverage](COVERAGE.md) · [Run the checks](#how-to-check-this-work) · [Download the interactive guide](https://github.com/decocereus/x-algorithm-lean/raw/refs/heads/main/x-proofs.html)
 
-Open the downloaded HTML in a browser. Each lesson changes one ranking decision and shows the math behind it. The examples use synthetic inputs and run locally.
+Two findings reproduced in the pinned Rust functions are [an original dropped after a muted repost and an allocation that shrinks when the budget grows](COVERAGE.md). These are controlled examples, not measured live incidents.
+
+Open the downloaded HTML in a browser for the original 37 lessons. Each lesson changes one ranking decision and shows the math behind it. The examples use synthetic inputs and run locally.
 
 Start with a claim that could be wrong. "If people are more likely to like my post, will X always give it a higher score?"
 
@@ -31,7 +33,7 @@ Now read `more_likes_lower_score`. It fixes those two changes and carries the in
 
 Read the [pipeline][pipeline] and [VM scorer][vm] alongside [the shared arithmetic][math]. The public [VM defaults][params] are one configuration. Tests, requests, and the [local fallback][fallback] can use different settings.
 
-## Walkthrough of every theorem
+## Walkthrough of the 37 ranking theorems
 
 Each identifier below is searchable in [Ranking.lean](Ranking.lean). "Proved" always means inside the stated model. Practical interpretations are hypotheses or limits on what you can conclude.
 
@@ -107,15 +109,15 @@ Use Lean 4.37.1. The model imports only Std. Run these commands in this director
 
 ```sh
 lean Ranking.lean
-python3 check.py
-python3 check.py --rust
+python3 -B check.py
+python3 -B check.py --rust
 ```
 
-The first command checks the proofs offline. The second also prints an axiom audit and rejects unexpected axioms or warnings. The third requires Rust with edition 2024 support and fetches six source files at the pinned commit, verifies their SHA-256 digests and compiles a small test harness. Use `python3 check.py --source /path/to/x-algorithm` instead for a matching local checkout. Scratch files are temporary.
+The first command checks the original ranking file offline. The second checks both files offline, prints an axiom audit and rejects unexpected axioms or warnings. The third requires Rust with edition 2024 support and fetches 15 source files at the pinned commit, verifies their SHA-256 digests and compiles a small test harness. Use `python3 -B check.py --source /path/to/x-algorithm` instead for a matching local checkout. Scratch files are temporary.
 
 The harness reads weights from the public defaults and their Rust field mapping. It substitutes the standard hash map for FxHashMap and makes the disabled perturbation helper unreachable. It compares the raw weighted sum, converted or cached score and adjusted score on synthetic pools. It uses exact fractions in Lean and f64 in Rust. Handpicked cases include individual inputs, mutual follows, shared authors, cold-start lifts, cached values and network adjustments. Random cases use a fixed seed, and some stress the arithmetic with unrealistic probabilities. They are not user data. Passing is evidence for the transcription on these inputs, not a proof of Rust equivalence.
 
-The verified run used Lean 4.37.1 and rustc 1.97.1. All 37 named theorems passed with only the standard axioms propext, Classical.choice and Quot.sound. Across 203 synthetic candidates in 69 pools, all 609 comparisons passed the absolute tolerance of 1e-10. The largest absolute difference was 5.68e-14.
+The verified run used Lean 4.37.1 and rustc 1.97.1. All 46 named theorems passed with only the standard axioms propext, Classical.choice and Quot.sound. Across 203 synthetic candidates in 69 pools, all 609 comparisons passed the absolute tolerance of 1e-10. The largest absolute difference was 5.68e-14.
 
 ## What to measure next
 
