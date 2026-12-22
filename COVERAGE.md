@@ -4,6 +4,18 @@
 
 [`VerifyAll.py`](VerifyAll.py) prints the current counts. [VERIFICATION.md](VERIFICATION.md) defines the evidence levels. The files in [Inventory/claims/](Inventory/claims) give the exact functions, theorems and gaps for each claim. A module with no file there adds no registered coverage.
 
+## Independently reviewed guarantees
+
+These are individual claims about the pinned release under the assumptions in each review. The checker reports them separately from the number of Lean theorems.
+
+| Claim | What the proof establishes | Limit |
+| --- | --- | --- |
+| [Stage order](notes/RunnerComposition.md#obligation-framework-1) | A completed request runs the stages in order, including hydration, source collection, selection and the final cut. | A cancelled task can leave its update out. The order alone does not determine the response. |
+| [Sorting](notes/SelectorOrder.md#obligation-framework-3) | Both sorting branches preserve the relative input order of equal scores. | The descending-order guarantee requires scores without NaN. |
+| [Visibility routing](notes/TimelineRules.md#obligations) | The For You hydrator sends IDs to the appropriate visibility levels. When both reply for an ID, the home entry wins. | The result assumes the calls finish. It does not establish that the service made the right decision. |
+| [Visibility decisions](notes/VisibilityGuards.md#obligations) | For a loaded post with the same facts and lookup failures, Recommendations withholds every post that Home withholds. The reverse can fail. | Separate calls can see different facts. The proof excludes repost merging and separate checks on quoted posts. [Startup checks](GuardProof/Registration.lean) are transcribed by hand. |
+| [Cached or fresh retrieval](notes/RetrievalRoutes.md#the-review) | A request cannot start both cached and fresh post sources in the inner Phoenix pipeline. | This says nothing about cache freshness or the separate sources of ads, prompts and pushed posts. |
+
 ## What the counterexamples show
 
 The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct contradictions and four that depend on the interpretation. Three other examples require additional conditions and one remains unresolved. These are claims this project set out to test. A counterexample alone does not establish a production bug.
@@ -19,17 +31,22 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Request in, response out | [Entry](Entry.lean) | Model, tested | [Entry](notes/Entry.md) |
 | Order of calls, cutoff, finalization and dispatch | [StageRunner](StageRunner.lean), [StageProof/](StageProof) | Parsed, tested | [Runner contracts and limits](notes/StageRunner.md) |
 | Adding data to candidates, including missing and misordered answers | [Hydration](Hydration.lean), [HydrationProof/](HydrationProof) | Parsed, tested | [Length, identity and order](notes/Hydration.md) |
+| Running all four hydration stages inside the pipeline | [RunnerComposition](RunnerComposition.lean), [RunnerProof/](RunnerProof) | Parsed, tested | [Stage order, partial failures and cancellations](notes/RunnerComposition.md) |
 | Which components run at published defaults | [Activation](Activation.lean) | Parsed, tested | [Verification](VERIFICATION.md#what-runs-in-order) |
 | Finding candidates | [Retrieval](Retrieval.lean), [RetrievalSearch](RetrievalSearch.lean), [Thunder](Thunder.lean) | Model, tested | [Retrieval](notes/Retrieval.md), [search](notes/RetrievalSearch.md), [Thunder](notes/Thunder.md) |
 | Filters and what happens between them | [Filters](Filters.lean), [FilterComposition](FilterComposition.lean) | Model, tested | [Filters](notes/Filters.md), [composition](notes/FilterComposition.md) |
 | Predictions and the ranking server | [Phoenix](Phoenix.lean), [Serving](Serving.lean) | Model, tested | [Phoenix](notes/Phoenix.md), [serving](notes/Serving.md) |
 | Value scores | [Scoring](Scoring.lean), [ScoreComposition](ScoreComposition.lean) | Model, tested | [Scoring](notes/Scoring.md), [composition](notes/ScoreComposition.md) |
 | DPP, dedup, debias and cold start | [Reranking](Reranking.lean) | Model, tested | [Reranking](notes/Reranking.md) |
+| Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
 | Home and recommendation rules on the same facts | [TimelineRules](TimelineRules.lean), [TimelineProof/](TimelineProof) | Parsed rules, modeled engine, tested | [Visibility levels and their limits](notes/TimelineRules.md) |
+| How the visibility engine combines drop and blur rules | [DecisionEngine](DecisionEngine.lean), [DecisionProof/](DecisionProof) | Parsed, conditional on guard and predicate behavior | [Decision engine assumptions](notes/DecisionEngine.md) |
+| When the engine can skip a rule and how the two timelines compare | [VisibilityGuards](VisibilityGuards.lean), [GuardProof/](GuardProof) | Parsed, tested under explicit input conditions | [Compiled guards and limits](notes/VisibilityGuards.md) |
 | Selection, ads and feed modules | [Delivery](Delivery.lean) | Model, tested | [Delivery](notes/Delivery.md) |
 | The parts above in one For You request | [RequestFlow](RequestFlow.lean), [FeedComposition](FeedComposition.lean) | Model, joins tested | [Request](notes/RequestFlow.md), [feed](notes/FeedComposition.md) |
 | Cache and served history across requests | [SideEffects](SideEffects.lean) | Model, tested | [Two requests](notes/SideEffects.md) |
+| Choosing cached posts or fresh retrieval | [RetrievalRoutes](RetrievalRoutes.lean), [RouteProof/](RouteProof) | Parsed gates, modeled cache read, tested | [Route selection and limits](notes/RetrievalRoutes.md) |
 
 ### Source text and arithmetic
 
@@ -68,6 +85,12 @@ A switch that defaults to true does not mean that a ranker stage runs. The serve
 | Config sync | The ranker computes its own value model. Dedup is on by default. Debias also needs its file, and DPP its own flag. |
 
 The local score has no author or network factor and leaves out the video-time, profile-visit and session-time terms. X's launch command and live switch values are not published.
+
+### Can a boost leave a post in the same position?
+
+Yes. In a [Lean example](ColdStartSelection.lean) with 18 posts, the 17th post scores 84 and the 16th scores 85. The cold-start step raises 84 to 85. The posts now tie. If the other post came first in the input, a stable sort leaves the boosted post in 17th place. Reversing their input order puts it in 16th.
+
+The [published defaults](notes/ColdStartSelection.md#the-gates) let this step select at most one eligible post per scoring call. The recorded rank identifies the target score. Later ranking and filtering can still change what the viewer sees. X's live settings are unknown.
 
 ### What a failed data lookup means
 

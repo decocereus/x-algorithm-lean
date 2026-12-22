@@ -9,7 +9,7 @@ LEAN_NUM_THREADS=2 PYTHON_CPU_COUNT=2 \
 python3 -B VerifyAll.py --source DIR --jobs 2 --check-jobs 1 --json report.json
 ```
 
-These are also the defaults. Run one at a time. It takes about 6 minutes on a 12-core Mac with 24 GB when little else is running.
+These are also the defaults. Run one at a time. Allow tens of minutes for a full run. The 164-module snapshot took about 37 minutes on a 12-core Mac while other builds were running.
 
 | Setting | Limits | Does not limit |
 | --- | --- | --- |

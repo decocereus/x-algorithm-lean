@@ -14,8 +14,9 @@ the Lean kernel by running the parser. No external translator is trusted.
 
 Constructs outside the fragment make the parser return `none`, so `rust_item`
 fails. That includes syntax whose meaning `eval` would get wrong: see `accepts`.
-Nothing is skipped silently except line comments, lifetimes, attributes, visibility
-and generic parameter lists or `where` clauses of an item.
+Nothing is skipped silently except line comments, lifetimes, visibility and generic
+parameter lists or `where` clauses of an item. An attribute outside those is refused.
+`Refused.lean` checks this for the fields of a structure.
 -/
 namespace Bridge
 
@@ -609,13 +610,9 @@ def step (self : Mode → P Rs) : Mode → P Rs
           return Rs.cons p .nil) ts
   | .fields => fun ts => match ts with
     | .p '}' ' ' :: r => .ok .nil r
-    | .p '#' ' ' :: .p '[' ' ' :: r =>
-      -- field attributes contain no nested `]` in the pinned declarations
-      (match skipTo (.p ']' ' ') r with
-       | .ok _ (_ :: r) => self .fields r
-       | _ => .err ts)
     | .kw 13 :: r => self .fields r
     | ts =>
+      -- `ident` refuses an attribute here, since `cfg` could remove the field
       (do let f ← ident; eat (.p ':' ' '); let t ← self .ty
           if ← opt (.p ',' ' ') then
             let r ← self .fields; return Rs.cons (.param (.var f) t) r

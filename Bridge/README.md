@@ -35,7 +35,7 @@ Exact statements and gaps are in `Inventory/claims/Bridge.*.json` and `Inventory
 ## What you have to trust
 
 - **The Lean kernel** and the axioms `propext`, `Classical.choice` and `Quot.sound`.
-- **The parser as a Rust grammar.** It drops line comments, lifetimes, attributes, visibility, generics and `where` clauses. A path keeps its last two parts. A capital first letter marks a constructor or constant.
+- **The parser as a Rust grammar.** It skips line comments, lifetimes, visibility, generic parameter lists and `where` clauses. It rejects attributes on struct fields because `#[cfg(...)]` can remove a field. [Refused.lean](Refused.lean) checks this behavior. A path keeps its last two parts. A capital first letter marks a constructor or constant.
 - **Names mean what they usually mean.** One item does not show its imports. `Vec`, `HashSet`, `Ordering`, `Some` or `iter::once` could be something else in the file, and a constant with a small first letter would be read as a variable in a pattern.
 - **`eval` as the meaning of Rust.** It assumes the code passed `rustc`, a 64-bit target and overflow checks. A theorem that ends in a value also holds without overflow checks.
 - **The linking.** The clock, ID decoding, the selector's order and size and the query's network weight are assumptions.

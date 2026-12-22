@@ -6,7 +6,7 @@ This answers two questions about visibility at xai-org/x-algorithm `706805eb6483
 python3 -B checks/TimelineRules.py /path/to/x-algorithm
 ```
 
-The check needs Lean 4.37.1, `rustc` and the Python standard library. It takes about 50 seconds. No `sorry`, no `native_decide`, only Lean's three standard axioms. An independent review closed candidate-hydration-2 and left visibility-rules-2 open. See [Obligations](#obligations).
+The check needs Lean 4.37.1, `rustc` and the Python standard library. It takes about 50 seconds. No `sorry`, no `native_decide`, only Lean's three standard axioms. An independent review closed candidate-hydration-2. visibility-rules-2 needed the engine as well and is closed in [VisibilityGuards](VisibilityGuards.md). See [Obligations](#obligations).
 
 ## Does `TimelineHomeRecommendations` drop everything `TimelineHome` drops?
 
@@ -82,7 +82,7 @@ The script does not compile `Levels.lean`, `Hydrators.lean` or `TimelineRules.le
 
 ## Limits
 
-- **The engine is a model.** How rules are ordered and folded, what each condition reads, and how failures are recorded come from `Visibility.lean`. `checks/Visibility.py` compares it with X's compiled engine on random cases. That is testing, not proof.
+- **The engine is a model here.** How rules are ordered and folded, what each condition reads, and how failures are recorded come from `Visibility.lean`. `checks/Visibility.py` compares it with X's compiled engine on random cases. That is testing, not proof.
 - **The meaning of Rust is a definition.** The evaluator is compared with rustc on the cases above. It ignores types and treats IDs as natural numbers.
 - **The parser is reviewed, not proved.** `Inventory/Audit.lean` accepts `TimelineProof.parseItem`, so the tables and both hydrators are claimed as `source`. Nothing proves that it follows the grammar of Rust.
 - **Names.** `use` lines are read by the check and not by the parser. Which constant a name means is therefore an assumption. The published macros `all!`, `any!` and `conds!` are expanded by a Lean function, and their text is pinned.
@@ -97,17 +97,8 @@ The script does not compile `Levels.lean`, `Hydrators.lean` or `TimelineRules.le
 
 The review found that the parser accepted Rust that the evaluator got wrong without getting stuck: a write through another name for a `&mut` parameter, a loop over a `&mut` slice, a call that gets such a parameter, `collect` into a set, and an enum variant behind `cfg`. A pattern `Self::A` did not match the value `E::A`. None of this occurs in the embedded text, so no theorem was wrong. The parser now refuses the first five, and the last has no value.
 
-### visibility-rules-2: open
+### visibility-rules-2: closed in VisibilityGuards
 
-The obligation says that one level *drops* what the other drops. The lists and rules are parsed text, but the code that turns them into a drop is not. `PostRules.evaluate` in `Visibility.lean` was written by hand, and random tests do not close that gap. So `home_subset` and the theorems around it are claimed as `differential`.
+The obligation says that one level *drops* what the other drops. The lists and rules here are parsed text, but the code that turns them into a drop is not. `PostRules.evaluate` in `Visibility.lean` was written by hand, so `home_subset` and the theorems around it are claimed as `differential`.
 
-To close it, run `PostPolicy::fold_post` from its text and prove `withheld_applies` for it: for a level whose rules all drop or blur, the verdict is `Withheld` exactly when the condition of some drop holds. This must cover every context, with and without failed lookups. The rest of `home_subset` then carries over. These functions are needed:
-
-- `rules/engine.rs`: `Policy::gated` (the sort by severity), `PostPolicy::gated`, `fold_post`, `fold_from`, `evaluate_with_request_facts`, `Decision::step`, both `finish`, and `named_policy` with what it calls
-- `rules/rule_spec/compiled.rs`: `RuleGuard::compile`, `rejects_labels`, `compile_cond`, `compile_leaf`, `GuardAcc::and` and `or`, `request_facts`, `candidate_facts`. A guard that skips a rule wrongly would lose a drop, so this needs the part of visibility-rules-1 about guards, for the rules of these two levels.
-- `rules/rule_spec/observed.rs`: `evaluate_rule`, `evaluate`, `group`, and `Truth` with `truth_of`
-- `rules/rule_spec/predicates.rs`: `holds` and `requirements` for the leaves that occur
-- `rules/action_kind.rs` and `rules/context.rs`: `severity`, `suppressed_by`, `for_post`, `for_post_author` and the accessors
-- `RuleAction::complete` for a drop and a blur
-
-The evaluator would need `u64` bit operations, `&mut self` methods, `continue`, `break` and guards in `match`.
+[DecisionEngine](DecisionEngine.md) runs `named_policy` and `fold_post` from their text, and [VisibilityGuards](VisibilityGuards.md) the guards, facts and conditions. `VisibilityGuards.recommendations_drop_home_drops` carries `home_subset` over to them.

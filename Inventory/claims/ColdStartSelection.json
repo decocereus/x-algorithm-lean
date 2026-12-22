@@ -1,0 +1,146 @@
+[
+ {
+  "id": "lift-contract",
+  "level": "source",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": [
+   "ColdStartSelection.contract",
+   "ColdStartSelection.gates_iff",
+   "ColdStartSelection.lift_answers",
+   "ColdStartSelection.rank_small"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "decide",
+    "apply_cold_start",
+    "cold_start_target",
+    "pick_by_score",
+    "pick_thompson",
+    "sample_reward",
+    "lift_to_rank",
+    "cold_start_base_eligible",
+    "cold_start_corpus_eligible",
+    "author_corpus",
+    "viewer_arm",
+    "readable_by_viewer",
+    "viewer_languages",
+    "positions_among_nonzero"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_topic_request"
+   ]
+  },
+  "says": "Running the parsed apply_with_decisions always returns. It lifts at most one post, and only one that passes every gate. The recorded rank is in the drawn range and in the pool. The new score is the larger of the old score and the score at that rank, and no other score changes. If it looked and lifted nothing, no post passed. lift_to_rank gives the rank for that post and None for every other index.",
+  "gaps": "Relies on the Rust meaning in ColdProof/Semantics.lean, which is compared with rustc on samples and not proved against it. The text is read by ScoringInputs.readItem, which has the grammar of Bridge.parseItem without its last filter. ColdProof/Semantics.lean refuses what it cannot run instead. The links between functions are written by hand in ColdProof/Model.lean. Needs candidates and scores of equal length, follower counts in i32, a total order for total_cmp, and random_range inside its range. The clock, draws, Beta samples and author rules are arbitrary inputs, so nothing is said about their distribution. An age is what the clock gives at some tick, and that this tick lies within the call is not stated. duration_since_creation_opt, Beta::new and the feature-switch client are not in the release and are stand-ins. Metrics, their labels and the count of tracked ids are treated as having no effect. Switch values are inputs here, not X's deployed values."
+ },
+ {
+  "id": "lift-order",
+  "level": "source",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": [
+   "ColdStartSelection.order_after",
+   "ColdStartSelection.not_the_rank",
+   "ColdStartSelection.not_the_rank'",
+   "ColdStartSelection.raised_still_17th",
+   "ColdStartSelection.raised_to_16th",
+   "ColdStartSelection.lifted_from_first",
+   "ColdStartSelection.sorted_places"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "apply_cold_start",
+    "cold_start_target",
+    "positions_among_nonzero"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "sort"
+   ]
+  },
+  "says": "The recorded rank is a target score and not a final place. After a lift at most that many scores are higher. Either no score moved, or more than that many were higher before and the post now equals the score at the rank. In two kernel-run examples at the declared defaults a post that ends first and a raised post that ends 17th both record index 15. The parsed Selector::sort puts the posts of all three examples in the places stated.",
+  "gaps": "Relies on the Rust meaning in ColdProof/Semantics.lean, which is compared with rustc on samples and not proved against it. The text is read by ScoringInputs.readItem, which has the grammar of Bridge.parseItem without its last filter. ColdProof/Semantics.lean refuses what it cannot run instead. The links between functions are written by hand in ColdProof/Model.lean. order_after needs finite scores. sorted_places assumes the documented contracts of the two library sorts and is about the scores of this step. A ranker that answers replaces them, and later stages can move or drop posts. The examples use a fixed clock and the mean in place of a Beta sample, which has no effect with one passing post."
+ },
+ {
+  "id": "declared-defaults",
+  "level": "differential",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": [
+   "ColdStartSelection.defaults_table",
+   "ColdStartSelection.published_rank",
+   "ColdStartSelection.published_arm",
+   "ColdStartSelection.small_pool",
+   "ColdStartSelection.edges",
+   "ColdStartSelection.languages",
+   "ColdStartSelection.zero_out"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "read",
+    "apply_with_decisions",
+    "cold_start_target",
+    "cold_start_base_eligible",
+    "cold_start_corpus_eligible",
+    "author_corpus",
+    "viewer_arm",
+    "readable_by_viewer",
+    "viewer_languages",
+    "positions_among_nonzero"
+   ],
+   "home-mixer/params/param.rs": [
+    "EnableViewerColdStart",
+    "ColdStartFollowerCap",
+    "ColdStartImpressionThreshold",
+    "ColdStartMaxPostAgeSecs",
+    "LowImpressionsMaxPositionRatio",
+    "ColdStartSlotMin",
+    "ColdStartSlotMax",
+    "EnableColdStartThompsonSampling",
+    "ColdStartBetaAlpha0",
+    "ColdStartBetaBeta0",
+    "ColdStartImpressionScale",
+    "ColdStartTsTopK"
+   ]
+  },
+  "says": "At the declared defaults the step is on and has no author group gate. A pool of 15 or fewer gets no lift. Otherwise the target is the 16th best score, and on f64 a pool of 17 or fewer keeps every score. The edges of the follower, view, age and language gates are exact, and a zero score never passes.",
+  "gaps": "Relies on the Rust meaning in ColdProof/Semantics.lean, which is compared with rustc on samples and not proved against it. The param! items are parsed, but Inventory/inventory.py has no rule that ties such an item to a theorem, so this is not at source level. Declared defaults are not deployed values, and X's experiments can change each of them. small_pool needs finite scores and reads as usize through Lean's Float. How many requests or posts reach this step is not known."
+ },
+ {
+  "id": "lift-draws",
+  "level": "source",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": [
+   "ColdStartSelection.two_ignore_draws",
+   "ColdStartSelection.better_post_takes_it",
+   "ColdStartSelection.likes_can_decide",
+   "ColdStartSelection.draw_decides"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "pick_thompson",
+    "sample_reward",
+    "pick_by_score",
+    "apply_cold_start"
+   ]
+  },
+  "says": "At the declared defaults, with one or two passing posts and given scores and ages, the best-scored one is picked whatever the sampler returns. With three, the draws can change the result: on the same posts one sampler lifts a post with early likes and another picks the best post, which has none.",
+  "gaps": "Relies on the Rust meaning in ColdProof/Semantics.lean, which is compared with rustc on samples and not proved against it. The text is read by ScoringInputs.readItem, which has the grammar of Bridge.parseItem without its last filter. ColdProof/Semantics.lean refuses what it cannot run instead. The links between functions are written by hand in ColdProof/Model.lean. The two samplers are fixed functions with values between 0 and 1, not Beta samples, so they show possible outcomes and give no probability. Views still decide whether a post passes, and likes are read by other steps. A lift does not mean that the post is shown. The clock gives each post one age for the whole call."
+ },
+ {
+  "id": "ranker-repeat",
+  "level": "model",
+  "theorems": [
+   "ColdStartSelection.ranker_repeats"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "lift_to_rank"
+   ],
+   "xai-value-model/scoring.rs": [
+    "apply_cold_start_decisions"
+   ]
+  },
+  "says": "If the ranker's apply_cold_start_decisions gets the recorded ranks and the same scores, it returns the scores that Home Mixer computed.",
+  "gaps": "ForYou.Scoring.coldStart is written by hand. MachineBridge.cold_on relates it to the parsed text, but this theorem does not run that text. The ranker normally has other scores and then aims at the rank in its own list. It reaches this step only when it computes the value model, which needs config sync. Sending the ranks over the wire is not covered."
+ }
+]

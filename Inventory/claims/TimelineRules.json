@@ -264,7 +264,7 @@
    ]
   },
   "says": "TimelineHomeRecommendations drops every post that TimelineHome drops when the home rules read the same values, whatever lookups failed on either side. This covers quoted posts, reposts, originals and posts that did not resolve. A repost merged with its original also needs the same failures. Two calls that look facts up separately can disagree. Rules, conditions and lists are the parsed published text.",
-  "gaps": "visibility-rules-2 stays open. The rules are parsed text, but what drops a post is not: ranking, compiled guards, folding, failure tracking and what each condition reads are the hand-written model of Visibility.lean. checks/Visibility.py and the 3,000 posts here compare that model and the inclusion with the compiled engine, which is testing. notes/TimelineRules.md lists the functions that would have to be parsed."
+  "gaps": "This claim parses the rule lists and uses the hand-written model in Visibility.lean for ranking, guards, folding, failure tracking and the inputs to each condition. checks/Visibility.py and the 3,000 posts here test the model against the compiled engine. VisibilityGuards addresses visibility-rules-2 separately using the parsed engine, guards and conditions. See notes/VisibilityGuards.md for the assumptions."
  },
  {
   "id": "hydrator-for-you",

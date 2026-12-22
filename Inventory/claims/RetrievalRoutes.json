@@ -1,0 +1,160 @@
+[
+ {
+  "id": "one-route",
+  "level": "source",
+  "discharges": [
+   "sources-2"
+  ],
+  "check": "checks/RetrievalRoutes.py",
+  "theorems": [
+   "RetrievalRoutes.routes_split",
+   "RetrievalRoutes.fetch_one_route",
+   "RetrievalRoutes.routes_never_mixed",
+   "RetrievalRoutes.request_route",
+   "RetrievalRoutes.cached_candidates",
+   "RetrievalRoutes.cached_texts",
+   "RetrievalRoutes.each_route_is_taken",
+   "RetrievalRoutes.example_routes",
+   "RetrievalRoutes.example_overrides"
+  ],
+  "sources": {
+   "home-mixer/sources/thunder_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/popular_posts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/tweet_mixer_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_topics_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_moe_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/popular_video_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/simclusters_source.rs": [
+    "enable",
+    "has_post_signals"
+   ],
+   "home-mixer/sources/sid_source.rs": [
+    "enable",
+    "sid_source_enabled"
+   ],
+   "home-mixer/sources/cached_posts_source.rs": [
+    "enable",
+    "source"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_topic_request",
+    "is_bulk_topic_request"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "is_enabled",
+    "is_wanted"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "fetch_candidates"
+   ]
+  },
+  "says": "In the Phoenix pipeline CachedPostsSource and the nine sources that retrieve posts exclude each other. On one query, CachedPostsSource is on exactly if has_cached_posts is, and one of the nine is on exactly if it is not, for every value of all switches, deciders and request facts. The text of execute_stages and fetch_candidates never hands join_all a list with both, in any request, also one that panics or hangs. The candidates of a finished request are the answers of the one route that the flag in its response names. Each of the ten sources is on for some request, and the kernel runs both routes.",
+  "gaps": "Closes sources-2 only: which of the ten post sources of the Phoenix pipeline can start together. The ten sources and their order are read by the kernel from the text of build_with_clients with a small token reader that refuses other forms, not with a Rust parser. That the list reaches sources() unchanged is checked as text. Wired assumes that a source's enable, when it comes back, gives what its text gives on the query it was handed, and that a field or switch has one value during a request. Three hand-written definitions of Rust (Activation, StageProof, HydrationProof) and join_all's contract are trusted. The bodies of the nine sources and their services are not covered. The cached posts can be loaded and then not used, and both routes can lead to the same post in different requests. Ads, prompts, Who to Follow, pushed posts and surveys are in another pipeline and are not excluded."
+ },
+ {
+  "id": "no-second-attempt",
+  "level": "source",
+  "check": "checks/RetrievalRoutes.py",
+  "theorems": [
+   "RetrievalRoutes.started_once",
+   "RetrievalRoutes.none_answered",
+   "RetrievalRoutes.example_once",
+   "RetrievalRoutes.example_partial"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "fetch_candidates"
+   ]
+  },
+  "says": "In all calls of one request together, sources are started at most once, and then those of one route. This also holds if the request panics or never returns, and whatever fails. If every started source fails there are no candidates, even if the query still holds cached posts. The kernel runs a request with 499 cached posts in which all fresh sources fail, and one in which a single source answers.",
+  "gaps": "Written by the review of one-route and not reviewed by anyone else, so it closes nothing. Assumes that no source, enable or component starts sources of this pipeline itself. The check supports that with a search of the published text, and pins that the wrappers of execute_stages and run_pipeline run the pipeline once. Retries inside the client of a source stay inside its route and are not modelled. Two requests are not covered."
+ },
+ {
+  "id": "cache-switches",
+  "level": "source",
+  "check": "checks/RetrievalRoutes.py",
+  "theorems": [
+   "RetrievalRoutes.cache_switches",
+   "RetrievalRoutes.cache_not_rewritten",
+   "RetrievalRoutes.cached_texts"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "enable",
+    "is_explicit_refresh",
+    "update"
+   ],
+   "home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs": [
+    "enable"
+   ]
+  },
+  "says": "EnableCachedPosts off turns the cache hydrator off on every query. With it on, the hydrator is on unless SkipCachedPostsOnExplicitRefresh is on and the request is an explicit refresh. Its update copies the cached posts and the flag that all ten sources read. On a request with cached posts, the side effect that stores posts is off for every setting.",
+  "gaps": "Which request contexts count as an explicit refresh is one free Boolean, because RequestContext::parse is not published. The expiry of 180 seconds is a constant that the check compares. That Redis honours it is not proved, and the reader does not look at the age of a post."
+ },
+ {
+  "id": "cache-decides",
+  "level": "differential",
+  "check": "checks/RetrievalRoutes.py",
+  "theorems": [
+   "RetrievalRoutes.used_iff",
+   "RetrievalRoutes.cache_decides",
+   "RetrievalRoutes.request_cache",
+   "RetrievalRoutes.example_misses",
+   "RetrievalRoutes.example_decided"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "hydrate"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "hydrate_query"
+   ]
+  },
+  "says": "A request that began without cached posts takes the cache route exactly if the cache hydrator was on and Redis returned at least 500 posts that are not only for the carousel. A Redis error, no answer within 300 ms, bad zstd, bad JSON, a missing key and a shorter list all lead to fresh retrieval.",
+  "gaps": "The body of hydrate is a hand-written model, compared with the compiled function on 4,000 requests with stand-ins for Redis, the clock, zstd and JSON. That no other query hydrator writes the flag is an assumption, which the check supports with a search of the published text. A hydrator that panics ends the request and is not described. The cached critic and rescoring do not affect the route and are only run by the check."
+ },
+ {
+  "id": "other-feed-items",
+  "level": "source",
+  "check": "checks/RetrievalRoutes.py",
+  "theorems": [
+   "RetrievalRoutes.other_items_can_run"
+  ],
+  "sources": {
+   "home-mixer/sources/ads_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/who_to_follow_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/prompts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/push_to_home_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/feed_survey_source.rs": [
+    "enable"
+   ]
+  },
+  "says": "The sources of ads, Who to Follow, prompts, pushed posts and surveys in the For You pipeline can all be on for a query with cached posts, on which the nine retrieving sources are off. So the exclusion must not be read as one between cached posts and every other feed item.",
+  "gaps": "One witness, in which every free answer is true. It shows that the enable conditions allow this, not that X's services produce such a request. The two Jetfuel sources and ScoredPostsSource are not in the witness."
+ }
+]

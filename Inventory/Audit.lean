@@ -50,6 +50,9 @@ def parsers : List (Name × Name × String) :=
    (`TopKProof.parseItem, `TopKProof.Syntax, "rust"),
    (`TimelineProof.parseItem, `TimelineProof.Syntax, "rust"),
    (`HydrationProof.parseItem, `HydrationProof.Syntax, "rust"),
+   (`DecisionProof.parseItem, `DecisionProof.Syntax, "rust"),
+   (`GuardProof.parseItem, `GuardProof.Syntax, "rust"),
+   (`ScoringInputs.readItem, `ScoringInputProof.Reader, "rust"),
    (`PythonBridge.parseModule, `PythonSource.Syntax, "python"),
    (`ScalaSource.parseItem, `ScalaSource.Syntax, "scala")]
 

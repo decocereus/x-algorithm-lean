@@ -299,30 +299,30 @@ theorem parsesOnly : parseItem annOriginal.src = some annOriginal := annOriginal
 theorem ownTree : outOf (run (annCtx ratWorld 100) 60 100 (.member 1 .nil .nil .unit) [] []) = .ok .unit := rfl
 end EvidenceScala
 """
-# A tree without the real parsers. The names are right and every theorem is true.
-FAKE_PARSERS = r"""
-namespace PythonBridge
-inductive Py | any
-def parseModule (_ : String) : Option Py := some .any
-def x.src : String := "def f():\n    return 1\n"
-def x : Py := .any
-theorem x.parses : parseModule x.src = some x := rfl
-end PythonBridge
-namespace ScalaSource
-inductive Sc | any
-def parseItem (_ : String) : Option Sc := some .any
-def x.src : String := "def f: Int = 1"
-def x : Sc := .any
-theorem x.parses : parseItem x.src = some x := rfl
-end ScalaSource
-namespace Bridge
-inductive Rs | any
-def parseItem (_ : String) : Option Rs := some .any
-def x.src : String := "fn f() {}"
-def x : Rs := .any
-theorem x.parses : parseItem x.src = some x := rfl
-end Bridge
+# A parser that accepts anything, under a registered name. {i} keeps two of one namespace apart.
+# The names are right and every theorem is true.
+FAKE_PARSER = """
+namespace {space}
+inductive Tree{i} | any
+def {name} (_ : String) : Option Tree{i} := some .any
+def x{i}.src : String := "text {i}"
+def x{i} : Tree{i} := .any
+theorem x{i}.parses : {name} x{i}.src = some x{i} := rfl
+end {space}
 """
+
+
+def registered_parsers():
+    """[(parser, module that must define it, language)] as Inventory/Audit.lean lists them."""
+    text = (ROOT / "Inventory/Audit.lean").read_text()
+    body = re.search(r"^def parsers\b.*?:=\n(.*?)\n\n", text, re.M | re.S)[1]
+    found = re.findall(r'\(`([\w.]+),\s*`([\w.]+),\s*"(\w+)"\)', body)
+    # An entry written in another way must stop the test, not go untested.
+    if not found or 2 * len(found) != body.count("`") or len({p for p, _, _ in found}) != len(found):
+        raise AssertionError("cannot read the list of parsers in Inventory/Audit.lean")
+    return found
+
+
 # Real parser and evaluator, but `Calls` or `load` says less than it should.
 WEAK = r"""
 import PythonSource.Text
@@ -372,7 +372,9 @@ class Lean(unittest.TestCase):
             (tmp / "build").mkdir()
             copy_modules(tmp / "repo", modules)
             for name, text in files.items():
-                (tmp / "repo" / f"{name}.lean").write_text(text.lstrip())
+                path = tmp / "repo" / f"{name.replace('.', '/')}.lean"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text.lstrip())
             result = VerifyAll.check_lean(tmp / "repo", tmp / "build", 900, 1)
         self.assertEqual({m: r["errors"] for m, r in result.items() if r["errors"]}, {})
         return result
@@ -397,8 +399,32 @@ class Lean(unittest.TestCase):
             self.registered(lean)
 
     def test_fake_parsers(self):
-        lean = self.audit([], Fake=FAKE_PARSERS)["Fake"]
-        self.assertEqual((lean["parsed"], lean["embedded"]), ({}, {}))
+        """Every registered parser counts only when its own module defines it."""
+        parsers = registered_parsers()
+        modules = sorted({module for _, module, _ in parsers})
+        following = dict(zip(modules, modules[1:] + modules[:1]))
+
+        def accepted(place):
+            """The parsers whose texts are reported when place(module) defines them instead of module."""
+            files, tree = {}, {}
+            for i, (parser, module, language) in enumerate(parsers):
+                space, name = parser.rsplit(".", 1)
+                where, tree[parser] = place(module), f"{space}.x{i}"
+                files[where] = files.get(where, "") + FAKE_PARSER.format(space=space, name=name, i=i)
+            lean = self.audit([], **files)
+            stated = {n for r in lean.values() for n in r["theorems"]}
+            self.assertEqual({f"{x}.parses" for x in tree.values()} - stated, set())
+            texts = {n: "rust" for r in lean.values() for n in r["embedded"]}
+            texts |= {n: t["language"] for r in lean.values() for n, t in r["parsed"].items()}
+            return {parser: texts[x] for parser, x in tree.items() if x in texts}
+
+        # The same text in the right module counts, so below only the module can be the reason.
+        self.assertEqual(accepted(lambda module: module), {p: language for p, _, language in parsers})
+        for place, wrong in (("unregistered module", accepted(lambda _: "Fake")),
+                             ("module of another parser", accepted(following.get))):
+            for parser, _, _ in parsers:
+                with self.subTest(parser, defined_in=place):
+                    self.assertNotIn(parser, wrong)
 
     def test_weakened_calls(self):
         for name, text in WEAKENED.items():

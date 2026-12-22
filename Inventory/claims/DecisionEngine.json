@@ -1,0 +1,134 @@
+[
+ {
+  "id": "engine-construction",
+  "level": "source",
+  "check": "checks/DecisionEngine.py",
+  "theorems": [
+   "DecisionEngine.level_lists",
+   "DecisionEngine.named_policy_built",
+   "DecisionEngine.assumptions_met",
+   "DecisionEngine.starts_compiles",
+   "DecisionEngine.guarded_assumptions_met"
+  ],
+  "sources": {
+   "visibility-filtering/rules/engine.rs": [
+    "named_policy",
+    "named",
+    "named_rows",
+    "gated"
+   ],
+   "visibility-filtering/rules/action_kind.rs": [
+    "severity"
+   ],
+   "visibility-filtering/rules/rule_spec.rs": [
+    "kind"
+   ],
+   "visibility-filtering/hydration/hydrator.rs": [
+    "empty",
+    "union"
+   ]
+  },
+  "says": "The parsed named_policy, on lists that only drop or blur without an age prompt and have no experiments, panics or returns both lists sorted by severity with ties in published order, each rule with its name and compiled guard. The kernel runs it on both published timeline levels: whatever the guards, facts and conditions are, it succeeds if the start-up checks pass and names are handed out.",
+  "gaps": "rule::validate, Rule::is_user_only, interned_name and RuleGuard::compile are arbitrary functions, not parsed. That X's start-up checks pass on these lists is not shown. Policy::new and Policy::user are run too, but are not listed because engine.rs has other functions of those names. The meaning of Rust is a definition compared with rustc on 1,500 random pairs of lists."
+ },
+ {
+  "id": "engine-evaluation",
+  "level": "differential",
+  "check": "checks/DecisionEngine.py",
+  "theorems": [
+   "DecisionEngine.GuardRight.of_guard",
+   "DecisionEngine.fold_post_source",
+   "DecisionEngine.evaluate_user_source",
+   "DecisionEngine.withheld_applies_source",
+   "DecisionEngine.home_subset_source",
+   "DecisionEngine.assumptions_met",
+   "DecisionEngine.guarded_assumptions_met",
+   "DecisionEngine.separate_lookups_differ_source"
+  ],
+  "sources": {
+   "visibility-filtering/rules/engine.rs": [
+    "fold_post",
+    "fold_from",
+    "evaluate_with_request_facts",
+    "filled",
+    "step",
+    "finish"
+   ],
+   "visibility-filtering/rules/action_kind.rs": [
+    "suppressed_by",
+    "admits_defaults",
+    "bucket",
+    "admit",
+    "relied_on_by"
+   ],
+   "visibility-filtering/rules/rule_spec/observed.rs": [
+    "evaluate",
+    "group",
+    "evaluate_rule"
+   ],
+   "visibility-filtering/rules/rule_spec/predicates.rs": [
+    "truth_of"
+   ],
+   "visibility-filtering/rules/rule_spec/rule.rs": [
+    "condition",
+    "leaf",
+    "NON_AUTHORS",
+    "NON_FOLLOWERS"
+   ],
+   "visibility-filtering/rules/rule_spec.rs": [
+    "reason",
+    "requirements",
+    "complete",
+    "kind",
+    "resolves_true",
+    "and",
+    "or",
+    "not"
+   ],
+   "visibility-filtering/rules/context.rs": [
+    "for_post",
+    "for_post_author",
+    "narrow",
+    "failed",
+    "viewer_id",
+    "placement",
+    "author_raw",
+    "post_raw",
+    "edges_raw"
+   ],
+   "visibility-filtering/hydration/hydrator.rs": [
+    "union",
+    "intersection",
+    "is_empty",
+    "must_have",
+    "has_must_have"
+   ]
+  },
+  "says": "For every request and every set of failed lookups, the parsed fold_post on a list that only drops or blurs without an age prompt returns PostRules.evaluate of Visibility.lean, if the compiled guards and the leaves are right (Agrees). So it withholds a post exactly when the condition of some drop holds, and it withholds on the published TimelineHomeRecommendations lists whatever it withholds on those of TimelineHome when both calls see the same values. It can fail to when only one call loses a lookup.",
+  "gaps": "This claim assumes Agrees. Compiled guards must accept each rule that holds when its lookups succeed. Exact guards must be exact, and holds and requirements must match Visibility.lean for each leaf. DecisionEngine leaves guard compilation, fact collection and leaf evaluation to the caller. VisibilityGuards proves Agrees for the two timeline levels and addresses visibility-rules-2 separately. This claim proves step and complete for drops and blurs only. Other actions are tested. Callers of fold_post are outside its scope. The Rust semantics are tested against rustc on random cases. The parser has been reviewed but has no formal correctness proof. See notes/DecisionEngine.md."
+ },
+ {
+  "id": "engine-must-have",
+  "level": "source",
+  "check": "checks/DecisionEngine.py",
+  "theorems": [
+   "DecisionEngine.must_have_source"
+  ],
+  "sources": {
+   "visibility-filtering/hydration/hydrator.rs": [
+    "MUST_HAVE",
+    "is_best_effort",
+    "spec",
+    "author_keyed",
+    "with",
+    "union",
+    "empty"
+   ],
+   "visibility-filtering/hydration/inventory.rs": [
+    "tier"
+   ]
+  },
+  "says": "The parsed constant MUST_HAVE, which loops over all nodes and asks the parsed Hydrator::spec and Stake::tier of each, is the set of Visibility.lean. It decides whether a failed lookup makes a result Partial.",
+  "gaps": "Hydrators::of is a hand-written bit by position in the parsed enum, and Hydrator::VARIANTS is the variants in declared order. The scope of items inside a function and while let are given meaning in DecisionProof/MustHave.lean. rustc agrees on the set, on the tier of all 44 nodes and on 6 edits. spec_for, which lowers the stake of nodes that only a quote needs, does not affect MUST_HAVE and is not covered."
+ }
+]

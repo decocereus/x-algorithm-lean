@@ -1,0 +1,116 @@
+[
+ {
+  "id": "composed-delivery",
+  "level": "source",
+  "discharges": [
+   "framework-1"
+  ],
+  "check": "checks/RunnerComposition.py",
+  "theorems": [
+   "RunnerComposition.composed_source",
+   "RunnerComposition.composed_order",
+   "RunnerComposition.composed_delivery",
+   "RunnerComposition.composed_runs",
+   "RunnerComposition.example_runs",
+   "RunnerComposition.example_model"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "fetch_candidates",
+    "filter",
+    "filter_post_selection",
+    "run_filters",
+    "score",
+    "select",
+    "run_side_effects",
+    "hydrate_query",
+    "hydrate_dependent_query",
+    "hydrate",
+    "hydrate_post_selection",
+    "run_hydrators",
+    "run_spawned_hydrators"
+   ],
+   "candidate-pipeline/hydrator.rs": [
+    "checked_len",
+    "run",
+    "hydrate_for_stage",
+    "update_all",
+    "fetch_output",
+    "apply_output",
+    "run_fetch"
+   ],
+   "candidate-pipeline/query_hydrator.rs": [
+    "run"
+   ]
+  },
+  "says": "The parsed execute_stages, run together with every stage it calls from its own text, applies them in one order: query hydration, dependent query hydration, the lists of the enabled sources one after another, hydrators, filters, scorers, selection, post-selection hydration, post-selection filters, the size limit, finalize. composed_source and composed_order hold for any components, also with state, panics, cancelled tasks and stages that never return. A request that fails made the first calls of that order. If all components are functions and come back, the response is that of Delivery.Pipeline.execute, and the side effects are then spawned with it. Every Delivery pipeline is an instance.",
+  "gaps": "Closes framework-1 only: which stages run, in what order, on what. It does not close framework-2 or framework-4, and says nothing about Tokio or the ranking of the real components. A hydrator that fails for some candidates still updates the others, in the text and in the model. Nothing is rolled back, so this does not say that a failed hydrator contributes nothing. The equality with the model assumes that every call comes back, that no hydrator panics, that no task is cancelled and that each component's answer depends only on its arguments. The last condition can fail. ThunderSource writes the query's in_network_replies cell and FollowingRepliedUsersHydrator can read it after selection when enabled (off in published defaults). The stage-order result uses composed_source and composed_order and does not require stateless components. The hydrators are fixed during one stage. spawned_hydrators must return None or the list hydrators, which the check finds in the release. What Source::run, Filter::run, Scorer::run, update_all, Selector::run and the hooks do is taken from Delivery.lean, not proved from their text. The check finds that nobody replaces those defaults. The real components and the wrappers execute, execute_traced and execute_instrumented are not covered. Two hand-written definitions of Rust, StageProof/Semantics.lean and HydrationProof/Eval.lean, and the translation between them are trusted. They are compared with rustc on finite requests, not proved. The documented contracts of join_all, JoinSet and sort_unstable_by_key are assumed, and the check uses stand-ins for tokio and futures. Panics in a hydrator's enable, update or apply are not modelled. Calls inside a hydration stage are not recorded."
+ },
+ {
+  "id": "composed-failure",
+  "level": "source",
+  "check": "checks/RunnerComposition.py",
+  "theorems": [
+   "RunnerComposition.composed_finished",
+   "RunnerComposition.composed_exact",
+   "RunnerComposition.composed_failed",
+   "RunnerComposition.composed_effects",
+   "RunnerComposition.example_finished",
+   "RunnerComposition.snapshot_in_runner",
+   "RunnerComposition.partial_in_runner",
+   "RunnerComposition.cancelled_in_runner",
+   "RunnerComposition.panic_ends_request",
+   "RunnerComposition.dropped_in_runner"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "fetch_candidates",
+    "filter",
+    "filter_post_selection",
+    "run_filters",
+    "score",
+    "select",
+    "run_side_effects",
+    "hydrate_query",
+    "hydrate_dependent_query",
+    "hydrate",
+    "hydrate_post_selection",
+    "run_hydrators",
+    "run_spawned_hydrators"
+   ]
+  },
+  "says": "If components may panic or never return and tasks may be cancelled, every response that still comes back is that of the model without the hydrators whose tasks were cancelled. A panic or a stage that never returns ends the request at that stage, and no side effect is dispatched before the response is complete. Runs of the text show that a cancelled task changes the response, that a panic ends the request, that an error for one candidate does not undo the hydrator's updates of the others, and that hydrators read one snapshot and not each other's results.",
+  "gaps": "So the text does not equal the model if a task is cancelled. Which tasks are cancelled is a parameter. composed_finished takes them from some moment of the request and does not name it. A dropped request is modelled only as a stage that never returns. Destructors, timeouts and tasks that outlive the request are not covered. As in StageRunner, a source that runs a pipeline of its own can dispatch that pipeline's side effects. composed_failed assumes that the other components record no dispatch. Two hand-written definitions of Rust, StageProof/Semantics.lean and HydrationProof/Eval.lean, and the translation between them are trusted. They are compared with rustc on finite requests, not proved. The documented contracts of join_all, JoinSet and sort_unstable_by_key are assumed, and the check uses stand-ins for tokio and futures. Panics in a hydrator's enable, update or apply are not modelled. Calls inside a hydration stage are not recorded."
+ },
+ {
+  "id": "composed-state",
+  "level": "source",
+  "check": "checks/RunnerComposition.py",
+  "theorems": [
+   "RunnerComposition.composed_flow",
+   "RunnerComposition.state_in_runner"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "fetch_candidates",
+    "filter",
+    "filter_post_selection",
+    "run_filters",
+    "score",
+    "select",
+    "run_side_effects",
+    "hydrate_query",
+    "hydrate_dependent_query",
+    "hydrate",
+    "hydrate_post_selection",
+    "run_hydrators",
+    "run_spawned_hydrators"
+   ]
+  },
+  "says": "For components that may answer differently at every moment, each stage of a finished request was given what the stages before it answered, and the response is built from those answers. The theorem names the calls made before each stage. A hydrator that keeps state gives two responses to one query, so no Delivery pipeline describes it.",
+  "gaps": "Written by the reviewer who closed framework-1 and not reviewed by anyone else, so the closing does not use it. The state is not modelled: a component's answer is a parameter that may depend on the calls made before. The calls record no writes to the query's OnceLock cells. The order of the stages in time is composed_order. Same parsers, Rust meaning and runtime contracts as composed-delivery."
+ }
+]

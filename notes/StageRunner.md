@@ -8,7 +8,7 @@ python3 -B checks/StageRunner.py /path/to/x-algorithm
 
 The check needs Lean 4.37.1, `rustc` and the Python standard library, and takes about a minute. No `sorry`, no `native_decide`, only Lean's three standard axioms.
 
-**Status: order, sources, filters, scorers, selection, cutoff and `finalize` are proved from the text. framework-1 stays open**, because the four hydration stages are still assumed. See [Obligation framework-1](#obligation-framework-1).
+**Status: order, sources, filters, scorers, selection, cutoff and `finalize` are proved from the text.** The theorems of this module assume what the four hydration stages return. [RunnerComposition](RunnerComposition.md) runs those from their text too and has no such assumption. framework-1 is closed there, not here. See [Obligation framework-1](#obligation-framework-1).
 
 ## The answer
 
@@ -61,8 +61,8 @@ Calling an `async fn` records nothing. Only `.await` starts it.
 
 - `execute_order`, `dispatch_last` and `response_size` assume only that results have the Rust types.
 - `execute_delivery`, `linked_delivery` and `sourced_delivery` compare with a model whose components are functions. So they assume that every call comes back, statistics included, and that each component's answer depends only on its arguments.
-  X's query breaks the second part. It holds shared `OnceLock` cells, and components write to them through `&query`: `ReverseChronPostsSource` sets `following_pagination_meta` and `VideoCarouselFilter` sets `video_carousel`. `execute_stages` never reads a cell itself. In the equations the query stands for the object, and what its cells hold is part of the history. The `delivery` theorems say nothing about the cells, or about a component whose answer depends on one.
-- All three assume that `hydrate_query`, `hydrate_dependent_query`, `hydrate` and `hydrate_post_selection` return what the ordered model gives. **That is not proved here.** The first two assume the same of `fetch_candidates`. `sourced_delivery` does not.
+  X's query allows exceptions to the second part. It holds `OnceLock` cells, and components write to them through `&query`: `ThunderSource` sets `in_network_replies`, `ReverseChronPostsSource` sets `following_pagination_meta` and `VideoCarouselFilter` sets `video_carousel`. When enabled, `FollowingRepliedUsersHydrator` reads the first one after selection. Its switch defaults to off. `execute_stages` never reads a cell itself. In the equations the query stands for the object, and what its cells hold is part of the history. The `delivery` theorems say nothing about the cells, or about a component whose answer depends on one.
+- All three assume that `hydrate_query`, `hydrate_dependent_query`, `hydrate` and `hydrate_post_selection` return what the ordered model gives. **That is not proved in this module.** `RunnerComposition.crew_models` proves it from the text of those stages, if no hydrator panics or hangs and no task is cancelled. The first two assume the same of `fetch_candidates`. `sourced_delivery` does not.
 - `sourced_delivery` assumes that `Source::run` gives what `Delivery` says, with `none` for an `Err`.
 - They also take from `Delivery` what `Filter::run`, `Selector::run`, `Scorer::run` and `Scorer::update_all` do. `Scorer::run` turns a reply of the wrong length into errors.
 - The accessors, such as `filters()`, return the pipeline's lists. `clone` copies. `with_scoped_metric_labels` returns the future it was given.
@@ -106,22 +106,21 @@ The comparison does not see `Instant::now`, `StageStats`, `pipeline_summary::emi
 ## Not covered
 
 - `execute`, `execute_traced` and `execute_instrumented`, which call `execute_stages`.
-- The bodies of the four hydration stages, `run_hydrators`, `run_spawned_hydrators` and every real component.
+- The bodies of the four hydration stages, `run_hydrators` and `run_spawned_hydrators`. [RunnerComposition](RunnerComposition.md) covers them.
+- Every real component.
 - The real Tokio runtime.
 - Whether the six pipelines are built with the components that their lists suggest.
 
 ## Obligation framework-1
 
-**Open.** The obligation reads: "execute_stages applies enabled stages in order: hydrated query, concatenated sources, hydrators, sequential filters, sequential scorers, selection, post-selection hydration and filters, truncation, finalize."
+**Closed in [RunnerComposition](RunnerComposition.md#obligation-framework-1)**, which builds on this module. No claim here discharges it. The obligation reads: "execute_stages applies enabled stages in order: hydrated query, concatenated sources, hydrators, sequential filters, sequential scorers, selection, post-selection hydration and filters, truncation, finalize."
 
-| Part | From the text |
+| Part | From the text, in this module |
 | --- | --- |
 | The order of all stages, truncation before `finalize` | yes, `execute_order` and `execute_stages_source` |
 | Concatenated sources, enabled ones only | yes, `sources_in_order` and `sourced_delivery`, given the `join_all` contract |
 | Sequential filters and scorers, selection, late filters, enabled ones only | yes, `linked_delivery` |
-| Hydrated query, hydrators, post-selection hydration | **no**. They are called in the right place with the right input. That they apply the enabled hydrators is assumed. |
-
-To close it, run those four stages from their text, link them as `Serves.fetch` links `fetch_candidates`, and prove `sourced_delivery` without `ModelsRest.hydrateQuery`, `hydrateDependentQuery`, `hydrate` and `hydratePost`. Then someone who did not write the proofs has to review it, including `StageProof/Fetch.lean`.
+| Hydrated query, hydrators, post-selection hydration | only that they are called in the right place with the right input. That they apply the enabled hydrators is `RunnerComposition.composed_source` and `crew_models`. |
 
 A review of the first version read `StageProof/Syntax.lean`, `StageProof/Semantics.lean`, `Serves`, `Leaves.world`, `Models` and `Stages.prepare` against the Rust. It found three things. None made a theorem false.
 
@@ -129,6 +128,6 @@ A review of the first version read `StageProof/Syntax.lean`, `StageProof/Semanti
 - The parser accepted a closure that changes a variable, and the evaluator dropped the change. The runner has none. It is now refused.
 - This note said that all theorems hold for components with state. The `delivery` theorems do not, and the query of the published pipelines has shared cells.
 
-The same review wrote `StageProof/Fetch.lean` and the theorems about sources, so those have not had an independent review.
+The same review wrote `StageProof/Fetch.lean` and the theorems about sources. A second reviewer, who wrote none of them, read them against `fetch_candidates` and `source.rs` and found no error. `KeepsOrder` is what `join_all` documents, the second `sources` hides the first as in Rust, and the lazy `filter` has a closure that only reads.
 
 `Inventory/Audit.lean` accepts `StageProof.parseItem`, so the claims are filed as `source`. None discharges an obligation.
