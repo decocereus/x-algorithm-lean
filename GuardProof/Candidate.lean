@@ -21,7 +21,7 @@ theorem insert_nonempty (r : RawSet) (k : Int) : (r.insert k).isEmpty = false :=
     simp only [RawSet.isEmpty]
     split <;> rw [h _ _ _ _ 0 (k.toNat % 64) _ (by simp [Nat.testBit_or]) rfl] <;> rfl
   · split
-    next c => 
+    next c =>
       have : r.overflow.isEmpty = false := by cases e : r.overflow <;> simp_all
       simp [RawSet.isEmpty, this]
     next => simp [RawSet.isEmpty]

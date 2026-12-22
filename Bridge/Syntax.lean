@@ -16,7 +16,8 @@ Constructs outside the fragment make the parser return `none`, so `rust_item`
 fails. That includes syntax whose meaning `eval` would get wrong: see `accepts`.
 Nothing is skipped silently except line comments, lifetimes, visibility and generic
 parameter lists or `where` clauses of an item. An attribute outside those is refused.
-`Refused.lean` checks this for the fields of a structure.
+`Refused.lean` checks this for the fields of a structure, and where a statement or a
+`match` arm ends.
 -/
 namespace Bridge
 
@@ -339,13 +340,39 @@ def endsRange : List Tok → Bool
 
 def peekEnd : P Bool := fun ts => .ok (endsRange ts) ts
 
+/-- An `if`, `match`, `for` or block. As a statement, or as the body of a `match` arm, Rust ends it at
+its `}`. See `blockEnd`. -/
 def blockLike : List Tok → Bool
   | .kw 3 :: _ | .kw 5 :: _ | .kw 6 :: _ | .p '{' _ :: _ => true
   | _ => false
 
+/-- What still belongs to it after that `}`: a method, a field or `?`. A `(`, `[`, operator or range
+starts the next statement, or the pattern of the next arm. -/
 def continues : List Tok → Bool
-  | .p '.' _ :: _ | .p '?' _ :: _ => true
+  | .p '.' ' ' :: _ | .p '?' _ :: _ => true
   | _ => false
+
+/-- A prefix operator, closure, `return`, `break` or `continue`. A method, call or index after it belongs
+to its operand, so `return { x }.f()` returns `{ x }.f()`. -/
+def prefixed : List Tok → Bool
+  | .p '!' _ :: _ | .p '-' _ :: _ | .p '*' _ :: _ | .p '&' _ :: _ | .p '|' _ :: _
+  | .kw 8 :: _ | .kw 9 :: _ | .kw 10 :: _ | .kw 18 :: _ => true
+  | _ => false
+
+/-- A `match` after its keyword, up to its `}`. -/
+def matchE (self : Mode → P Rs) : P Rs := do
+  let e ← self (.expr 1 true); eat (.p '{' ' ')
+  let arms ← self .arms; return Rs.mtch e arms
+
+/-- What `blockLike` accepts, where Rust ends it at its `}`, and whether it did end there. If a method, field
+or `?` continued it, then it needs a `;` or `,` like any other expression. -/
+def blockEnd (self : Mode → P Rs) : P (Rs × Bool) := do
+  let e ← (fun ts => match ts with
+    -- `unary` would read a `(` or `[` after the `}` as a call or an index
+    | .kw 5 :: r => matchE self r
+    | ts => self (.unary false) ts : P Rs)
+  fun ts => if continues ts then (do let e ← self (.post e); let e ← self (.binr e 1 false); return (e, false)) ts
+    else .ok (e, true) ts
 
 /-- One unfolding of the grammar. `self` parses strict sub-phrases. -/
 def step (self : Mode → P Rs) : Mode → P Rs
@@ -408,8 +435,7 @@ def step (self : Mode → P Rs) : Mode → P Rs
             let e ← self .block; return Rs.ite c t e
           return Rs.ite c t (.tup .nil)) r
     | .kw 5 :: r =>
-      (do let e ← self (.expr 1 true); eat (.p '{' ' ')
-          let arms ← self .arms; self (.post (.mtch e arms))) r
+      (do let e ← matchE self; self (.post e)) r
     | .kw 6 :: r =>
       (do let p ← self .pat; eat (.kw 7); let e ← self (.expr 1 true)
           let b ← self .block; return Rs.forE p e b) r
@@ -561,16 +587,15 @@ def step (self : Mode → P Rs) : Mode → P Rs
           let r ← self .stmts
           return Rs.cons (.letS p t i e) r) r
     | ts =>
-      (do let block := blockLike ts
-          let e ← self (.unary false)
-          let e ← fun ts =>
-            if block && !continues ts then .ok e ts
-            else (do let e ← self (.post e); self (.binr e 1 false)) ts
+      (do let (e, ended) ← (if blockLike ts then blockEnd self else do
+            let e ← self (.unary false)
+            let e ← (if prefixed ts then return e else self (.post e))
+            let e ← self (.binr e 1 false); return (e, false))
           if ← opt (.p ';' ' ') then
             let r ← self .stmts; return Rs.cons (.semi e) r
           if ← peek (Tok.p '}' ' ') then
             let r ← self .stmts; return Rs.cons e r
-          if block then
+          if ended then
             let r ← self .stmts; return Rs.cons e r
           fail) ts
   | .arms => do
@@ -578,7 +603,7 @@ def step (self : Mode → P Rs) : Mode → P Rs
     let p ← self .pat
     let g ← (do if ← opt (.kw 3) then self (.expr 1 true) else return Rs.nil)
     eat (.p '=' '>')
-    let e ← self (.expr 1 false)
+    let e ← fun ts => if blockLike ts then (do let (e, _) ← blockEnd self; return e) ts else self (.expr 1 false) ts
     let _ ← opt (.p ',' ' ')
     let r ← self .arms
     return Rs.cons (.arm p g e) r

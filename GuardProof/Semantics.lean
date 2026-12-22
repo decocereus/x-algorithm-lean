@@ -495,4 +495,3 @@ gd_eqns assoc put binop bindPat bindPats bindList bindFields valOf result Out.po
   stmts frame hasLet placeOf
 
 end GuardProof
-

@@ -35,7 +35,7 @@ Exact statements and gaps are in `Inventory/claims/Bridge.*.json` and `Inventory
 ## What you have to trust
 
 - **The Lean kernel** and the axioms `propext`, `Classical.choice` and `Quot.sound`.
-- **The parser as a Rust grammar.** It skips line comments, lifetimes, visibility, generic parameter lists and `where` clauses. It rejects attributes on struct fields because `#[cfg(...)]` can remove a field. [Refused.lean](Refused.lean) checks this behavior. A path keeps its last two parts. A capital first letter marks a constructor or constant.
+- **The parser as a Rust grammar.** It skips line comments, lifetimes, visibility, generic parameter lists and `where` clauses. It rejects attributes on struct fields because `#[cfg(...)]` can remove a field. As a statement or as the body of a `match` arm, an `if`, `match`, `for` or block ends at its `}`, and only `.` or `?` continues it. [Refused.lean](Refused.lean) checks both. A path keeps its last two parts. A capital first letter marks a constructor or constant.
 - **Names mean what they usually mean.** One item does not show its imports. `Vec`, `HashSet`, `Ordering`, `Some` or `iter::once` could be something else in the file, and a constant with a small first letter would be read as a variable in a pattern.
 - **`eval` as the meaning of Rust.** It assumes the code passed `rustc`, a 64-bit target and overflow checks. A theorem that ends in a value also holds without overflow checks.
 - **The linking.** The clock, ID decoding, the selector's order and size and the query's network weight are assumptions.
@@ -57,6 +57,8 @@ The parser returns nothing for syntax it does not know. `accepts` in `Syntax.lea
 - `extract_if` that is not collected at once, or whose closure writes.
 - `any`, `all`, `find`, `find_map` and `position` on a stored iterator.
 - `Default::default()`, except as a hasher or after `..` in a structure.
+- A method, field, call or index after the `}` in `-{ x }.f()`, `return { x }.f()` or `|x| { x }(1)`, and the same with an `if`. With a `match` it is read.
+- A negative number or a range as a pattern.
 - `f32`, block comments, hex and character literals, unknown suffixes, `move` closures, `&mut x` patterns and `Self::X`.
 
 The evaluator is stuck in these cases:

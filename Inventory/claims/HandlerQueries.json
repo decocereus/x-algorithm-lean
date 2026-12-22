@@ -1,0 +1,224 @@
+[
+ {
+  "id": "received-query",
+  "level": "source",
+  "check": "checks/HandlerQueries.py",
+  "theorems": [
+   "HandlerQueries.handed",
+   "HandlerQueries.query_of_request",
+   "HandlerQueries.always_ends",
+   "HandlerQueries.sent_none",
+   "HandlerQueries.stopped",
+   "HandlerQueries.test_user",
+   "HandlerQueries.received_fields",
+   "HandlerQueries.received_urt",
+   "HandlerQueries.received",
+   "HandlerQueries.pipeline_decides",
+   "HandlerQueries.every_method",
+   "HandlerQueries.without_pipeline",
+   "HandlerQueries.pipeline_faults",
+   "HandlerQueries.nested_pipeline",
+   "HandlerQueries.flag_edits",
+   "HandlerQueries.other_edits",
+   "HandlerQueries.test_user_edits"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "VIEWER_ROLES_TIMEOUT_MS",
+    "build",
+    "evaluate_feature_switches",
+    "fetch_viewer_data",
+    "fetch_resurrection_time",
+    "get_scored_posts",
+    "get_debug_scored_posts",
+    "get_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed",
+    "get_debug_for_you_feed_urt",
+    "get_ranked_following_feed_urt",
+    "get_debug_ranked_following_feed",
+    "get_following_feed_urt",
+    "get_debug_following_feed",
+    "get_phoenix_scores",
+    "get_debug_phoenix_scores"
+   ],
+   "home-mixer/models/query.rs": [
+    "new",
+    "current_time_ms"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline"
+   ],
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/ranked_following_feed_server.rs": [
+    "get_ranked_following_feed",
+    "get_ranked_following_feed_urt"
+   ],
+   "home-mixer/following_feed_server.rs": [
+    "get_following_feed",
+    "get_following_feed_urt"
+   ],
+   "home-mixer/phoenix_scores_server.rs": [
+    "run_pipeline",
+    "build_query_builder_input"
+   ],
+   "home-mixer/params/config.rs": [
+    "TEST_USER_IDS",
+    "TRACE_USER_IDS"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute",
+    "execute_traced",
+    "execute_instrumented"
+   ],
+   "candidate-pipeline/pipeline_summary.rs": [
+    "scope"
+   ]
+  },
+  "says": "Run the exact text of any of the twelve gRPC methods of server.rs on any request. If a pipeline receives a query, the first one is Servers.sent, and the pipeline of that method receives it. All later ones are handed on by that pipeline while it runs. query_of_request says what this query is: the query of QueryBuilder::build for the request and a profile, with the changes of the method. The profile is the reply before 200 ms, and ViewerData::default() after an error, silence or the limit, except that a reply at or after 200 ms counts if the input late says so. in_network_only is set exactly if the request, the method (Following and Ranked Following) or this profile asks for it. The other changes are return_backbone_scores for the debug methods except debug Phoenix scores, is_debug_request for debug scored posts, the posts to score for the two Phoenix methods, and the context, polling flag, device IDs and cursor for the URT methods. Overrides reach the switches in the six debug methods alone. No pipeline receives a query exactly if the query is missing in a method that does not replace it, the viewer is 0 or a test user, or a profile client panics in time. Pipelines may run others inside. The kernel runs all twelve methods and one pipeline inside another, and edited copies of the text send something else.",
+  "gaps": "Closes entry-1 only, read as the area entry has it: the servers and the query that they hand to a pipeline. ScoredPostsSource gives a copy of its hydrated query to PhoenixCandidatePipeline inside For You and Ranked Following, and ReverseChronPostsSource gives one to ReverseChronPostsPipeline inside Following. Those inner queries, which are the ones that most retrieval sources read, are not described. They belong to sources-1, query-hydration-1 and end-to-end-1, which are open. The evaluator ServerProof/Semantics.lean is a hand-written meaning of Rust. It was compared with rustc on 6,000 random requests to the twelve methods and on 1,200 requests for each of 7 programs with 30 edits, with stand-ins for the unpublished crates and for execute_stages. It is not proved. handed assumes that the run is not stuck, that is, that it stays inside the Rust that the evaluator knows. always_ends proves this if each pipeline answers, panics or hangs. received, which says that no other pipeline gets a query, also assumes that the pipelines ask no other. That is false for For You, Ranked Following and Following in the release. The 200 ms are a model of tokio::time::timeout: late is an input and nothing is proved about Tokio. OnceLock::set on the returned query has no effect here. Logging, statistics, the receive_stats attributes and spans have none either. Shared cells of a fresh query are empty values. The feature-switch library, deciders, IDs, trace headers, the cursor decoder, strato_context::parse, ViewerData::default(), candidates_to_scored_posts, candidates_to_phoenix_scores, build_debug_json, both make_urt_timeline functions and the Thrift encoder are parameters. The protobuf messages are not published, so their fields are read off the text that uses them. Start-up, tonic, cancelled requests and deadlines are outside. The edit list has none for execute or current_time_ms, because their effect is not visible in the comparison.",
+  "discharges": [
+   "entry-1"
+  ]
+ },
+ {
+  "id": "network-flag",
+  "level": "source",
+  "check": "checks/HandlerQueries.py",
+  "theorems": [
+   "HandlerQueries.query_of_request",
+   "HandlerQueries.received_fields",
+   "HandlerQueries.profile_used",
+   "HandlerQueries.fallback_flag",
+   "HandlerQueries.opt_out_by_time"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "VIEWER_ROLES_TIMEOUT_MS",
+    "build",
+    "evaluate_feature_switches",
+    "fetch_viewer_data",
+    "fetch_resurrection_time",
+    "get_scored_posts",
+    "get_debug_scored_posts",
+    "get_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed",
+    "get_debug_for_you_feed_urt",
+    "get_ranked_following_feed_urt",
+    "get_debug_ranked_following_feed",
+    "get_following_feed_urt",
+    "get_debug_following_feed",
+    "get_phoenix_scores",
+    "get_debug_phoenix_scores"
+   ],
+   "home-mixer/models/query.rs": [
+    "new",
+    "current_time_ms"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline"
+   ],
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/ranked_following_feed_server.rs": [
+    "get_ranked_following_feed",
+    "get_ranked_following_feed_urt"
+   ],
+   "home-mixer/following_feed_server.rs": [
+    "get_following_feed",
+    "get_following_feed_urt"
+   ],
+   "home-mixer/phoenix_scores_server.rs": [
+    "run_pipeline",
+    "build_query_builder_input"
+   ],
+   "home-mixer/params/config.rs": [
+    "TEST_USER_IDS",
+    "TRACE_USER_IDS"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute",
+    "execute_traced",
+    "execute_instrumented"
+   ],
+   "candidate-pipeline/pipeline_summary.rs": [
+    "scope"
+   ]
+  },
+  "says": "The first query that a pipeline receives in a run of the text has in_network_only set exactly if the request asks for it, the method is one of the four of Following and Ranked Following, or the profile in use says allow_for_you_recommendations == Some(false). The profile in use is a successful reply before 200 ms. After an error, silence or 200 ms it is ViewerData::default(), except that a reply after 200 ms counts if the input late says so. ViewerData::default() is a parameter. If it opts out, a failed lookup sets the flag. If not, the flag is that of the request or of the method, and the opt-out of the account is lost. The kernel runs both cases.",
+  "gaps": "Discharges nothing on its own. The evaluator ServerProof/Semantics.lean is a hand-written meaning of Rust. It was compared with rustc on 6,000 random requests to the twelve methods and on 1,200 requests for each of 7 programs with 30 edits, with stand-ins for the unpublished crates and for execute_stages. It is not proved. This is about a field of the query and not about the feed. No theorem here says which posts a pipeline returns for it. ViewerData comes from xai_core_entities, which is not published, so it is not known which case of the default holds. The time limit is a model of tokio::time::timeout_at. The proofs cover both values of late and do not say when Tokio polls or when its timer fires. The comparison runs a small executor with a test clock, not Tokio. Time is counted from the start of a call. join! runs its two futures one after another, so overlapping calls are not described."
+ },
+ {
+  "id": "entry-model",
+  "level": "source",
+  "check": "checks/HandlerQueries.py",
+  "theorems": [
+   "HandlerQueries.text_modelled",
+   "HandlerQueries.modelled"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "VIEWER_ROLES_TIMEOUT_MS",
+    "build",
+    "evaluate_feature_switches",
+    "fetch_viewer_data",
+    "fetch_resurrection_time",
+    "get_scored_posts",
+    "get_debug_scored_posts",
+    "get_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed",
+    "get_debug_for_you_feed_urt",
+    "get_ranked_following_feed_urt",
+    "get_debug_ranked_following_feed",
+    "get_following_feed_urt",
+    "get_debug_following_feed",
+    "get_phoenix_scores",
+    "get_debug_phoenix_scores"
+   ],
+   "home-mixer/models/query.rs": [
+    "new",
+    "current_time_ms"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline"
+   ],
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/ranked_following_feed_server.rs": [
+    "get_ranked_following_feed",
+    "get_ranked_following_feed_urt"
+   ],
+   "home-mixer/following_feed_server.rs": [
+    "get_following_feed",
+    "get_following_feed_urt"
+   ],
+   "home-mixer/phoenix_scores_server.rs": [
+    "run_pipeline",
+    "build_query_builder_input"
+   ],
+   "home-mixer/params/config.rs": [
+    "TEST_USER_IDS",
+    "TRACE_USER_IDS"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute",
+    "execute_traced",
+    "execute_instrumented"
+   ],
+   "candidate-pipeline/pipeline_summary.rs": [
+    "scope"
+   ]
+  },
+  "says": "The handwritten model in Entry.lean allows the first query that a pipeline receives in a run of the text, for the same request, method and replies of the profile services. ServerProof had this for the For You methods.",
+  "gaps": "Discharges nothing. The evaluator ServerProof/Semantics.lean is a hand-written meaning of Rust. It was compared with rustc on 6,000 random requests to the twelve methods and on 1,200 requests for each of 7 programs with 30 edits, with stand-ins for the unpublished crates and for execute_stages. It is not proved. One direction only: the model may allow queries that the text cannot send. Reading is assumed, which says that ViewerData::default() is empty, as Entry.lean does, and that non_zero is as in the model. The release does not show that the default is empty. Entry.lean's query type leaves out the decider and the fields that build only sets to an empty value. Its results about responses of the eight methods are not connected here, only the query."
+ }
+]

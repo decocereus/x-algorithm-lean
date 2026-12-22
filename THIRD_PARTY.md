@@ -11,6 +11,11 @@ The Apache License applies to the upstream material below. This file does not gr
 | [AccountRules.lean](AccountRules.lean) | All of `safety-label-user-agg/postToUserLabelRules.strato` |
 | [AccountEvents.lean](AccountEvents.lean) | All of `safetyLabelToUserLevelAggregationV2Processor.strato` and `safetyLabelToUserLevelAggregationV2Forwarder.strato` in `safety-label-user-agg/` |
 | [Activation.lean](Activation.lean), between the `GENERATED` markers | `enable` methods, helpers and parameter declarations from `home-mixer/` and `candidate-pipeline/` |
+| [ServerProof/Source.lean](ServerProof/Source.lean) | Request handlers, query construction, frames and pipeline wrappers from `home-mixer/{server,for_you_server,models/query,params/config,util/under_the_hood,util/heads_card}.rs` and `candidate-pipeline/{candidate_pipeline,pipeline_summary}.rs` |
+| [ServerProof/Edited.lean](ServerProof/Edited.lean) | Deliberately modified variants of the server excerpts. Each `edited_item` declaration names its source and the replacement used to test that a behavior change is detected. |
+| [HandlerProof/Source.lean](HandlerProof/Source.lean) | Request handlers and pipeline calls from `home-mixer/server.rs`, `home-mixer/{following_feed,ranked_following_feed,scored_posts,phoenix_scores}_server.rs` and `candidate-pipeline/candidate_pipeline.rs` |
+| [HandlerProof/Edited.lean](HandlerProof/Edited.lean) | Deliberately modified variants of the handler excerpts. Each `edited_handler` names its source and the replacement used in the test. |
+| [WiringProof/Source.lean](WiringProof/Source.lean) | Constructors and trait implementations from `home-mixer/candidate_pipeline/*.rs`, default methods from `candidate-pipeline/candidate_pipeline.rs` and limits from `home-mixer/params/config.rs` |
 | [Bridge/SourceFilters.lean](Bridge/SourceFilters.lean) | Filters and helpers from `home-mixer/` and `candidate-pipeline/` |
 | [StageProof/Source.lean](StageProof/Source.lean) | Pipeline execution methods from `candidate-pipeline/candidate_pipeline.rs` |
 | [RouteProof/Wiring.lean](RouteProof/Wiring.lean) | Source construction in `home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs` and cached-post methods in `home-mixer/sources/cached_posts_source.rs` and `home-mixer/query_hydrators/cached_posts_query_hydrator.rs` |
@@ -27,7 +32,7 @@ The Apache License applies to the upstream material below. This file does not gr
 | [PythonSource/Text.lean](PythonSource/Text.lean) | All of `adult-content/calibration.py` and `clip/modules.py`. Parts of `clip/utils/model_utils.py`, `clip/utils/train_utils.py`, `pnsfwmedia/model_experimental.py` and `phoenix/xrex/models/page_rl.py` |
 | [ScalaSource/Source.lean](ScalaSource/Source.lean) | Members of nine files in `simclusters/simclusters_v2/` and `simclusters/simclustersann/` |
 
-A comment in each file names the upstream path. The text is placed inside Lean strings and cut into excerpts. The code itself is not edited, and the matching script in `checks/` compares it with upstream.
+The Lean files store excerpts as strings. The matching scripts in `checks/` compare the originals with upstream. The modified variants in [ServerProof/Edited.lean](ServerProof/Edited.lean) and [HandlerProof/Edited.lean](HandlerProof/Edited.lean) are separate test inputs.
 
 Smaller uses:
 

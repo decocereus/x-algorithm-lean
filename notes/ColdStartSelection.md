@@ -6,7 +6,7 @@
 python3 -B checks/ColdStartSelection.py /path/to/x-algorithm
 ```
 
-The check needs Lean 4.37.1, `rustc` and the Python standard library. It took 84 seconds on a busy 12-core machine. The proofs use no `sorry` and no `native_decide`, only Lean's three standard axioms.
+The check needs Lean 4.37.1, `rustc` and the Python standard library. It takes one to two minutes on a busy 12-core machine. The proofs use no `sorry` and no `native_decide`, only Lean's three standard axioms.
 
 **Status: `home-scoring-2` stays open.** Two of its three parts hold, under the assumptions below: at most one post, and only one that meets every gate. The third part, "assigns the stated lift rank", can mean two things. It is true of the recorded number and false of the place where the post ends, so nothing here closes it. A second reviewer checked the statements, the parser and the comparison with Rust. The claims about functions are at `source` level, the one about defaults is `differential`, and `ranker_repeats` is `model`.
 
@@ -28,7 +28,7 @@ All must hold.
 
 | Gate | Passes | Fails |
 | --- | --- | --- |
-| Original post | | reply, repost |
+| Original post | not a reply or repost. Quotes are not checked | reply, repost |
 | Followers | 50,000 | 50,001, or not known |
 | Views on Home | 199 | 200, or not known |
 | Age | exactly 2 hours | one nanosecond more, or not known |
@@ -94,7 +94,7 @@ A counter goes up with each clock reading and random draw. Each reading can depe
 - No item contains a shift. For 30 of them `Bridge.parseItem` gives the same tree. It refuses the other five (`viewer_languages`, `author_corpus`, `sample_reward`, `pick_thompson`, `apply_cold_start`) only because of that filter.
 - Each of the 2,413 tokens was deleted, and each name, number, string and truth value was changed, one at a time. The tree stays the same only for the `R: Rng + ?Sized` bounds, `pub` and `pub(crate)`, the types in `HashMap::<u64, AuthorCorpus>::new()`, `&` in patterns, trailing commas, commas between `match` arms (Rust needs some of these, the parser does not), and the public key of each switch.
 - So **no theorem depends on the key of a switch**, such as `rust_home_mixer_cold_start_slot_min`. Only the comparison of text does.
-- **One known error, not met here:** after a `match` that stands as a statement, `(…)` or `[…]` is read as a call or an index. `Bridge.parseItem` does the same.
+- The review found that the shared parser could mistake a separate statement after a `match` for a call or an index. [Regression proofs](../Bridge/Refused.lean) cover the fix. None of these 35 excerpts changed its parse tree.
 - **The evaluator does not look at the type of `collect`.** It keeps a `HashSet` as a list, which is right for `contains` and would be wrong for `len`. This file only uses `contains`.
 
 This was a review by hand and by test. The parser is not proved to follow Rust's grammar.
@@ -118,7 +118,6 @@ This was a review by hand and by test. The parser is not proved to follow Rust's
 - Makes 25 edits to the Rust text. Each changes some of 4,000 results in rustc. Lean gives the new results too, on up to 40 requests for each edit.
 - Gives four of these edits to the proofs, which fail in the module about the edited function.
 - Gives five texts outside the fragment to Lean, which refuses them or gets stuck.
-
 - Runs the six examples through X's compiled code, Lean and X's compiled `selector.rs`. Scores, lifts and places are those of the theorems.
 - Tries 300 sets of draws in X's compiled code. With two passing posts there is one result, and with three there are two.
 

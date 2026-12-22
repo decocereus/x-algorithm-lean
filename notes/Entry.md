@@ -2,7 +2,7 @@
 
 `Entry.lean` models how Home Mixer turns a request into a query, and how it turns pipeline output into a response. It has 96 theorems in `ForYou.Entry`. `checks/Entry.py` runs its definitions against the Rust at [706805e](https://github.com/xai-org/x-algorithm/tree/706805eb64838b32149655d53aad106794f71122/home-mixer).
 
-This is differential evidence. It does not prove that the Rust means what the model says, so **entry-1 to entry-4 and end-to-end-4 all stay open**.
+This module provides differential evidence. [HandlerQueries](HandlerQueries.md#why-entry-1-is-closed) separately proves entry-1 from the published text for the first pipeline each server calls. The other entry obligations and end-to-end-4 remain open.
 
 ## Run the check
 

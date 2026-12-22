@@ -1,0 +1,200 @@
+[
+ {
+  "id": "request-query",
+  "level": "source",
+  "check": "checks/ServerPath.py",
+  "theorems": [
+   "ServerProof.build_query",
+   "ServerProof.build_network",
+   "ServerProof.build_answers",
+   "ServerProof.Example.opt_out_by_time",
+   "ServerProof.Example.limit_matters"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "VIEWER_ROLES_TIMEOUT_MS",
+    "build",
+    "evaluate_feature_switches",
+    "fetch_viewer_data",
+    "fetch_resurrection_time"
+   ],
+   "home-mixer/models/query.rs": [
+    "new",
+    "current_time_ms"
+   ],
+   "home-mixer/params/config.rs": [
+    "TRACE_USER_IDS"
+   ]
+  },
+  "says": "The text of QueryBuilder::build, with the functions it calls from their own text, returns exactly the query of build_query for every request, history and behaviour of the services, and makes exactly the listed calls. Viewer 0 is refused before any call. The flag in_network_only of this query is set exactly if the request asks for it or the profile that build used says allow_for_you_recommendations == Some(false). The model uses a successful profile reply before 200 ms. At or after 200 ms, the input late determines whether that reply is used. If the lookup returns an error or times out, build uses ViewerData::default(). An explicit in_network_only request still sets the flag. build returns even if both profile services hang.",
+  "gaps": "Discharges nothing. The evaluator ServerProof/Semantics.lean is a hand-written meaning of Rust. It was compared with rustc on 4,000 requests and 27 edits of the text, not proved. join! and join_all run their futures one after another, so nothing is said about overlapping calls. If one branch of join! hangs, the other still runs and may panic. After a panic, the calls that other branches made are not recorded. Logging and statistics are taken to have no effect. This is about the query and not about the feed. What the pipeline does with in_network_only is up to its components, which are not parsed here. The 200 ms are not a strict limit in the model: an answer after them may be used or lost, and the input `late` of each reply says which. That follows the documented order in which tokio polls the call and then the timer. Nothing is proved about Tokio or about when it polls. The timeout is measured from the start of the call. A profile client that panics in time makes build panic. The feature-switch library, deciders, ID generators, is_shadow_traffic, timezone_string_to_enum, network_type_string_to_enum, B3RequestInfo and ViewerData::default() are parameters. The release re-exports ViewerData from xai_core_entities and does not contain its definition, so whether the default profile opts out is unknown. #[derive(Default)] would not. The names of the profile fields asked for are not interpreted. Fields that new sets to a fresh OnceLock are empty values, and sharing between clones is not modelled. The overrides are a list in the order in which the HashMap gives them. This module covers build for every request type and the changes after build for the four For You methods. HandlerQueries covers the other eight endpoints and discharges entry-1 for the first pipeline each handler calls. Queries sent by sources to nested pipelines are outside that guarantee."
+ },
+ {
+  "id": "feed-response",
+  "level": "source",
+  "check": "checks/ServerPath.py",
+  "theorems": [
+   "ServerProof.feed_items",
+   "ServerProof.feed_answers",
+   "ServerProof.feed_hangs",
+   "ServerProof.Example.test_users_get_nothing",
+   "ServerProof.Example.trace_blocks",
+   "ServerProof.Example.edits_show",
+   "ServerProof.Example.card_edit"
+  ],
+  "sources": {
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed"
+   ],
+   "home-mixer/params/config.rs": [
+    "TEST_USER_IDS"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "is_viewer_visible_request",
+    "TRACE_FRAME_ROUTE",
+    "trace_frame"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "HEADS_CARD_ROUTE",
+    "BUDGET",
+    "eligible",
+    "shows",
+    "add_cards",
+    "card_frame"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_traced",
+    "execute_instrumented"
+   ],
+   "candidate-pipeline/pipeline_summary.rs": [
+    "scope"
+   ]
+  },
+  "says": "Whatever the text of ForYouFeedServer::get_for_you_feed returns is Ok. For users 123 and 234 the feed is empty and nothing is called. For everyone else it is the items the pipeline selected, in order and with none lost, plus heads cards, each a frame on its post or a row below it with the post's position, plus at most one trace frame, which is first and has position 0. The trace is in the response only for an under-the-hood request. test_users_get_nothing shows by a kernel run that the pipeline would have selected items for these two users.",
+  "gaps": "Discharges nothing. The evaluator ServerProof/Semantics.lean is a hand-written meaning of Rust. It was compared with rustc on 4,000 requests and 27 edits of the text, not proved. join! and join_all run their futures one after another, so nothing is said about overlapping calls. If one branch of join! hangs, the other still runs and may panic. After a panic, the calls that other branches made are not recorded. Logging and statistics are taken to have no effect. entry-2 stays open because it makes no exception for users 123 and 234, who get Ok of an empty feed. That is a matter of scope: their pipeline is never asked, so no blended items are lost, reordered or changed, and for every other user the statement is proved for each feed that comes back. The call for the trace frame has no timeout in this text. If it hangs no feed is returned: the request hangs, or ends with the panic of a card call beside it, which feed_hangs proves. A deadline in the Jetfuel client or in tonic is outside the text. feed_items speaks about responses that come back. feed_answers assumes that the pipeline returned, that Jetfuel answers the trace call at some moment and that no card call panics in time. The payloads of frames are whatever Jetfuel sends. heads_card::body, trace_json, pipeline_trace and the Jetfuel view are not parsed. That telemetry left a trace is an input. The nested branch of pipeline_summary::scope, which adds a trace to the trace of an outer pipeline, is treated as logging."
+ },
+ {
+  "id": "request-to-response",
+  "level": "source",
+  "check": "checks/ServerPath.py",
+  "theorems": [
+   "ServerProof.on_runner_source",
+   "ServerProof.OnText.answer",
+   "ServerProof.OnText.for_you",
+   "ServerProof.OnText.for_you_debug",
+   "ServerProof.OnText.for_you_urt",
+   "ServerProof.OnText.for_you_urt_debug",
+   "ServerProof.OnText.exact",
+   "ServerProof.OnText.posts",
+   "ServerProof.around_runs",
+   "ServerProof.around_responds",
+   "ServerProof.Example.whole_request"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "VIEWER_ROLES_TIMEOUT_MS",
+    "build",
+    "evaluate_feature_switches",
+    "fetch_viewer_data",
+    "fetch_resurrection_time",
+    "get_for_you_feed",
+    "get_debug_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed_urt"
+   ],
+   "home-mixer/models/query.rs": [
+    "new",
+    "current_time_ms"
+   ],
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/params/config.rs": [
+    "TRACE_USER_IDS",
+    "TEST_USER_IDS"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "is_viewer_visible_request",
+    "TRACE_FRAME_ROUTE",
+    "trace_frame"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "HEADS_CARD_ROUTE",
+    "BUDGET",
+    "eligible",
+    "shows",
+    "add_cards",
+    "card_frame"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_traced",
+    "execute_instrumented"
+   ],
+   "candidate-pipeline/pipeline_summary.rs": [
+    "scope"
+   ]
+  },
+  "says": "For each of the four For You methods, a request that comes back was refused before any call, or its response is the feed for the query that build made, blended from what the parsed pipeline runner of RunnerComposition selected for that query. The runner answers as Delivery.Pipeline.execute without the hydrators whose tasks were cancelled, and side effects are dispatched once, with that answer. If no hydrator is spawned, as in the For You pipeline of the release, the posts of the response are the selected posts, all of them and in order, except that the two test users get none. The URT methods pass this feed to make_urt_timeline and the encoder. Every Delivery pipeline behind the parsed runner gives a server that responds, and the kernel runs one whole request.",
+  "gaps": "Discharges nothing. The evaluator ServerProof/Semantics.lean is a hand-written meaning of Rust. It was compared with rustc on 4,000 requests and 27 edits of the text, not proved. join! and join_all run their futures one after another, so nothing is said about overlapping calls. If one branch of join! hangs, the other still runs and may panic. After a panic, the calls that other branches made are not recorded. Logging and statistics are taken to have no effect. This advances end-to-end-1 and does not close it, since the stages of the published pipeline are not the ones in the theorem. The concrete sources, hydrators, filters, scorers, selector and side effects of ForYouCandidatePipeline are a parameter, pipe, which holds the answers of all services for one request. OnText assumes that they do what this Delivery pipeline says. No theorem here derives pipe from the text of a component, and the inner scored-posts pipeline is part of a source. All assumptions of RunnerComposition apply, among them that a component's answer depends only on its arguments within a request. ThunderSource and FollowingRepliedUsersHydrator share a cell and can break that when the latter is on. make_urt_timeline and the Thrift encoder are not parsed. The theorems are about requests that come back. around_responds assumes that the profile clients do not panic in time and that Jetfuel answers. The startup code of the server, tonic, cancelled requests and deadlines are not covered. The comparison with compiled Rust has two parts. In the first a stand-in replaces execute_stages. In the second X's candidate-pipeline crate runs behind the server on 2,000 requests, and Lean runs the server of around_text. Its components are made up, because those of the release need unpublished services. They do not panic or hang there, and what the stages record as a trace is compared only by its presence."
+ },
+ {
+  "id": "entry-model",
+  "level": "source",
+  "check": "checks/ServerPath.py",
+  "theorems": [
+   "ServerProof.for_you_modelled",
+   "ServerProof.for_you_debug_modelled",
+   "ServerProof.for_you_urt_modelled",
+   "ServerProof.for_you_urt_debug_modelled",
+   "ServerProof.OnText.allows"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "VIEWER_ROLES_TIMEOUT_MS",
+    "build",
+    "evaluate_feature_switches",
+    "fetch_viewer_data",
+    "fetch_resurrection_time",
+    "get_for_you_feed",
+    "get_debug_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed_urt"
+   ],
+   "home-mixer/models/query.rs": [
+    "new",
+    "current_time_ms"
+   ],
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/params/config.rs": [
+    "TRACE_USER_IDS",
+    "TEST_USER_IDS"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "is_viewer_visible_request",
+    "TRACE_FRAME_ROUTE",
+    "trace_frame"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "HEADS_CARD_ROUTE",
+    "BUDGET",
+    "eligible",
+    "shows",
+    "add_cards",
+    "card_frame"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_traced",
+    "execute_instrumented"
+   ],
+   "candidate-pipeline/pipeline_summary.rs": [
+    "scope"
+   ]
+  },
+  "says": "Every response of the text of the four For You methods is one that the handwritten model in Entry.lean allows for the same request, with replies that the services gave in that request. So results proved about Entry.Serves and Entry.ServesUrt hold for the text.",
+  "gaps": "Discharges nothing. The evaluator ServerProof/Semantics.lean is a hand-written meaning of Rust. It was compared with rustc on 4,000 requests and 27 edits of the text, not proved. join! and join_all run their futures one after another, so nothing is said about overlapping calls. If one branch of join! hangs, the other still runs and may panic. After a panic, the calls that other branches made are not recorded. Logging and statistics are taken to have no effect. One direction only: the model may allow responses that the text cannot give. Reading lists what is assumed about code that is not parsed: heads_card::body asks for a card exactly for posts with heads, pipeline_trace makes the model's wire trace, the default profile is empty, and non_zero is as in the model. Timelines assumes that make_urt_timeline and the encoder do what Entry.timeline and its encoder parameter say. The check proves Reading for the services it runs and uses Entry.timeline in their place. A profile or card call that panics too late to matter counts as one that never answers. Only For You is covered, not the other eight endpoints of Entry.lean."
+ }
+]

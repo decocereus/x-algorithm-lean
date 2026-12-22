@@ -24,7 +24,7 @@ Reaching a text is not enough. All theorems about `page_rl.py` load the same sev
 
 `Audit.lean` ignores hypotheses, conclusions that mention a `stuck` or `fuel` result, and conclusions that hold for any program by their form: `a = a`, `∃ r, run … = r` and a postcondition that does not use the result. It also asks the kernel whether `Calls` and `load` still have their expected definitions. If someone weakens them, the Python evidence disappears.
 
-For Rust, two things are stricter than before: the parser must come from `Bridge/Syntax.lean`, and a `source` claim must name at least one item of each file.
+For Rust, a `source` claim must name at least one item in each claimed file. [The parser registry](../Inventory/Audit.lean) lists each accepted parser and the module that must define it. For example, `Bridge.parseItem` must come from `Bridge.Syntax` and `ScoringInputs.readItem` from `ScoringInputProof.Reader`. The [registry tests](../Inventory/test_source_evidence.py) reject a parser with the right name in the wrong module. They do not establish that the parser implements Rust's grammar correctly.
 
 ## What is registered
 

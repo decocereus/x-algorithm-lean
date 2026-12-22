@@ -10,6 +10,8 @@ These are individual claims about the pinned release under the assumptions in ea
 
 | Claim | What the proof establishes | Limit |
 | --- | --- | --- |
+| [Request to first pipeline](notes/HandlerQueries.md#why-entry-1-is-closed) | For all twelve handlers, the proof identifies the first pipeline and its query, or explains why no pipeline runs. It covers the profile timeout, fallback and changes made after query construction. | The default profile is an input. Sources can pass a modified query to another pipeline. The first handoff alone does not determine which posts appear. |
+| [Pipeline construction](notes/PipelineWiring.md#which-condition-on-which-query) | The six pipelines use the published order and evaluate each component's condition on the query at that stage. | The proof takes external decisions and component behavior as inputs. For components that share state it describes the stages that run, without predicting the final response. |
 | [Stage order](notes/RunnerComposition.md#obligation-framework-1) | A completed request runs the stages in order, including hydration, source collection, selection and the final cut. | A cancelled task can leave its update out. The order alone does not determine the response. |
 | [Sorting](notes/SelectorOrder.md#obligation-framework-3) | Both sorting branches preserve the relative input order of equal scores. | The descending-order guarantee requires scores without NaN. |
 | [Visibility routing](notes/TimelineRules.md#obligations) | The For You hydrator sends IDs to the appropriate visibility levels. When both reply for an ID, the home entry wins. | The result assumes the calls finish. It does not establish that the service made the right decision. |
@@ -29,10 +31,13 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Subject | Module | Evidence | Notes |
 | --- | --- | --- | --- |
 | Request in, response out | [Entry](Entry.lean) | Model, tested | [Entry](notes/Entry.md) |
+| Four For You request handlers, query construction and the response around the pipeline runner | [ServerPath](ServerPath.lean), [ServerProof/](ServerProof) | Parsed and tested with service responses and pipeline components supplied as inputs | [Server proof and assumptions](notes/ServerPath.md) |
+| The query each of the twelve Home Mixer handlers sends to its first pipeline | [HandlerQueries](HandlerQueries.lean), [HandlerProof/](HandlerProof) | Parsed and tested with a stand-in at the pipeline call | [Fields changed by each handler](notes/HandlerQueries.md#what-happens-to-a-query) |
 | Order of calls, cutoff, finalization and dispatch | [StageRunner](StageRunner.lean), [StageProof/](StageProof) | Parsed, tested | [Runner contracts and limits](notes/StageRunner.md) |
 | Adding data to candidates, including missing and misordered answers | [Hydration](Hydration.lean), [HydrationProof/](HydrationProof) | Parsed, tested | [Length, identity and order](notes/Hydration.md) |
 | Running all four hydration stages inside the pipeline | [RunnerComposition](RunnerComposition.lean), [RunnerProof/](RunnerProof) | Parsed, tested | [Stage order, partial failures and cancellations](notes/RunnerComposition.md) |
 | Which components run at published defaults | [Activation](Activation.lean) | Parsed, tested | [Verification](VERIFICATION.md#what-runs-in-order) |
+| How six pipelines assemble and order their 222 component entries | [PipelineWiring](PipelineWiring.lean), [WiringProof/](WiringProof) | Parsed and tested with component behavior supplied as an input | [Construction, conditions and limits](notes/PipelineWiring.md) |
 | Finding candidates | [Retrieval](Retrieval.lean), [RetrievalSearch](RetrievalSearch.lean), [Thunder](Thunder.lean) | Model, tested | [Retrieval](notes/Retrieval.md), [search](notes/RetrievalSearch.md), [Thunder](notes/Thunder.md) |
 | Filters and what happens between them | [Filters](Filters.lean), [FilterComposition](FilterComposition.lean) | Model, tested | [Filters](notes/Filters.md), [composition](notes/FilterComposition.md) |
 | Predictions and the ranking server | [Phoenix](Phoenix.lean), [Serving](Serving.lean) | Model, tested | [Phoenix](notes/Phoenix.md), [serving](notes/Serving.md) |
@@ -93,6 +98,8 @@ Yes. In a [Lean example](ColdStartSelection.lean) with 18 posts, the 17th post s
 The [published defaults](notes/ColdStartSelection.md#the-gates) let this step select at most one eligible post per scoring call. The recorded rank identifies the target score. Later ranking and filtering can still change what the viewer sees. X's live settings are unknown.
 
 ### What a failed data lookup means
+
+The [query builder](notes/ServerPath.md) asks for the viewer's profile with a 200 ms timeout. If the lookup fails or times out, it uses a default profile. The [four Following and Ranked Following handlers](notes/HandlerQueries.md#what-happens-to-a-query) always set the in-network flag before sending the query. The other eight keep the builder's flag. An explicit request for in-network posts still sets it. A preference stored only in the missing profile can be lost if the default profile lacks that preference. X did not publish the default profile's contents. This result describes the query sent to the first pipeline.
 
 A hydrator adds information to a list of posts. [The hydration review](notes/Hydration.md) found that all 33 published candidate hydrators preserve post IDs and positions in the model. The interface alone permits implementations that change them, even after an error or an incomplete result.
 
