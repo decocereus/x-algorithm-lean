@@ -1,0 +1,198 @@
+[
+ {
+  "id": "for-you-path",
+  "level": "source",
+  "check": "checks/ForYouPath.py",
+  "theorems": [
+   "ForYouPath.wirings",
+   "ForYouPath.for_you_path",
+   "ForYouPath.delivers",
+   "ForYouPath.posts",
+   "ForYouPath.fetched",
+   "ForYouPath.fetched_ads_only",
+   "ForYouPath.needs_phoenix",
+   "ForYouPath.source_never_errs",
+   "ForYouPath.phoenix_effects",
+   "ForYouPath.responds",
+   "ForYouPath.one_request",
+   "ForYouPath.other_requests",
+   "ForYouPath.changes_show",
+   "ForYouPath.example_sound",
+   "ForYouPath.enable_shows"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "VIEWER_ROLES_TIMEOUT_MS",
+    "build",
+    "evaluate_feature_switches",
+    "fetch_viewer_data",
+    "fetch_resurrection_time",
+    "get_for_you_feed",
+    "get_debug_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed_urt"
+   ],
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "enable",
+    "source"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_ads_only_timeline"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build",
+    "dependent_query_hydrators",
+    "query_hydrators",
+    "sources",
+    "hydrators",
+    "filters",
+    "scorers",
+    "selector",
+    "post_selection_hydrators",
+    "post_selection_filters",
+    "side_effects",
+    "result_size"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "spawned_hydrators",
+    "retain_retrieved_candidates",
+    "query_hydrators",
+    "sources",
+    "hydrators",
+    "filters",
+    "scorers",
+    "selector",
+    "post_selection_hydrators",
+    "post_selection_filters",
+    "side_effects",
+    "result_size"
+   ],
+   "candidate-pipeline/source.rs": [
+    "run"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute",
+    "execute_traced",
+    "execute_instrumented",
+    "execute_stages",
+    "hydrate_query",
+    "hydrate_dependent_query",
+    "fetch_candidates",
+    "hydrate",
+    "filter",
+    "score",
+    "select",
+    "hydrate_post_selection",
+    "filter_post_selection",
+    "run_side_effects",
+    "run_spawned_hydrators"
+   ],
+   "home-mixer/params/config.rs": [
+    "TEST_USER_IDS"
+   ]
+  },
+  "says": "A conditional statement about the flow of a For You request, for any behaviour of the components. All four methods run from their text. If the method comes back, it refused the request, or the response shows exactly the feed of the two nested pipelines on the query that build admitted. For You runs the components of its constructor in the parsed runner. The first of them is the parsed ScoredPostsSource, whose Source::run and source call the parsed run_pipeline, and that runs the parsed runner again on the components of the Phoenix constructor. Phoenix gets the query as both query stages of For You left it. Its selected posts come first, in order and at position 0, then its carousel, then the other sources. An ads-only feed has nothing of Phoenix, a test user gets an empty feed, and if Phoenix does not come back there is no feed. Each pipeline spawns its side effects with its own response before that response is returned. For the two URT methods the feed is what make_urt_timeline receives. Components may panic or hang, and spawned hydrators may be cancelled. The assumptions can be met for every choice of components that answer.",
+  "gaps": "Discharges nothing. end-to-end-1 stays open, because no component body is verified here. What each of the 143 other components does is an input, with its clients and remote answers. In this claim each component must answer as one fixed function of its arguments while a pipeline runs. ThunderSource and FollowingRepliedUsersHydrator do not, since they share in_network_replies, so for a viewer who has that hydrator on only the claim shared-cells applies. The carousel cell that run_pipeline reads is an input. That run_pipeline writes served_post_score_infos under EnablePageLogging is left out, and so is that For You and Phoenix share this and four other cells through an Arc. candidates_to_scored_posts, make_urt_timeline and the encoder are functions without a stated meaning. What the spawned side effects do, and whether they finish, is not stated. The calls of Phoenix do not enter the history of the request. Assumed: a condition of a component is one function of the query for the request, join_all keeps its order, sort_unstable_by_key sorts, a JoinSet returns each task once, and ScoredPostsSource is on exactly if the text of its enable says so. The text is run by hand-written evaluators. Server, stages, hydration and constructors use different ones, joined by definitions and proved lemmas. That a value means the same on both sides, and that the evaluators read Rust correctly, is tested and not proved. Nothing is said about time, overlapping calls, f32 or f64. The comparison with rustc covers 480 requests to all four methods with stand-in components."
+ },
+ {
+  "id": "shared-cells",
+  "level": "source",
+  "check": "checks/ForYouPath.py",
+  "theorems": [
+   "ForYouPath.wirings",
+   "ForYouPath.shared_path",
+   "ForYouPath.shared_weaker",
+   "ForYouPath.shared_met",
+   "ForYouPath.shared_example"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "VIEWER_ROLES_TIMEOUT_MS",
+    "build",
+    "evaluate_feature_switches",
+    "fetch_viewer_data",
+    "fetch_resurrection_time",
+    "get_for_you_feed",
+    "get_debug_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed_urt"
+   ],
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "enable",
+    "source"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_ads_only_timeline"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build",
+    "dependent_query_hydrators",
+    "query_hydrators",
+    "sources",
+    "hydrators",
+    "filters",
+    "scorers",
+    "selector",
+    "post_selection_hydrators",
+    "post_selection_filters",
+    "side_effects",
+    "result_size"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "spawned_hydrators",
+    "retain_retrieved_candidates",
+    "query_hydrators",
+    "sources",
+    "hydrators",
+    "filters",
+    "scorers",
+    "selector",
+    "post_selection_hydrators",
+    "post_selection_filters",
+    "side_effects",
+    "result_size"
+   ],
+   "candidate-pipeline/source.rs": [
+    "run"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute",
+    "execute_traced",
+    "execute_instrumented",
+    "execute_stages",
+    "hydrate_query",
+    "hydrate_dependent_query",
+    "fetch_candidates",
+    "hydrate",
+    "filter",
+    "score",
+    "select",
+    "hydrate_post_selection",
+    "filter_post_selection",
+    "run_side_effects",
+    "run_spawned_hydrators"
+   ],
+   "home-mixer/params/config.rs": [
+    "TEST_USER_IDS"
+   ]
+  },
+  "says": "The same path without the assumption that a component is one function during a run. A component may see every earlier call of its pipeline, so it may read a cell that another one filled. If a method comes back, it refused the request, or For You ran the enabled components of its constructor stage by stage. If the feed is not an ads-only one, the first result that its sources gave is that of ScoredPostsSource for the query that the sources got: nothing for a test user, otherwise the selected posts and then the carousel of a run of Phoenix on that same query. Phoenix ran the enabled components of its own constructor stage by stage. Both spawned their side effects with their own response. Every server of for-you-path is covered. The kernel runs one request in which a hydrator reads what a source wrote, which for-you-path does not cover.",
+  "gaps": "Discharges nothing. This says which components ran, in which order and on what, and not what they computed. Within the filter, scorer and source stages it says that the results are those of the parsed loops over the enabled components. No component body is verified, including the two that share the cell. A cell is not a value of its own in the model: a component may depend on the calls before it, and nothing says that a read gives what was written. The carousel cell is an input. State that For You and Phoenix share through an Arc is not followed from one pipeline to the other. Assumed: a condition of a component is one function of the query for the request, join_all keeps its order, sort_unstable_by_key sorts, a JoinSet returns each task once, and ScoredPostsSource is on exactly if the text of its enable says so. The text is run by hand-written evaluators. Server, stages, hydration and constructors use different ones, joined by definitions and proved lemmas. That a value means the same on both sides, and that the evaluators read Rust correctly, is tested and not proved. Nothing is said about time, overlapping calls, f32 or f64. In the comparison with rustc the two components that share in_network_replies are stand-ins that use the real cell."
+ }
+]

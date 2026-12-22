@@ -607,7 +607,7 @@ def Case.show {K : Type} (c : Case) (E : Edits) (S : ServerProof.Services Ext K)
     | .stage e => if e.name = "hydrate_query" then some "pipeline" else if e.name = "tokio::spawn" then some "spawn" else none)
   let items (cs : List (ServerProof.FeedItem Ext)) := p (cs.map fromItem)
   let effects (t : List (ServerProof.Event Ext K)) : String := if !whole then "" else " | " ++ ((t.findSome? fun
-    | .stage ⟨_, "run_side_effects", [.arc (.struct _ [(_, .arc (.query q)), (_, .cands a), (_, .cands b)])]⟩ => 
+    | .stage ⟨_, "run_side_effects", [.arc (.struct _ [(_, .arc (.query q)), (_, .cands a), (_, .cands b)])]⟩ =>
       some s!"{q.userId} {q.predictionId} {p q.inNetworkOnly} {p q.underTheHoodSettingEnabled} {p q.underTheHoodTraceLimited} {items a} {items b}"
     | _ => none).getD "")
   match out with

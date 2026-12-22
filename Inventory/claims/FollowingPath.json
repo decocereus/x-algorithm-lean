@@ -1,0 +1,193 @@
+[
+ {
+  "id": "inner-query",
+  "level": "source",
+  "check": "checks/FollowingPath.py",
+  "theorems": [
+   "FollowingPath.wirings",
+   "FollowingPath.source_on",
+   "FollowingPath.source_run",
+   "FollowingPath.hydrated_query",
+   "FollowingPath.following_request",
+   "FollowingPath.fresh_query",
+   "FollowingPath.following_path",
+   "FollowingPath.running_good",
+   "FollowingPath.example_good",
+   "FollowingPath.example_finishes",
+   "FollowingPath.timelines",
+   "FollowingPath.uses_hydrated",
+   "FollowingPath.source_off",
+   "FollowingPath.edited_source"
+  ],
+  "sources": {
+   "home-mixer/sources/reverse_chron_posts_source.rs": [
+    "enable",
+    "source",
+    "post_candidate_to_scored_post"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_ads_only_timeline"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_screen_names"
+   ],
+   "home-mixer/params/config.rs": [
+    "FOLLOWING_MAX_RESULT_SIZE",
+    "FOLLOWING_ADS_TOP_K",
+    "FOLLOWING_POST_FETCH_SIZE"
+   ],
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/past_request_timestamps_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_user_ids_query_hydrator.rs": [
+    "enable",
+    "update"
+   ],
+   "home-mixer/candidate_pipeline/following_candidate_pipeline.rs": [
+    "build",
+    "query_hydrators",
+    "sources",
+    "hydrators",
+    "filters",
+    "scorers",
+    "selector",
+    "post_selection_hydrators",
+    "post_selection_filters",
+    "side_effects",
+    "result_size"
+   ],
+   "home-mixer/candidate_pipeline/reverse_chron_posts_pipeline.rs": [
+    "build",
+    "query_hydrators",
+    "sources",
+    "hydrators",
+    "filters",
+    "scorers",
+    "selector",
+    "post_selection_hydrators",
+    "post_selection_filters",
+    "side_effects",
+    "result_size"
+   ],
+   "home-mixer/following_feed_server.rs": [
+    "get_following_feed",
+    "get_following_feed_urt"
+   ],
+   "home-mixer/server.rs": [
+    "build",
+    "get_following_feed_urt"
+   ],
+   "candidate-pipeline/source.rs": [
+    "run"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute",
+    "execute_traced",
+    "execute_instrumented",
+    "execute_stages",
+    "hydrate_query",
+    "hydrate_dependent_query",
+    "fetch_candidates",
+    "hydrate",
+    "filter",
+    "score",
+    "select",
+    "hydrate_post_selection",
+    "filter_post_selection",
+    "run_side_effects"
+   ],
+   "candidate-pipeline/pipeline_summary.rs": [
+    "scope"
+   ]
+  },
+  "says": "A conditional statement about GetFollowingFeedUrt, for any behaviour of the components that keeps the assumptions. If the method comes back, its calls are those of QueryBuilder, one call in which FollowingCandidatePipeline receives the query of the method, the calls of that pipeline, the trace and make_urt_timeline. The pipeline started from exactly that history. It returned the query that it was handed, changed in no field but the eight that the published update of its three query hydrators writes. The query that is handed over lists no followed account and has an empty cell. After hydration the followed accounts are those that FollowedUserIdsQueryHydrator answered in this run, or none after an Err. If there are any and the timeline is not ads-only, ReverseChronPostsPipeline came back with a run on exactly the hydrated query. One item for each post that it selected, in its order, leads the retrieved list of the outer pipeline, and make_urt_timeline got the page that ReverseChronPostsSource wrote to the shared cell. If not, the cell stays empty and make_urt_timeline gets the default page. make_urt_timeline gets the selected items of the outer pipeline, whatever they are. The source never gives an Err. If the inner pipeline panics or hangs, the source writes nothing and does not come back. The kernel runs ten requests through both pipelines, and six edited copies of source give something else. A whole server meets the assumptions, and so does every choice of components whose update is the published one.",
+  "gaps": "Reviewed independently, and discharges nothing. sources-1, query-hydration-1 and end-to-end-1 stay open: no hydrate, no filter and no client request is verified, and FollowingNightOwlSource is an input. Ranked Following and For You are not covered. following_path is about the URT method. The debug method is in the comparison only. It says nothing about a request that panics, hangs or leaves the Rust that the evaluators know. It gives the retrieved list of the outer pipeline and not the final order, which its filters and FollowingBlenderSelector decide. Assumed, and checked by a text search only: no component but the source writes following_pagination_meta. Assumed: a condition of a component is one function of the query, join_all keeps its order, sort_unstable_by_key sorts, FollowedUserIdsQueryHydrator answers with a list, as its Vec type says, and the default page is the parameter noPage, whose derived Default the check looks up in the text. The components of the inner pipeline must be fixed functions while it runs. In ServerProof a query holds the content of a cell and here its address, and Host.start is the hand-written step between them. The other Arc cells of the query are not followed. The calls of the inner pipeline do not enter the history of the request, so their order with those of other sources is not stated. What spawned side effects do is not stated. make_urt_timeline and the encoder are parameters. The evaluator FollowingProof/Semantics.lean is a hand-written meaning of Rust, and so are those of the server, the runner, hydration and the constructors. They were compared with rustc on 600 random and 16 fixed requests to the two Following methods with stand-in components, and not proved. The comparison notes the page that the server reads through one inserted line. Nothing is said about time or overlap."
+ },
+ {
+  "id": "posts-and-page",
+  "level": "source",
+  "check": "checks/FollowingPath.py",
+  "theorems": [
+   "FollowingPath.wirings",
+   "FollowingPath.post_text",
+   "FollowingPath.following_differs",
+   "FollowingPath.scores_narrowed",
+   "FollowingPath.nonfinite",
+   "FollowingPath.source_run",
+   "FollowingPath.inner_page",
+   "FollowingPath.page_bottom",
+   "FollowingPath.plain_page",
+   "FollowingPath.emptied",
+   "FollowingPath.emptied_requests",
+   "FollowingPath.full_page",
+   "FollowingPath.timelines",
+   "FollowingPath.example_plain"
+  ],
+  "sources": {
+   "home-mixer/sources/reverse_chron_posts_source.rs": [
+    "enable",
+    "source",
+    "post_candidate_to_scored_post"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_ads_only_timeline"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_screen_names"
+   ],
+   "home-mixer/params/config.rs": [
+    "FOLLOWING_MAX_RESULT_SIZE",
+    "FOLLOWING_ADS_TOP_K",
+    "FOLLOWING_POST_FETCH_SIZE"
+   ],
+   "home-mixer/candidate_pipeline/reverse_chron_posts_pipeline.rs": [
+    "build",
+    "query_hydrators",
+    "sources",
+    "hydrators",
+    "filters",
+    "scorers",
+    "selector",
+    "post_selection_hydrators",
+    "post_selection_filters",
+    "side_effects",
+    "result_size"
+   ]
+  },
+  "says": "What ReverseChronPostsSource makes of the result of the inner pipeline. post_candidate_to_scored_post is computed for every candidate: IDs and lists are copied, the f64 score is narrowed to f32, a missing score becomes 0 and a missing brand safety verdict becomes 3, MediumRisk. If the f64 scores of a list never rise, neither do the f32 ones, but two different scores may become equal. Compared with the conversion of the other feeds, seven modelled fields keep their default. response_truncated holds exactly if FollowingNightOwlSource gave at least 101 posts, before any filter. bottom_tweet_id is the lowest ID above 0 of the posts that all filters left, of which there are at most 101, and None exactly if there is none. So a full page that the filters empty is truncated and has no ID. The kernel runs that case, also with a cursor for older posts, for newer posts and for a gap: make_urt_timeline gets the cursor, no post and that page. If the components do what Plain says, the posts that are left are some of those of Night Owl in its order, bottom_tweet_id is one of its IDs, every score is 0, and an error or an empty answer of Night Owl gives the default page. An infinite f64 score stays infinite, a finite one beyond f32 becomes infinite, and NaN stays NaN.",
+  "gaps": "Reviewed independently, and discharges nothing. entry-3 stays open: this is the conversion of the Following feed alone, and the URT conversion is not covered. That a page is truncated does not say that more posts exist. Plain is an assumption, from reading the source, the hydrators, the filters and the selector of the inner pipeline: score 0.0 for every post, no write to an ID or a score, filters that only drop posts, and a stable selector. Without it nothing is said about order. That Night Owl gives IDs from high to low is a hypothesis too. bottom_tweet_id can be the ID of a post that a filter or the blender of the outer pipeline drops. The emptied requests are examples with stand-in components. They do not say that or how often this happens at X. scores_narrowed needs a score that is not NaN in every post. Rust does not fix the sign and the payload of a NaN, so post_text is about one possible NaN. The narrowing is Entry.narrow, a model on bits, compared with rustc. safety_label_to_proto and the conversion of the visibility reason are parameters. A HashMap is a list of pairs whose order has no meaning. The protobuf message is not published, so fields that neither text sets are not in the model. inner_page needs the components of the inner pipeline to be fixed functions while it runs. The evaluator FollowingProof/Semantics.lean is a hand-written meaning of Rust, and so are those of the server, the runner, hydration and the constructors. They were compared with rustc on 600 random and 16 fixed requests to the two Following methods with stand-in components, and not proved."
+ },
+ {
+  "id": "emptied-cursors",
+  "level": "differential",
+  "check": "checks/FollowingPath.py",
+  "theorems": [
+   "FollowingPath.emptied_cursors"
+  ],
+  "sources": {
+   "home-mixer/util/urt/reverse_chron_following/cursors.rs": [
+    "build_cursors",
+    "should_emit_gap_cursor"
+   ]
+  },
+  "says": "If no post is left and the page has no bottom post ID, the first entry of the modeled Following timeline is a top cursor and the last is a bottom cursor. Both carry the positive ID from the request cursor, if any, regardless of truncation.",
+  "gaps": "A theorem about the model in Entry.lean, not about parsed text, and not joined to following_path by a theorem. The theorem does not characterize intervening entries. No gap cursor appeared in the compiled Rust examples. The check sends full pages that the filters emptied through the compiled server for a request without a cursor and with each of three cursors, and finds the same. In one of its runs upstream's own SelfReplyChainFilter empties the page. Clients and the other components are stand-ins there."
+ },
+ {
+  "id": "emptied-next-request",
+  "level": "model",
+  "theorems": [
+   "FollowingPath.emptied_asks"
+  ],
+  "sources": {
+   "home-mixer/sources/following_night_owl_source.rs": [
+    "pagination_for_cursor"
+   ]
+  },
+  "says": "What the bottom cursor after such a page asks Night Owl for. After a request without a cursor or for older posts it is the same page again. After a refresh from a post, or for the gap below it, it is the posts below that post, and no cursor marks the posts above it that were not reached.",
+  "gaps": "A theorem about Delivery.askFor, a hand-written model that checks/Delivery.py compares with source. A client may do something else with the cursors. New posts, or posts that pass the filters later, can change what the same request finds."
+ }
+]

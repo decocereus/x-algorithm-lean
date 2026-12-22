@@ -33,6 +33,9 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Request in, response out | [Entry](Entry.lean) | Model, tested | [Entry](notes/Entry.md) |
 | Four For You request handlers, query construction and the response around the pipeline runner | [ServerPath](ServerPath.lean), [ServerProof/](ServerProof) | Parsed and tested with service responses and pipeline components supplied as inputs | [Server proof and assumptions](notes/ServerPath.md) |
 | The query each of the twelve Home Mixer handlers sends to its first pipeline | [HandlerQueries](HandlerQueries.lean), [HandlerProof/](HandlerProof) | Parsed and tested with a stand-in at the pipeline call | [Fields changed by each handler](notes/HandlerQueries.md#what-happens-to-a-query) |
+| How For You calls Phoenix and collects its posts and optional video carousel | [ForYouPath](ForYouPath.lean), [PathProof/](PathProof) | Parsed and tested with component behavior, conversions and shared data supplied as inputs | [Nested pipelines and remaining assumptions](notes/ForYouPath.md) |
+| How the in-network setting reaches Phoenix retrieval | [NetworkFlag](NetworkFlag.lean), [NetworkProof/](NetworkProof) | Parsed query updates, tested with supplied source responses | [Profile fallback, caching and retrieval](notes/NetworkFlag.md) |
+| How Following calls the reverse chronological pipeline and builds pagination data | [FollowingPath](FollowingPath.lean), [FollowingProof/](FollowingProof) | Parsed and tested with supplied component behavior up to the timeline builder | [Order, scores and page boundaries](notes/FollowingPath.md) |
 | Order of calls, cutoff, finalization and dispatch | [StageRunner](StageRunner.lean), [StageProof/](StageProof) | Parsed, tested | [Runner contracts and limits](notes/StageRunner.md) |
 | Adding data to candidates, including missing and misordered answers | [Hydration](Hydration.lean), [HydrationProof/](HydrationProof) | Parsed, tested | [Length, identity and order](notes/Hydration.md) |
 | Running all four hydration stages inside the pipeline | [RunnerComposition](RunnerComposition.lean), [RunnerProof/](RunnerProof) | Parsed, tested | [Stage order, partial failures and cancellations](notes/RunnerComposition.md) |
@@ -96,6 +99,24 @@ The local score has no author or network factor and leaves out the video-time, p
 Yes. In a [Lean example](ColdStartSelection.lean) with 18 posts, the 17th post scores 84 and the 16th scores 85. The cold-start step raises 84 to 85. The posts now tie. If the other post came first in the input, a stable sort leaves the boosted post in 17th place. Reversing their input order puts it in 16th.
 
 The [published defaults](notes/ColdStartSelection.md#the-gates) let this step select at most one eligible post per scoring call. The recorded rank identifies the target score. Later ranking and filtering can still change what the viewer sees. X's live settings are unknown.
+
+### What the combined For You proof covers
+
+The [combined proof](notes/ForYouPath.md) follows the four For You request handlers into the outer pipeline. When it asks Phoenix for posts, Phoenix receives the query after both outer query stages. The outer pipeline collects the selected posts and optional video carousel before applying its own filters and selector.
+
+The result depends on the behavior supplied for 143 component entries. When components share data during a request, [the second theorem](notes/ForYouPath.md#components-that-share-state) establishes which stages ran, in what order and with which inputs. It leaves open whether a later component reads exactly what an earlier component wrote. The comparison with Rust uses stand-ins for those components.
+
+### Why a Following page can repeat
+
+Following decides whether a page is full before it filters the posts. It chooses the lowest positive post ID for pagination after filtering. In a [tested example](notes/FollowingPath.md#a-page-with-nothing-left), the source returns 101 posts and the filters remove all of them. The page counts as full but has no post ID to advance past. A request for older posts can then repeat the same boundary. The cursor result comes from a Lean model and comparisons with compiled Rust. The proof of the server path stops at the call to the timeline builder.
+
+### Which sources can supply posts when the in-network flag is set?
+
+Under the [network flag proof's assumptions](notes/NetworkFlag.md#what-is-assumed), the query updates preserve the flag. When Phoenix reaches retrieval with the flag set, eight of its ten post sources are disabled. It requests cached posts if the query has them. Otherwise it asks Thunder.
+
+The [feed theorem](NetworkFlag.lean) traces each ordinary post ID in the returned feed to Thunder or the cache. It assumes that conversion preserves post IDs, later stages introduce no new post IDs and no other For You source supplies ordinary posts. Ads, video carousels and posts opened from notifications have separate item types.
+
+This does not establish that the viewer follows every author. Both cache calls pass the flag to the key function, but the release omits that function's implementation. The proof cannot determine whether flagged and unflagged requests use separate cache entries.
 
 ### What a failed data lookup means
 

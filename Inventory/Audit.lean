@@ -55,6 +55,8 @@ def parsers : List (Name × Name × String) :=
    (`ServerProof.parseItem, `ServerProof.Syntax, "rust"),
    (`HandlerProof.parseItem, `HandlerProof.Syntax, "rust"),
    (`WiringProof.parseItem, `WiringProof.Syntax, "rust"),
+   (`PathProof.parseItem, `PathProof.Syntax, "rust"),
+   (`NetworkProof.parseItem, `NetworkProof.Syntax, "rust"),
    (`ScoringInputs.readItem, `ScoringInputProof.Reader, "rust"),
    (`PythonBridge.parseModule, `PythonSource.Syntax, "python"),
    (`ScalaSource.parseItem, `ScalaSource.Syntax, "scala")]

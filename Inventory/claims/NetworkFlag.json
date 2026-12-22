@@ -1,0 +1,245 @@
+[
+ {
+  "id": "hydration-keeps-the-flag",
+  "level": "source",
+  "check": "checks/NetworkFlag.py",
+  "theorems": [
+   "NetworkFlag.update_text",
+   "NetworkFlag.update_keeps",
+   "NetworkFlag.wired_text",
+   "NetworkFlag.all_wired",
+   "NetworkFlag.hydration_keeps",
+   "NetworkFlag.nested_keeps",
+   "NetworkFlag.every_method"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/ads_user_state_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/blocked_user_ids_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/cross_account_seen_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/explicit_engagement_signals_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_grok_topics_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_starter_packs_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_user_ids_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/frame_dismissal_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/immersive_scoring_sequence_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/implicit_engagement_signals_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/impressed_posts_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/impression_bloom_filter_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/ip_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/muted_user_ids_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/mutual_follow_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/past_request_timestamps_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/recent_search_queries_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/recent_views_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/retrieval_sequence_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/scoring_sequence_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/subscribed_user_ids_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/under_the_hood_setting_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/understood_languages_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_demographics_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_inferred_gender_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_installed_apps_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_nsfw_consumption_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_backoff_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_backoff_schedule_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_ctr_model_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_see_less_often_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_seen_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_tapper_query_hydrator.rs": [
+    "update"
+   ]
+  },
+  "says": "Lean parses the update of all 35 query hydrators of the release and runs each on any two queries. Each is one record update, given in NetworkProof.effect, and none assigns in_network_only. So both query stages of each of the six pipelines keep the flag, and so does a pipeline inside another one, whichever hydrators are off, fail or panic and whatever they return, also a query with another flag. They keep every other field that no update assigns as well, such as the viewer, the topics and push_to_home_post_id. For all twelve methods of server.rs the flag after both query stages of the first pipeline is set exactly if the request, the method or the profile in use asks for it.",
+  "gaps": "An independent sub-agent reviewed this and added theorems of its own, which nobody else has reviewed. Discharges nothing. For query-hydration-1 this gives which fields each update writes, from the text. It does not say what a failure leaves behind, field by field, and it does not cover hydrate: no body is verified, and what it returns is an input. hydration_keeps, nested_keeps and every_method assume Follows: update of the component does what its text does. NetworkProof.Works.parsed_follows proves that for components whose update is the parsed text. The text is run by hand-written evaluators. The one for update, in NetworkProof/Update.lean, reads five kinds of statement, treats a reference as the value behind it and copies a query by value. That they read Rust correctly is tested with rustc and not proved. Five cells of a query sit behind an Arc, so a clone shares them, and the by-value model does not show that. The flag is a plain bool. every_method is about the pipeline that the method calls, and for Following, Ranked Following and Phoenix scores nothing here connects the parsed server to the parsed runner. The check runs each update on 24 pairs of queries with all 99 fields and compares each field."
+ },
+ {
+  "id": "flag-reaches-the-sources",
+  "level": "source",
+  "check": "checks/NetworkFlag.py",
+  "theorems": [
+   "NetworkFlag.wired_text",
+   "NetworkFlag.flag_closes",
+   "NetworkFlag.flag_matters",
+   "NetworkFlag.flag_readers",
+   "NetworkFlag.frame_readers",
+   "NetworkFlag.flag_fetches",
+   "NetworkFlag.request_carried",
+   "NetworkFlag.parsed_request",
+   "NetworkFlag.request_feed",
+   "NetworkFlag.selected_origin",
+   "NetworkFlag.shared_carried",
+   "NetworkFlag.shared_reached",
+   "NetworkFlag.opt_out",
+   "NetworkFlag.late_but_used",
+   "NetworkFlag.failures",
+   "NetworkFlag.cache",
+   "NetworkFlag.not_every_item",
+   "NetworkFlag.edited_update",
+   "NetworkFlag.example_applies",
+   "NetworkFlag.feed_applies",
+   "NetworkFlag.shared_applies",
+   "NetworkFlag.edited_fails"
+  ],
+  "sources": {
+   "home-mixer/sources/thunder_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/popular_posts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/tweet_mixer_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/simclusters_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_topics_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_moe_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/popular_video_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/sid_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/cached_posts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "enable",
+    "source"
+   ],
+   "home-mixer/server.rs": [
+    "build",
+    "get_for_you_feed",
+    "get_debug_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed_urt"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "query_hydrators"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "query_hydrators",
+    "sources"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/frames/catalog.rs": [
+    "matches"
+   ],
+   "home-mixer/sources/jetfuel_frame_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/jetfuel_direct_frame_source.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/frame_dismissal_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/frame_dismissal_side_effect.rs": [
+    "enable"
+   ]
+  },
+  "says": "A request to one of the four For You methods, from its text to the sources of Phoenix. If the method comes back and did not refuse, there is a query whose flag is set exactly if the request asks for it or the profile in use opts out. The query that ScoredPostsSource clones and the one that the sources of Phoenix read have the same flag. If it is set, eight of the ten sources are off for every value of the switches, deciders and other fields, and Phoenix fetches the answer of ThunderSource alone, or of CachedPostsSource alone if the query has cached posts. If that source fails, nothing takes its place. parsed_request says this for components whose update and conditions are the parsed texts, so it does not assume those two things. Every post that Phoenix then selects has the key of a post in that answer. request_feed carries this to the feed: if no later stage and no other source of For You adds an Item::Post, each Item::Post of the feed is one that ThunderSource or CachedPostsSource gave in the run for this request. Each of the eight runs for some request without the flag. shared_carried gives the flag and the closed sources for components that share a cell too, and shared_reached says it of the runs that made the feed. The home frames of For You stop for the flag as well, through the frame catalog. The kernel runs twelve requests: with and without an opt-out, too late, late but used, silent, with failures, with cached posts, and with a pushed post, which is an Item::PushToHome from a source of For You that does not read the flag. One changed update loses the flag, and the posts from outside are back.",
+  "gaps": "An independent sub-agent reviewed this and added theorems of its own, which nobody else has reviewed. Discharges nothing: end-to-end-1 needs the bodies of the components. This does not say that a returned post is from a followed account. What ThunderSource and CachedPostsSource answer is an input, and so are the services behind them. The stored setting counts only if its answer is used. After an error, or if timeout gives up, ViewerData::default() counts, and that type is not in the release. An item of the feed other than Item::Post, such as an ad, the video carousel or a pushed post, is not covered. request_carried, selected_origin and request_feed assume Faithful: the update of each query hydrator does what its text does and the conditions read the query that they get. parsed_request assumes instead that the switches used for the ads-only case are those that the condition of ScoredPostsSource reads. Both assume CacheTyped, that CachedPostsQueryHydrator returns a Boolean for has_cached_posts. selected_origin assumes that the hydrators, filters and scorers of Phoenix keep the key of a post and add none. request_feed assumes Passes, which asks that of all stages of both pipelines and of candidates_to_scored_posts. That function is published in home-mixer/scored_posts_server.rs. This claim assumes it preserves post IDs. That the other seven sources of For You name no Item::Post is read off their text by the check. The bodies of the stages, such as the blenders, are not verified. request_carried has the assumptions of ForYouPath (Site.Sound), which FollowingRepliedUsersHydrator does not meet when it is on. shared_carried is for that case and says which sources were on, not what was fetched. There is no version of it with parsed components for the whole request, only NetworkProof.parsed_live for FaithfulLive. The flag is also read by scorers, by side effects, by the served type of ThunderSource and by four other conditions, which flag_readers lists. What they do with it is not covered. That frames::eligible and frames::fatigue_keys ask Surface::matches is read off the text by the check and not proved. The nested pipelines of Following and Ranked Following are not covered from the request on. The text is run by hand-written evaluators. The one for update, in NetworkProof/Update.lean, reads five kinds of statement, treats a reference as the value behind it and copies a query by value. That they read Rust correctly is tested with rustc and not proved. The check compares 256 requests with stand-ins for all bodies except update, enable of the ten sources, of the pushed-post source and of the cache hydrator, and the clone."
+ },
+ {
+  "id": "cache-key-has-the-flag",
+  "level": "model",
+  "theorems": [
+   "NetworkFlag.same_key",
+   "NetworkFlag.posts_by_flag",
+   "NetworkFlag.flagged_posts",
+   "NetworkFlag.key_must_tell",
+   "NetworkFlag.cache_applies"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "hydrate"
+   ],
+   "home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs": [
+    "side_effect"
+   ]
+  },
+  "says": "CachedPostsQueryHydrator, which reads the cache, and RedisPostCandidateCacheSideEffect, which writes it, pass the same four values of the query to cached_posts_key: viewer, topics, in_network_only and exclude_videos. Assume that only posts from the corresponding cache entry can be returned by CachedPostsSource, that entries obey NetworkProof.Written, and that the key separates flagged and unflagged queries. Then every post ID fetched by Phoenix for a flagged query came from ThunderSource on this request or a flagged request with the same key. If it tells all four values apart, that other request has the same viewer, topics and video setting. A key that ignores the flag permits a counterexample in the model.",
+  "gaps": "An independent sub-agent reviewed this and added theorems of its own, which nobody else has reviewed. Discharges nothing. Level model, because neither body is run or parsed: only the arguments of this call are, and checks/NetworkFlag.py compares their text with upstream. cached_posts_key is not in the release, so which of the two cases holds is open. A test of the release shows only one key, for a default query. NetworkProof.Written is a model by hand: nobody else writes to the cache, an entry holds posts that the writing request had fetched, and it may vanish at any time. It has no order in time. The expiry of 180 seconds, the threshold of 500 posts, Redis and the encoding are not used. An account can be unfollowed while its post is in the cache."
+ }
+]

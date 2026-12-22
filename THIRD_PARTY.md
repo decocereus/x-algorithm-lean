@@ -15,6 +15,12 @@ The Apache License applies to the upstream material below. This file does not gr
 | [ServerProof/Edited.lean](ServerProof/Edited.lean) | Deliberately modified variants of the server excerpts. Each `edited_item` declaration names its source and the replacement used to test that a behavior change is detected. |
 | [HandlerProof/Source.lean](HandlerProof/Source.lean) | Request handlers and pipeline calls from `home-mixer/server.rs`, `home-mixer/{following_feed,ranked_following_feed,scored_posts,phoenix_scores}_server.rs` and `candidate-pipeline/candidate_pipeline.rs` |
 | [HandlerProof/Edited.lean](HandlerProof/Edited.lean) | Deliberately modified variants of the handler excerpts. Each `edited_handler` names its source and the replacement used in the test. |
+| [PathProof/Source.lean](PathProof/Source.lean) | Scored post retrieval and the default source runner from `home-mixer/sources/scored_posts_source.rs` and `candidate-pipeline/source.rs` |
+| [PathProof/Edited.lean](PathProof/Edited.lean) | Deliberately modified variants of `home-mixer/sources/scored_posts_source.rs` used to test changes to the response |
+| [NetworkProof/Source.lean](NetworkProof/Source.lean) | Query updates from `home-mixer/query_hydrators/*.rs` and cache key calls from `home-mixer/query_hydrators/cached_posts_query_hydrator.rs` and `home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs` |
+| [NetworkProof/Example.lean](NetworkProof/Example.lean) | A test variant of `home-mixer/query_hydrators/blocked_user_ids_query_hydrator.rs` with an extra assignment to `in_network_only` |
+| [FollowingProof/Source.lean](FollowingProof/Source.lean) | Following source methods from `home-mixer/sources/{reverse_chron_posts,following_night_owl}_source.rs`, helpers from `home-mixer/models/{query,candidate}.rs`, limits from `home-mixer/params/config.rs` and methods from `home-mixer/query_hydrators/{served_history,past_request_timestamps,followed_user_ids}_query_hydrator.rs` |
+| [FollowingProof/Edited.lean](FollowingProof/Edited.lean) | Deliberately altered versions of the eligibility check, retrieval and post conversion in `home-mixer/sources/reverse_chron_posts_source.rs` |
 | [WiringProof/Source.lean](WiringProof/Source.lean) | Constructors and trait implementations from `home-mixer/candidate_pipeline/*.rs`, default methods from `candidate-pipeline/candidate_pipeline.rs` and limits from `home-mixer/params/config.rs` |
 | [Bridge/SourceFilters.lean](Bridge/SourceFilters.lean) | Filters and helpers from `home-mixer/` and `candidate-pipeline/` |
 | [StageProof/Source.lean](StageProof/Source.lean) | Pipeline execution methods from `candidate-pipeline/candidate_pipeline.rs` |
@@ -32,7 +38,7 @@ The Apache License applies to the upstream material below. This file does not gr
 | [PythonSource/Text.lean](PythonSource/Text.lean) | All of `adult-content/calibration.py` and `clip/modules.py`. Parts of `clip/utils/model_utils.py`, `clip/utils/train_utils.py`, `pnsfwmedia/model_experimental.py` and `phoenix/xrex/models/page_rl.py` |
 | [ScalaSource/Source.lean](ScalaSource/Source.lean) | Members of nine files in `simclusters/simclusters_v2/` and `simclusters/simclustersann/` |
 
-The Lean files store excerpts as strings. The matching scripts in `checks/` compare the originals with upstream. The modified variants in [ServerProof/Edited.lean](ServerProof/Edited.lean) and [HandlerProof/Edited.lean](HandlerProof/Edited.lean) are separate test inputs.
+The Lean files store excerpts as strings. The matching scripts in `checks/` compare the originals with upstream. The modified variants listed above are separate test inputs.
 
 Smaller uses:
 
