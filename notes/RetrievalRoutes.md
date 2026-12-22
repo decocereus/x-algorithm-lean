@@ -120,9 +120,11 @@ The review was done by someone who had not written this module. It read the ten 
 - `routes_never_mixed` looks at each start by itself. It did not exclude one start of each route in the same request. `started_once` does.
 - That `asks` names the right field at each place had to be believed. `wired_reads` shows the names, and they are those in the Rust text.
 
-**How the review reads the obligation.** The routes are `CachedPostsSource` and the nine sources of `PhoenixCandidatePipeline` that retrieve posts. "Mutually exclusive under the wired enable conditions" is `routes_split` for the conditions and `routes_never_mixed` for what the runner starts. It is not about how old the cached posts are, nor about other feed items.
+**How the review reads the obligation.** The routes are `CachedPostsSource` and the nine sources of `PhoenixCandidatePipeline` that retrieve posts. "Mutually exclusive under the wired enable conditions" is `routes_split` for the conditions and `routes_never_mixed` with `started_once` for what the runner starts. It is not about how old the cached posts are, nor about other feed items.
 
-The claim `one-route` closes sources-2. The review wrote `started_once`, `none_answered`, `wired_reads`, `reads_all`, `reader_strict` and `cached_wired_once`. **Nobody else has reviewed those.** The first two are in a claim of their own, `no-second-attempt`, the others in none, and the closing does not use them. It does use the stricter reader, whose result `wired_eq` compares with `Activation.wiring`.
+The claim `one-route` closes `sources-2`. A second review checked `started_once` against the Rust and derived the panic and hang cases in Lean. The kernel examples exercised both routes. The review registry requires this theorem alongside `request_route`, which covers completed requests. This assumes no component independently starts another round of sources.
+
+The original review also added `none_answered`, `wired_reads`, `reads_all`, `reader_strict` and `cached_wired_once`. Those additions have had no further review. The stricter reader is checked against `Activation.wiring` by `wired_eq`.
 
 ## Not covered
 

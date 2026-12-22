@@ -1,0 +1,73 @@
+[
+ {
+  "id": "reply-context-bodies",
+  "level": "source",
+  "check": "checks/ReplyContext.py",
+  "theorems": [
+   "ReplyContext.source_body",
+   "ReplyContext.hydrate_body",
+   "ReplyContext.face_list",
+   "ReplyContext.whose_ids",
+   "ReplyContext.empty_slots",
+   "ReplyContext.conditions"
+  ],
+  "sources": {
+   "home-mixer/sources/thunder_source.rs": [
+    "THUNDER_CAPI_DECIDER",
+    "enable",
+    "source"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "VIEWER_FOLLOWERS_THRESHOLD",
+    "FACEPILE_MAX_USERS",
+    "build_reply_author_map",
+    "enable",
+    "hydrate"
+   ]
+  },
+  "says": "What the bodies and conditions of ThunderSource and FollowingRepliedUsersHydrator do, run from their exact text for every query, answer of Thunder and content of the cell in_network_replies. source returns a candidate for each post and saves the author and the target of each reply, unless the cell was set before. It leaves the cell alone after an error, a panic or a call that never ends. hydrate gives each candidate a list of user ids and never an error. A post with no parent ID gets the ids of up to three accounts, the lowest ids first, that replied to it, without its author and accounts listed as blocked or muted in the query, if at least the minimum number of them replied and fewer than the maximum number of posts took a slot before it. With a minimum of 0 a post without replies takes a slot. ThunderSource runs unless there are cached posts. The hydrator runs only for a viewer with at least 1000 followers and with its switch on.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. This is about each body alone, not about when they run in the pipeline or whether they share a cell. The answers of Thunder, the decider, the parameters and the clients are inputs, and Thunder is not shown to return replies of followed accounts only. The two parameters are assumed to be below 2^64. The evaluator is hand-written and gets stuck on syntax it does not know. That it reads Rust correctly is tested and not proved. HashMap is a list in insertion order, which hydrate cannot notice since it sorts. Error texts are not compared. The ids are a field of a candidate. Display and effect on reach are not stated."
+ },
+ {
+  "id": "reply-context",
+  "level": "differential",
+  "check": "checks/ReplyContext.py",
+  "theorems": [
+   "ReplyContext.off_by_default",
+   "ReplyContext.one_of_each",
+   "ReplyContext.reads_what_was_written",
+   "ReplyContext.face_from_this_request",
+   "ReplyContext.no_faces_without_posts",
+   "ReplyContext.off_changes_nothing",
+   "ReplyContext.reply_path",
+   "ReplyContext.still_shared_path",
+   "ReplyContext.met",
+   "ReplyContext.example_requests",
+   "ReplyContext.cached_requests",
+   "ReplyContext.changed_texts"
+  ],
+  "sources": {
+   "home-mixer/sources/thunder_source.rs": [
+    "THUNDER_CAPI_DECIDER",
+    "enable",
+    "source"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "VIEWER_FOLLOWERS_THRESHOLD",
+    "FACEPILE_MAX_USERS",
+    "build_reply_author_map",
+    "enable",
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/models/in_network_reply.rs": [
+    "InNetworkReply"
+   ],
+   "home-mixer/sources/cached_posts_source.rs": [
+    "source"
+   ]
+  },
+  "says": "What ThunderSource writes to query.in_network_replies is what FollowingRepliedUsersHydrator reads later in the same Phoenix run, if both see the same cell. The order comes from the parsed Phoenix constructor and the parsed runner: the join of the sources, then the late hydrators. In a run that ended, the cell that the hydrator finds is the one the source left, and each selected post has the list that hydrate computes from it. If the hydrator is off, the post keeps the list it was selected with, which for a cached post can be the list of an earlier request. If the hydrator is on and the cell began empty, each id is the author of a reply that Thunder returned in this run. ReplyContext.reply_path adds this to ForYouPath.shared_path for the four For You methods, from the gRPC request to the posts that Phoenix gives the first source of For You, where the cell of Phoenix's clone began empty. The published switch is off. The kernel runs requests with ids, without ids, with cached ids and with altered texts, for candidates with the types of Rust. The check runs the published components in X's own execute_stages against the runner of the theorems, with sources that overlap, and four programs that break the link disagree.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The cell is not a field of the query that the Lean pipeline carries. It is computed from the history of calls, by running the parsed source at each ThunderSource call. That the hydrator sees this cell and not an older clone is an assumption (Pair.Joined.reader). The runner's text passes the same reference to both stages, and the check tests it. Assumed too (Pair.Joined, Pair.Fresh): the join asks ThunderSource once if it is on, and its first answer is that of the parsed source at that call. The two components are on exactly if the text of enable says so. The other late hydrators do not change the ids or the author, id and parent of a candidate, the filters after the selection only drop candidates, and query hydrators leave the cell alone. The texts of every published update support this for the hydrators. That no other file writes the cell is a text search. Pair.Faithful assumes that candidates keep the u64 fields that the texts use, and is proved for the record of the example. The answers of Thunder, all parameters, the decider and the clients are inputs. For a run that did not end nothing is said about the response. The scored posts service calls Phoenix directly and is not covered. In Lean each source answers at one moment. Timeouts and Tokio are not modelled. In the check, types, clients, join_all and the other components are stand-ins and all runs in one thread. That the evaluator reads Rust correctly is tested and not proved. That the cache stores old ids is by reading. What later code does with the ids (scored post, timeline, facepile) is not stated, nor that a client displays them or that they change reach. The cells behind an Arc, such as the video carousel, are not covered."
+ }
+]

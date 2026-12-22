@@ -34,8 +34,11 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Four For You request handlers, query construction and the response around the pipeline runner | [ServerPath](ServerPath.lean), [ServerProof/](ServerProof) | Parsed and tested with service responses and pipeline components supplied as inputs | [Server proof and assumptions](notes/ServerPath.md) |
 | The query each of the twelve Home Mixer handlers sends to its first pipeline | [HandlerQueries](HandlerQueries.lean), [HandlerProof/](HandlerProof) | Parsed and tested with a stand-in at the pipeline call | [Fields changed by each handler](notes/HandlerQueries.md#what-happens-to-a-query) |
 | How For You calls Phoenix and collects its posts and optional video carousel | [ForYouPath](ForYouPath.lean), [PathProof/](PathProof) | Parsed and tested with component behavior, conversions and shared data supplied as inputs | [Nested pipelines and remaining assumptions](notes/ForYouPath.md) |
+| How ranked candidates become posts and timeline entries | [TimelineOutput](TimelineOutput.lean), [OutputProof/](OutputProof) | Parsed and tested up to the input of the timeline encoder | [Order, identity and rounding](notes/TimelineOutput.md) |
 | How the in-network setting reaches Phoenix retrieval | [NetworkFlag](NetworkFlag.lean), [NetworkProof/](NetworkProof) | Parsed query updates, tested with supplied source responses | [Profile fallback, caching and retrieval](notes/NetworkFlag.md) |
+| Which query fields change when a lookup succeeds or fails | [QueryFields](QueryFields.lean), [FieldProof/](FieldProof) | Parsed field assignments and tests against Rust. Most lookup results are inputs to Lean. | [Field ownership and failures](notes/QueryFields.md) |
 | How Following calls the reverse chronological pipeline and builds pagination data | [FollowingPath](FollowingPath.lean), [FollowingProof/](FollowingProof) | Parsed and tested with supplied component behavior up to the timeline builder | [Order, scores and page boundaries](notes/FollowingPath.md) |
+| How Phoenix collects reply authors for selected posts | [ReplyContext](ReplyContext.lean), [ReplyProof/](ReplyProof) | Parsed and tested with supplied replies | [Account selection and shared data](notes/ReplyContext.md) |
 | Order of calls, cutoff, finalization and dispatch | [StageRunner](StageRunner.lean), [StageProof/](StageProof) | Parsed, tested | [Runner contracts and limits](notes/StageRunner.md) |
 | Adding data to candidates, including missing and misordered answers | [Hydration](Hydration.lean), [HydrationProof/](HydrationProof) | Parsed, tested | [Length, identity and order](notes/Hydration.md) |
 | Running all four hydration stages inside the pipeline | [RunnerComposition](RunnerComposition.lean), [RunnerProof/](RunnerProof) | Parsed, tested | [Stage order, partial failures and cancellations](notes/RunnerComposition.md) |
@@ -100,11 +103,23 @@ Yes. In a [Lean example](ColdStartSelection.lean) with 18 posts, the 17th post s
 
 The [published defaults](notes/ColdStartSelection.md#the-gates) let this step select at most one eligible post per scoring call. The recorded rank identifies the target score. Later ranking and filtering can still change what the viewer sees. X's live settings are unknown.
 
+### Can two scores tie after ranking?
+
+Yes. The server converts each score from 64 to 32 bits when it prepares posts for the response. In [one example](TimelineOutput.lean), the score 1 and the next representable 64-bit value both become 1. The post IDs stay in their original order. The rounded scores alone no longer tell you which post scored higher.
+
+The [timeline conversion proof](notes/TimelineOutput.md) follows ordinary posts through both conversions. Their IDs and order survive. The broader claim about every kind of feed item remains open. For example, a carousel represents a repost using the original post, and a cover prompt becomes a separate instruction. The proof stops at the value handed to the encoder.
+
 ### What the combined For You proof covers
 
 The [combined proof](notes/ForYouPath.md) follows the four For You request handlers into the outer pipeline. When it asks Phoenix for posts, Phoenix receives the query after both outer query stages. The outer pipeline collects the selected posts and optional video carousel before applying its own filters and selector.
 
 The result depends on the behavior supplied for 143 component entries. When components share data during a request, [the second theorem](notes/ForYouPath.md#components-that-share-state) establishes which stages ran, in what order and with which inputs. It leaves open whether a later component reads exactly what an earlier component wrote. The comparison with Rust uses stand-ins for those components.
+
+### Whose follower count matters for reply context?
+
+The [reply context feature](notes/ReplyContext.md) checks whether the viewer has at least 1,000 followers. It runs after Phoenix selects posts. When enabled with a positive post limit, it can attach up to three eligible reply authors' IDs to a post with no parent ID, in ascending ID order. The published switch is off and the default post limit is zero. This check gives no evidence of a ranking boost for authors who cross 1,000 followers.
+
+The proof assumes both stages use the same reply data. Tests with the Rust runner checked that assumption. In a [Lean example](notes/ReplyContext.md#examples-that-the-kernel-runs), a cached post already carries reply IDs. Turning off the feature leaves those IDs in place. The example does not establish whether a client displays them.
 
 ### Why a Following page can repeat
 
@@ -119,6 +134,8 @@ The [feed theorem](NetworkFlag.lean) traces each ordinary post ID in the returne
 This does not establish that the viewer follows every author. Both cache calls pass the flag to the key function, but the release omits that function's implementation. The proof cannot determine whether flagged and unflagged requests use separate cache entries.
 
 ### What a failed data lookup means
+
+An empty history and a failed lookup can give different results. In a [served-history example](notes/QueryFields.md#the-counterexample), the client lists a post it already showed. A failed lookup leaves that ID in place, so the previously served posts filter removes the post, its reposts and direct replies to it. A successful lookup that returns an empty history clears the list, so the same post passes this filter. Other filters and ranking still determine whether it appears.
 
 The [query builder](notes/ServerPath.md) asks for the viewer's profile with a 200 ms timeout. If the lookup fails or times out, it uses a default profile. The [four Following and Ranked Following handlers](notes/HandlerQueries.md#what-happens-to-a-query) always set the in-network flag before sending the query. The other eight keep the builder's flag. An explicit request for in-network posts still sets it. A preference stored only in the missing profile can be lost if the default profile lacks that preference. X did not publish the default profile's contents. This result describes the query sent to the first pipeline.
 

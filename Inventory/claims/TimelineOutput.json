@@ -1,0 +1,223 @@
+[
+ {
+  "id": "scored-posts-output",
+  "level": "source",
+  "check": "checks/TimelineOutput.py",
+  "theorems": [
+   "TimelineOutput.posts_text",
+   "TimelineOutput.posts_keep",
+   "TimelineOutput.scores_keep",
+   "TimelineOutput.scores_tie",
+   "TimelineOutput.scores_at_the_edge",
+   "TimelineOutput.missing_values",
+   "TimelineOutput.edits_show"
+  ],
+  "sources": {
+   "home-mixer/scored_posts_server.rs": [
+    "candidates_to_scored_posts"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_screen_names"
+   ]
+  },
+  "says": "The text of candidates_to_scored_posts gives one post for each candidate, in the same order. Each post is made of its candidate alone, by Entry.toPost, which has all 30 fields, so post ID, author and ancestors stay. The score is rounded from f64 to the nearest f32, ties to even. Two scores that are present and not NaN never swap, but they can become equal: 1 and the next f64 both become 1. The largest finite f64 becomes infinity and the smallest positive one 0. A missing score reads as 0. None of this moves a post or changes its ID.",
+  "gaps": "Discharges nothing. For posts, order and ID are kept as entry-3 asks, but entry-3 is also about the timeline. The evaluator OutputProof/Semantics.lean is a hand-written meaning of Rust. It was compared with rustc on finite inputs, not proved. safety_label_to_proto and both functions of under_the_hood.rs are parameters, and posts_text assumes what the latter two return. The conversion of FilteredReason is taken as the identity. In Lean a narrowed NaN is one fixed NaN. Rust leaves its payload open, and the comparison only asks for a NaN. Fields of PostCandidate that no parsed text reads are left out of the input. The same conversion in reverse_chron_posts_source.rs is not covered."
+ },
+ {
+  "id": "urt-timeline-output",
+  "level": "source",
+  "check": "checks/TimelineOutput.py",
+  "theorems": [
+   "TimelineOutput.timeline_text",
+   "TimelineOutput.timeline_keeps",
+   "TimelineOutput.items_keep",
+   "TimelineOutput.composed",
+   "TimelineOutput.ids_recovered",
+   "TimelineOutput.works_of",
+   "TimelineOutput.timeline_panics",
+   "TimelineOutput.dropped",
+   "TimelineOutput.same_id",
+   "TimelineOutput.originals",
+   "TimelineOutput.overflow",
+   "TimelineOutput.every_kind",
+   "TimelineOutput.edits_show"
+  ],
+  "sources": {
+   "home-mixer/scored_posts_server.rs": [
+    "candidates_to_scored_posts"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_screen_names"
+   ],
+   "home-mixer/util/urt/ad_marshaller.rs": [
+    "ENTRY_NAMESPACE_PROMOTED_TWEET",
+    "ENTRY_NAMESPACE_RTB_IMAGE_AD",
+    "ENTRY_NAMESPACE_HEADER_IMAGE_PROMPT_AD",
+    "DSP_IMPRESSION_PREAMBLE",
+    "marshal_ad",
+    "marshal_header_image_prompt_ad",
+    "marshal_ssp_ad",
+    "contextual_ref"
+   ],
+   "home-mixer/util/urt/post_marshaller.rs": [
+    "ENTRY_NAMESPACE_TWEET",
+    "make_tweet",
+    "make_tweet_helper",
+    "make_tweet_item",
+    "marshal_post"
+   ],
+   "home-mixer/util/urt/convo_marshaller.rs": [
+    "ENTRY_NAMESPACE_CONVERSATION",
+    "NUM_INTERMEDIATE_ANCESTORS",
+    "marshal_conversation_module",
+    "following_replied_facepile"
+   ],
+   "home-mixer/util/urt/push_to_home_marshaller.rs": [
+    "ENTRY_NAMESPACE",
+    "marshal_push_to_home",
+    "build_all_tweet_ids"
+   ],
+   "home-mixer/util/urt/frame_marshaller.rs": [
+    "ENTRY_NAMESPACE_FRAME",
+    "marshal_frame",
+    "frame_entry_id"
+   ],
+   "home-mixer/util/urt/video_carousel_marshaller.rs": [
+    "ENTRY_NAMESPACE_VIDEO_CAROUSEL",
+    "marshal_video_carousel",
+    "as_source_tweet"
+   ],
+   "home-mixer/util/urt/wtf_marshaller.rs": [
+    "ENTRY_NAMESPACE_USER",
+    "ENTRY_NAMESPACE_WTF",
+    "marshal_wtf"
+   ],
+   "home-mixer/util/urt/feed_survey_marshaller.rs": [
+    "ENTRY_ID",
+    "marshal_feed_survey"
+   ],
+   "home-mixer/util/urt/prompt_marshaller.rs": [
+    "ENTRY_NAMESPACE",
+    "marshal_prompt",
+    "marshal_inline_prompt",
+    "marshal_relevance_prompt",
+    "marshal_full_cover",
+    "marshal_half_cover"
+   ],
+   "home-mixer/util/urt/mod.rs": [
+    "make_urt_timeline",
+    "urt_page",
+    "cursor_post_ids"
+   ],
+   "home-mixer/util/urt/cursors.rs": [
+    "TOP_CURSOR_OFFSET",
+    "CURSOR_TOP_ENTRY_ID",
+    "CURSOR_BOTTOM_ENTRY_ID",
+    "initial_sort_index",
+    "build_cursors",
+    "build_cursor_entry"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "HEADS_CARD_ROUTE"
+   ]
+  },
+  "says": "The text of make_urt_timeline, with the text of every marshaller that makes an entry, gives the entries of Entry.timeline one for one: entry ID, sort index, posts, conversation, frame and cursor. Every post of the feed has one entry, in feed order, and so has every other item that gives an entry. Sort indexes fall by one from the top cursor to the bottom cursor. The position of a feed item has no effect. Post IDs from 2^63 on turn negative, and no two become equal. If the posts are those that the text of candidates_to_scored_posts made of any list of candidates, the timeline shows one entry for each candidate, in the same order and with its ID, whatever the scores are. This holds if no sort index leaves i64 and both cursors can be encoded. For all other requests a build with overflow checks panics. People without a response, an empty carousel, a prompt that cannot be decoded, a cover and an unset item have no entry. A cover becomes an instruction. A repost in a carousel is shown as its original. Equal items get equal entry IDs.",
+  "gaps": "Discharges nothing. entry-3 stays open, because it does not say whether an item without an entry, or a repost in a carousel that is shown as its original, counts as preserved. The evaluator OutputProof/Semantics.lean is a hand-written meaning of Rust. It was compared with rustc on finite inputs, not proved. The URT and prompt types are not published, so their fields and constructors are taken from their uses. serialize_binary and the bytes are open. Decoding a prompt and encoding a cursor are parameters. So are navigation, the new-posts pill, feedback, client events, survey strings, colours, images and rich text, whose functions are assumed to return. For ads only the entry ID and its place are stated, not the content, and for people and prompts only that there is one entry. The iterator chains of the text run stage by stage, which is the same only because of the closures in this text. make_urt_timeline is covered for all request types, but the timeline of the Following feed in reverse_chron_following is another function. Which sort index a client uses is not in the source. Whether the released binary has overflow checks is unknown, and without them a cursor that a client makes up near the ends of i64 gives sort indexes that wrap."
+ },
+ {
+  "id": "for-you-urt-output",
+  "level": "source",
+  "check": "checks/TimelineOutput.py",
+  "theorems": [
+   "TimelineOutput.server_posts",
+   "TimelineOutput.phoenix_items",
+   "TimelineOutput.phoenix_tweets",
+   "TimelineOutput.answered",
+   "TimelineOutput.panics",
+   "TimelineOutput.arguments",
+   "TimelineOutput.assumptions_met",
+   "TimelineOutput.one_request"
+  ],
+  "sources": {
+   "home-mixer/scored_posts_server.rs": [
+    "candidates_to_scored_posts"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_screen_names"
+   ],
+   "home-mixer/util/urt/ad_marshaller.rs": [
+    "ENTRY_NAMESPACE_PROMOTED_TWEET",
+    "ENTRY_NAMESPACE_RTB_IMAGE_AD",
+    "ENTRY_NAMESPACE_HEADER_IMAGE_PROMPT_AD",
+    "DSP_IMPRESSION_PREAMBLE",
+    "marshal_ad",
+    "marshal_header_image_prompt_ad",
+    "marshal_ssp_ad",
+    "contextual_ref"
+   ],
+   "home-mixer/util/urt/post_marshaller.rs": [
+    "ENTRY_NAMESPACE_TWEET",
+    "make_tweet",
+    "make_tweet_helper",
+    "make_tweet_item",
+    "marshal_post"
+   ],
+   "home-mixer/util/urt/convo_marshaller.rs": [
+    "ENTRY_NAMESPACE_CONVERSATION",
+    "NUM_INTERMEDIATE_ANCESTORS",
+    "marshal_conversation_module",
+    "following_replied_facepile"
+   ],
+   "home-mixer/util/urt/push_to_home_marshaller.rs": [
+    "ENTRY_NAMESPACE",
+    "marshal_push_to_home",
+    "build_all_tweet_ids"
+   ],
+   "home-mixer/util/urt/frame_marshaller.rs": [
+    "ENTRY_NAMESPACE_FRAME",
+    "marshal_frame",
+    "frame_entry_id"
+   ],
+   "home-mixer/util/urt/video_carousel_marshaller.rs": [
+    "ENTRY_NAMESPACE_VIDEO_CAROUSEL",
+    "marshal_video_carousel",
+    "as_source_tweet"
+   ],
+   "home-mixer/util/urt/wtf_marshaller.rs": [
+    "ENTRY_NAMESPACE_USER",
+    "ENTRY_NAMESPACE_WTF",
+    "marshal_wtf"
+   ],
+   "home-mixer/util/urt/feed_survey_marshaller.rs": [
+    "ENTRY_ID",
+    "marshal_feed_survey"
+   ],
+   "home-mixer/util/urt/prompt_marshaller.rs": [
+    "ENTRY_NAMESPACE",
+    "marshal_prompt",
+    "marshal_inline_prompt",
+    "marshal_relevance_prompt",
+    "marshal_full_cover",
+    "marshal_half_cover"
+   ],
+   "home-mixer/util/urt/mod.rs": [
+    "make_urt_timeline",
+    "urt_page",
+    "cursor_post_ids"
+   ],
+   "home-mixer/util/urt/cursors.rs": [
+    "TOP_CURSOR_OFFSET",
+    "CURSOR_TOP_ENTRY_ID",
+    "CURSOR_BOTTOM_ENTRY_ID",
+    "initial_sort_index",
+    "build_cursors",
+    "build_cursor_entry"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "HEADS_CARD_ROUTE"
+   ]
+  },
+  "says": "ForYouPath leaves both conversions open. Here their texts run in its servers, for any components, clients and services, and nothing is assumed about the two functions. Phoenix hands For You one post for each candidate it selected, in its order, and then the carousel. A For You URT method that comes back refused the request, or the text of make_urt_timeline gave a timeline for a feed whose posts are those that For You selected, in that order, and the reply is that timeline, encoded. With overflow checks, u64 IDs and fewer than 2^63 items it has one entry for each of these posts, in that order, and its sort indexes fall. If the text of make_urt_timeline panics, so does the method. The kernel runs one request through the method, both pipelines and both conversions, and one whose cursor makes it panic.",
+  "gaps": "Advances end-to-end-1 and discharges nothing. Site.Sound is assumed as in ForYouPath: each component is a function of its arguments during one run, which is not so for FollowingRepliedUsersHydrator. The panic of make_urt_timeline is added around the method by OutputProof.Linked.settled, since the functions of ForYouPath always give a value. That call is the last before the encoder. candidates_to_scored_posts gives its value by a closed form that is proved equal to a run of its text. How values of the evaluators stand for each other is given by Rest.reads and candV, by reading and not by proof. Between Phoenix and the timeline lies the selection of For You, whose component bodies are inputs. All gaps of for-you-path and of the other two claims here apply. The comparison with compiled Rust from request to reply is on finite inputs, with stand-ins for components, clients, the encoder and the marshallers of ads and prompts, and it has no ads and no hanging or cancelled task."
+ }
+]

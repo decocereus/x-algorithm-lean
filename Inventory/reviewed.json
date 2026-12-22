@@ -1,0 +1,97 @@
+{
+ "entry-1": {
+  "target": "QueryBuilder::build maps each request to the query the pipelines receive, including the in-network-only override, the 200 ms viewer-data timeout and its default fallback.",
+  "module": "HandlerQueries",
+  "claim": "received-query",
+  "check": "checks/HandlerQueries.py",
+  "theorems": ["HandlerQueries.handed", "HandlerQueries.query_of_request", "HandlerQueries.sent_none", "HandlerQueries.always_ends"],
+  "sources": {
+   "home-mixer/models/query.rs": ["new"],
+   "home-mixer/server.rs": ["VIEWER_ROLES_TIMEOUT_MS", "build", "fetch_viewer_data", "evaluate_feature_switches", "get_scored_posts", "get_debug_scored_posts", "get_for_you_feed", "get_for_you_feed_urt", "get_debug_for_you_feed", "get_debug_for_you_feed_urt", "get_ranked_following_feed_urt", "get_debug_ranked_following_feed", "get_following_feed_urt", "get_debug_following_feed", "get_phoenix_scores", "get_debug_phoenix_scores"]
+  },
+  "note": "query_of_request gives the query for all twelve methods, with the in-network-only flag, the 200 ms limit and the default. handed says that the method's pipeline receives it first. sent_none and always_ends cover the requests without one. For ten methods the query is build's with the changes of the method. A judgement: \"the pipelines\" are the ones a server asks. Queries passed to a pipeline inside another belong to open targets. See notes/HandlerQueries.md, Why entry-1 is closed."
+ },
+ "pipeline-wiring-1": {
+  "target": "The composed model runs exactly the wired components, in the wired order, under each component's enable condition. pipelines.json pins both for all six pipelines.",
+  "module": "PipelineWiring",
+  "claim": "wired-response",
+  "check": "checks/PipelineWiring.py",
+  "theorems": ["PipelineWiring.wired_exact", "PipelineWiring.wired_stateful"],
+  "sources": {
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": ["build", "query_hydrators", "sources", "hydrators", "filters", "scorers", "selector", "post_selection_hydrators", "post_selection_filters", "side_effects", "result_size"],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": ["build_with_clients", "query_hydrators", "sources", "hydrators", "filters", "scorers", "selector", "post_selection_hydrators", "post_selection_filters", "side_effects", "result_size"],
+   "home-mixer/candidate_pipeline/ranked_following_candidate_pipeline.rs": ["build", "query_hydrators", "sources", "hydrators", "filters", "scorers", "selector", "post_selection_hydrators", "post_selection_filters", "side_effects", "result_size"],
+   "home-mixer/candidate_pipeline/following_candidate_pipeline.rs": ["build", "query_hydrators", "sources", "hydrators", "filters", "scorers", "selector", "post_selection_hydrators", "post_selection_filters", "side_effects", "result_size"],
+   "home-mixer/candidate_pipeline/reverse_chron_posts_pipeline.rs": ["build", "query_hydrators", "sources", "hydrators", "filters", "scorers", "selector", "post_selection_hydrators", "post_selection_filters", "side_effects", "result_size"],
+   "home-mixer/candidate_pipeline/phoenix_scores_pipeline.rs": ["build_with_clients", "query_hydrators", "sources", "hydrators", "filters", "scorers", "selector", "post_selection_hydrators", "post_selection_filters", "side_effects", "result_size"],
+   "candidate-pipeline/candidate_pipeline.rs": ["execute_stages"]
+  },
+  "note": "Both read the wiring of all six pipelines from the constructor text and leave no enable condition free. wired_exact gives the response for components without shared state, wired_stateful the stages for the others. The second is needed because released components share cells. Only the comparison ties this wiring to pipelines.json. Cancelled hydrators are missing from the response. See notes/PipelineWiring.md."
+ },
+ "framework-1": {
+  "target": "execute_stages applies enabled stages in order: hydrated query, concatenated sources, hydrators, sequential filters, sequential scorers, selection, post-selection hydration and filters, truncation, finalize.",
+  "module": "RunnerComposition",
+  "claim": "composed-delivery",
+  "check": "checks/RunnerComposition.py",
+  "theorems": ["RunnerComposition.composed_source", "RunnerComposition.composed_order", "RunnerComposition.composed_delivery", "RunnerComposition.composed_runs"],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": ["execute_stages", "fetch_candidates", "run_filters", "score", "select", "run_hydrators"]
+  },
+  "note": "composed_order gives the order and composed_source what each stage does, for any components. composed_delivery gives the response of the ordered model, only for components without shared state, so the Phoenix pipeline rests on the first two. composed_runs shows that its assumptions can be met. A judgement: the target is about stages, so a cancelled hydrator does not reopen it. See notes/RunnerComposition.md, Obligation framework-1."
+ },
+ "framework-3": {
+  "target": "Selector::sort is a stable descending sort on NaN-free scores on both its small-input and cycle-swap branches. The NaN branch needs its own statement.",
+  "module": "SelectorOrder",
+  "claim": "selector-sort",
+  "check": "checks/SelectorOrder.py",
+  "theorems": ["SelectorOrder.sort_source", "SelectorOrder.sort_positions", "SelectorOrder.nan_ties", "SelectorOrder.nan_keeps", "SelectorOrder.nan_any_order"],
+  "sources": {
+   "candidate-pipeline/selector.rs": ["sort"]
+  },
+  "note": "sort_source covers both branches without NaN. sort_positions is needed because the first compares values and cannot tell equal candidates apart. The three nan theorems are the separate statement that the target asks for. See notes/SelectorOrder.md, Obligation framework-3."
+ },
+ "sources-2": {
+  "target": "The cached-post and fresh-retrieval routes are mutually exclusive under the wired enable conditions.",
+  "module": "RetrievalRoutes",
+  "claim": "one-route",
+  "check": "checks/RetrievalRoutes.py",
+  "theorems": ["RetrievalRoutes.routes_split", "RetrievalRoutes.routes_never_mixed", "RetrievalRoutes.request_route", "RetrievalRoutes.started_once"],
+  "sources": {
+   "home-mixer/sources/cached_posts_source.rs": ["enable"],
+   "home-mixer/sources/phoenix_source.rs": ["enable"],
+   "home-mixer/sources/phoenix_moe_source.rs": ["enable"],
+   "home-mixer/sources/phoenix_topics_source.rs": ["enable"],
+   "home-mixer/sources/popular_posts_source.rs": ["enable"],
+   "home-mixer/sources/popular_video_source.rs": ["enable"],
+   "home-mixer/sources/sid_source.rs": ["enable"],
+   "home-mixer/sources/simclusters_source.rs": ["enable"],
+   "home-mixer/sources/thunder_source.rs": ["enable"],
+   "home-mixer/sources/tweet_mixer_source.rs": ["enable"],
+   "candidate-pipeline/candidate_pipeline.rs": ["execute_stages", "fetch_candidates"]
+  },
+  "note": "routes_split proves which sources can be enabled together. routes_never_mixed checks each start separately. started_once rules out a second start in the same request, including a panic or hang, assuming no component independently starts these sources. request_route identifies the route of a finished request. This covers the ten Phoenix post sources. See the review in notes/RetrievalRoutes.md."
+ },
+ "candidate-hydration-2": {
+  "target": "VFCandidateHydrator requests TimelineHome for in-network posts and reposted originals, TimelineHomeRecommendations for the rest, ancestors and quotes, and lets the in-network verdict win on overlap.",
+  "module": "TimelineRules",
+  "claim": "hydrator-for-you",
+  "check": "checks/TimelineRules.py",
+  "theorems": ["TimelineRules.for_you_contract"],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": ["hydrate", "fetch_vf_results"]
+  },
+  "note": "One statement with every part of the target: which IDs go to which level, and that the TimelineHome entry wins on overlap, also if it is an error. In network means in_network == Some(true). It assumes that both calls finish. See notes/TimelineRules.md, candidate-hydration-2."
+ },
+ "visibility-rules-2": {
+  "target": "TimelineHomeRecommendations drops every post that TimelineHome drops on equal facts.",
+  "module": "VisibilityGuards",
+  "claim": "recommendations-drop-home-drops",
+  "check": "checks/VisibilityGuards.py",
+  "theorems": ["VisibilityGuards.recommendations_drop_home_drops"],
+  "sources": {
+   "visibility-filtering/rules/levels.rs": ["TIMELINE_HOME", "TIMELINE_HOME_RECOMMENDATIONS"],
+   "visibility-filtering/rules/engine.rs": ["named_policy", "fold_post"]
+  },
+  "note": "The statement is the target, for one request with one set of failed lookups. If a policy cannot be built, both sides say nothing. The claim also names served_recommendations_drop_home_drops and both_levels_run, which show that this does not happen with X's own checks. Nobody but their author has reviewed those two, so they are not required here. See notes/VisibilityGuards.md, The second review."
+ }
+}

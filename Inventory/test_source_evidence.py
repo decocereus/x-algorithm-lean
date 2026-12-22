@@ -128,8 +128,9 @@ class Rules(unittest.TestCase):
                  "says": "x", "gaps": "x", "check": "checks/M.py", "discharges": ["o"], **claim}
         claim = {k: v for k, v in claim.items() if v is not None}
         checks = {"checks/M.py": {"ok": passes, "opened": sorted(sources)}}
+        review = {"module": "M", "claim": "c", "check": "checks/M.py", "theorems": list(theorems), "sources": sources}
         evidence, problems, _, done = VerifyAll.check_claims(
-            {"M": [claim]}, lean, checks, inventory.Source(self.root, []), {"o"})
+            {"M": [claim]}, lean, checks, inventory.Source(self.root, []), {"o"}, {"o": review})
         return problems, evidence, done
 
     def accepts(self, *args, **kw):
@@ -254,6 +255,211 @@ class Rules(unittest.TestCase):
         self.rejects("no check checks/Other.py", *self.score({"all": PY}), check="checks/Other.py")
         problems, evidence, done = self.check(*self.score({"all": PY}), passes=False)
         self.assertEqual((problems, set(evidence.values()), done), ([], {"model"}, set()))
+
+
+class Stub:
+    """A source in which every claimed item exists. The text of a file is its path."""
+
+    def __init__(self, paths):
+        self.paths = sorted(paths)
+
+    def text(self, path):
+        return path
+
+    def defines(self, path, item):
+        return True
+
+    def spans(self, path, item):
+        return [path]
+
+
+class Reviews(unittest.TestCase):
+    """The committed claims and reviews. Audit, comparisons and source are stand-ins that find nothing wrong,
+    so only the rule under test can stop a target from being closed."""
+
+    def setUp(self):
+        self.claims = VerifyAll.read_claims(ROOT)
+        areas = json.loads((ROOT / "Inventory/areas.json").read_text())
+        self.targets = {name: text for area in areas for name, text in area["obligations"].items()}
+        self.reviewed, problems = VerifyAll.read_reviewed(ROOT)
+        self.assertEqual(problems, [])
+        listed = [(m, c) for m, cs in self.claims.items() for c in cs]
+        self.source = Stub({p for _, c in listed for p in c["sources"]})
+        self.checks = {c["check"]: {"ok": True, "opened": self.source.paths} for _, c in listed if "check" in c}
+        self.lean = {m: {"errors": [], "local": [m], "embedded": {p: p for p in self.source.paths}, "parsed": {},
+                         "theorems": {t: {"sources": self.source.paths, "runs": []} for c in cs for t in c["theorems"]}}
+                     for m, cs in self.claims.items()}
+
+    def claim(self, target):
+        """The claim that was reviewed for this target. Edits to it stay in this test."""
+        review = self.reviewed[target]
+        return next(c for c in self.claims[review["module"]] if c["id"] == review["claim"])
+
+    def judge(self, modules=None, **kw):
+        """(problems, discharged) of the claims of these modules, or of those with a review."""
+        modules = modules or {r["module"] for r in self.reviewed.values()}
+        args = {"lean": self.lean, "checks": self.checks, "source": self.source, "obligations": set(self.targets), **kw}
+        _, problems, _, done = VerifyAll.check_claims({m: self.claims[m] for m in modules}, **args)
+        return problems, done
+
+    def stays_open(self, target, message="", **kw):
+        """Only this target is lost."""
+        problems, done = self.judge(**kw)
+        self.assertEqual(done, self.reviewed.keys() - {target})
+        self.assertIn(message, " ".join(problems))
+        self.assertTrue(problems or not message)
+
+    def test_released_targets(self):
+        self.assertEqual(set(self.reviewed), {"entry-1", "pipeline-wiring-1", "framework-1", "framework-3", "sources-2",
+                                              "candidate-hydration-2", "visibility-rules-2"})
+        # No reviewed claim closes more than its target, and no other claim closes anything.
+        found = {(m, c["id"]): c["discharges"] for m, cs in self.claims.items() for c in cs if c.get("discharges")}
+        self.assertEqual(found, {(r["module"], r["claim"]): [t] for t, r in self.reviewed.items()})
+        self.assertEqual(self.judge(), ([], set(self.reviewed)))
+        self.assertEqual(self.judge(reviewed=self.reviewed), ([], set(self.reviewed)))
+        self.assertEqual(self.judge(reviewed={})[1], set())
+
+    def test_part_of_the_claims(self):
+        for target, review in self.reviewed.items():
+            with self.subTest(target):
+                self.assertEqual(self.judge([review["module"]]), ([], {target}))
+        self.assertEqual(self.judge(["ForYouPath"]), ([], set()))
+
+    def test_stray_discharge(self):
+        """No target can be closed by an unrelated source claim, reviewed target or not."""
+        claim = self.claims["ForYouPath"][0]
+        self.assertEqual(claim["level"], "source")
+        for target in self.targets:
+            with self.subTest(target):
+                claim["discharges"] = [target]
+                problems, done = self.judge(["ForYouPath"])
+                self.assertEqual(done, set())
+                self.assertIn(f"cannot close {target}", " ".join(problems))
+        # Next to the right claim it changes nothing.
+        claim["discharges"] = ["entry-1", "end-to-end-1"]
+        problems, done = self.judge(["ForYouPath", "HandlerQueries"])
+        self.assertEqual((len(problems), done), (2, {"entry-1"}))
+
+    def test_target_on_another_reviewed_claim(self):
+        for target in self.reviewed:
+            for other in [*(self.reviewed.keys() - {target}), "end-to-end-1"]:
+                with self.subTest(target, other=other):
+                    claim = self.claim(target)
+                    claim["discharges"] = [other]
+                    self.stays_open(target, f"cannot close {other}")
+                    claim["discharges"] = [target, other]
+                    self.stays_open(target, f"cannot close {other}")
+                    claim["discharges"] = [target]
+
+    def test_same_id_in_another_module(self):
+        for target, review in self.reviewed.items():
+            with self.subTest(target):
+                self.claims["Copy"], self.lean["Copy"] = [self.claim(target)], self.lean[review["module"]]
+                problems, done = self.judge(["Copy"])
+                self.assertEqual(done, set())
+                self.assertIn(f"the review is of {review['module']}.json", " ".join(problems))
+
+    def test_required_theorem(self):
+        for target, review in self.reviewed.items():
+            claim, names = self.claim(target), self.claim(target)["theorems"]
+            for theorem in review["theorems"]:
+                with self.subTest(theorem):
+                    claim["theorems"] = [t for t in names if t != theorem]
+                    self.stays_open(target, theorem)
+                    # A real theorem about the same text does not take its place.
+                    self.lean[review["module"]]["theorems"]["Other.fact"] = {"sources": self.source.paths, "runs": []}
+                    claim["theorems"] = ["Other.fact" if t == theorem else t for t in names]
+                    self.stays_open(target, theorem)
+                    claim["theorems"] = names
+                    kept = self.lean[review["module"]]["theorems"].pop(theorem)
+                    self.stays_open(target, f"no theorem {theorem}")
+                    self.lean[review["module"]]["theorems"][theorem] = kept
+
+    def test_repeats(self):
+        for target, review in self.reviewed.items():
+            with self.subTest(target):
+                claim, entries = self.claim(target), self.claims[review["module"]]
+                claim["discharges"] = [target, target]
+                self.stays_open(target, "repeats an obligation")
+                claim["discharges"] = [target]
+                entries.append(deepcopy(claim))
+                self.stays_open(target, "another claim has the same id")
+                entries[-1]["id"] = "copy"
+                problems, done = self.judge()
+                self.assertEqual((len(problems), done), (1, set(self.reviewed)))  # The copy is refused, the claim stands.
+                entries.pop()
+
+    def test_comparison(self):
+        for target, review in self.reviewed.items():
+            with self.subTest(target):
+                claim, check = self.claim(target), self.checks[review["check"]]
+                check["ok"] = False
+                self.assertEqual(self.judge()[1], self.reviewed.keys() - {target})
+                del claim["check"]  # Rust claims need none, so this would hide the failure.
+                self.stays_open(target, review["check"])
+                check["ok"] = True
+                self.stays_open(target, review["check"])
+                claim["check"] = next(c for c in self.checks if c != review["check"])
+                self.stays_open(target, review["check"])
+                claim["check"] = review["check"]
+                self.checks[review["check"]] = {"ok": True, "opened": []}
+                self.stays_open(target, "never opened")
+                del self.checks[review["check"]]
+                self.stays_open(target, "no check")
+                self.checks[review["check"]] = check
+
+    def test_required_source(self):
+        for target, review in self.reviewed.items():
+            claim, cited = self.claim(target), self.claim(target)["sources"]
+            for path, items in review["sources"].items():
+                with self.subTest(target, path=path):
+                    claim["sources"] = {**cited, path: [i for i in cited[path] if i != items[0]] or ["other"]}
+                    self.stays_open(target, f"{items[0]} in {path}")
+                    claim["sources"] = {p: i for p, i in cited.items() if p != path} or {"other.rs": ["other"]}
+                    self.stays_open(target, f"{items[0]} in {path}")
+                    claim["sources"] = cited
+                    self.assertNotIn(target, self.judge(source=Stub(set(self.source.paths) - {path}))[1])
+                    self.lean[review["module"]]["embedded"][path] = "edited"
+                    self.stays_open(target, "no theorem statement reaches")
+                    self.lean[review["module"]]["embedded"][path] = path
+        self.assertEqual(self.judge(source=None), ([], set()))
+
+    def test_level_and_module(self):
+        for target, review in self.reviewed.items():
+            with self.subTest(target):
+                claim = self.claim(target)
+                claim["level"] = "differential"
+                self.stays_open(target, "only source-level claims")
+                claim["level"] = "source"
+                self.lean[review["module"]]["errors"] = ["x"]
+                self.assertEqual(self.judge()[1], self.reviewed.keys() - {target})
+                self.lean[review["module"]]["errors"] = []
+
+    def test_reviews_that_do_not_apply(self):
+        text = (ROOT / "Inventory/reviewed.json").read_text()
+
+        def read(change=None, text=text):
+            reviews = json.loads(text)
+            if change:
+                change(reviews)
+                text = json.dumps(reviews)
+            with TemporaryDirectory() as directory:
+                (Path(directory) / "Inventory").mkdir()
+                shutil.copy(ROOT / "Inventory/areas.json", Path(directory) / "Inventory")
+                (Path(directory) / "Inventory/reviewed.json").write_text(text)
+                return VerifyAll.read_reviewed(Path(directory))
+        self.assertEqual(read(), (self.reviewed, []))
+        changes = {f"no {k}": lambda r, k=k: r["entry-1"].pop(k) for k in self.reviewed["entry-1"]}
+        changes["empty theorems"] = lambda r: r["entry-1"].update(theorems=[])
+        changes["another text"] = lambda r: r["entry-1"].update(target=self.targets["entry-2"])
+        changes["unknown target"] = lambda r: r.update({"entry-99": r.pop("entry-1")})
+        for name, change in changes.items():
+            with self.subTest(name):
+                reviewed, problems = read(change)
+                self.assertEqual((set(reviewed), len(problems)), (self.reviewed.keys() - {"entry-1"}, 1))
+                self.stays_open("entry-1", "cannot close entry-1", reviewed=reviewed)
+        with self.assertRaisesRegex(ValueError, "repeats a key"):
+            read(text=text.replace('"pipeline-wiring-1"', '"entry-1"'))
 
 
 FIXTURE_PYTHON = r"""

@@ -17,10 +17,21 @@ The Apache License applies to the upstream material below. This file does not gr
 | [HandlerProof/Edited.lean](HandlerProof/Edited.lean) | Deliberately modified variants of the handler excerpts. Each `edited_handler` names its source and the replacement used in the test. |
 | [PathProof/Source.lean](PathProof/Source.lean) | Scored post retrieval and the default source runner from `home-mixer/sources/scored_posts_source.rs` and `candidate-pipeline/source.rs` |
 | [PathProof/Edited.lean](PathProof/Edited.lean) | Deliberately modified variants of `home-mixer/sources/scored_posts_source.rs` used to test changes to the response |
+| [OutputProof/SourcePosts.lean](OutputProof/SourcePosts.lean) | Post conversion and account names from `home-mixer/scored_posts_server.rs` and `home-mixer/models/candidate.rs` |
+| [OutputProof/SourceTimeline.lean](OutputProof/SourceTimeline.lean) | Timeline and pagination logic from `home-mixer/util/urt/{mod,cursors}.rs` and `home-mixer/util/heads_card.rs` |
+| [OutputProof/SourceItems.lean](OutputProof/SourceItems.lean) | Entry construction from `home-mixer/util/urt/{post,convo,frame,push_to_home}_marshaller.rs` |
+| [OutputProof/SourceModules.lean](OutputProof/SourceModules.lean) | Module construction from `home-mixer/util/urt/{video_carousel,wtf,feed_survey}_marshaller.rs` |
+| [OutputProof/SourceAds.lean](OutputProof/SourceAds.lean) and [SourcePrompts.lean](OutputProof/SourcePrompts.lean) | Ad and prompt handling from `home-mixer/util/urt/{ad,prompt}_marshaller.rs` |
+| [OutputProof/Edited.lean](OutputProof/Edited.lean) | Test variants of these excerpts. Each `edited_output` declaration identifies the original and the replacement text. |
 | [NetworkProof/Source.lean](NetworkProof/Source.lean) | Query updates from `home-mixer/query_hydrators/*.rs` and cache key calls from `home-mixer/query_hydrators/cached_posts_query_hydrator.rs` and `home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs` |
 | [NetworkProof/Example.lean](NetworkProof/Example.lean) | A test variant of `home-mixer/query_hydrators/blocked_user_ids_query_hydrator.rs` with an extra assignment to `in_network_only` |
+| [FieldProof/Source.lean](FieldProof/Source.lean) | The 35 `hydrate` methods from `home-mixer/query_hydrators/*.rs` |
+| [FieldProof/Example.lean](FieldProof/Example.lean) | Test variants of the blocked-user update and followed-user lookup from `home-mixer/query_hydrators/{blocked_user_ids,followed_user_ids}_query_hydrator.rs` |
+| [FieldProof/Served.lean](FieldProof/Served.lean) | A test variant of `hydrate` from `home-mixer/query_hydrators/served_history_query_hydrator.rs` that treats an error as an empty history |
 | [FollowingProof/Source.lean](FollowingProof/Source.lean) | Following source methods from `home-mixer/sources/{reverse_chron_posts,following_night_owl}_source.rs`, helpers from `home-mixer/models/{query,candidate}.rs`, limits from `home-mixer/params/config.rs` and methods from `home-mixer/query_hydrators/{served_history,past_request_timestamps,followed_user_ids}_query_hydrator.rs` |
 | [FollowingProof/Edited.lean](FollowingProof/Edited.lean) | Deliberately altered versions of the eligibility check, retrieval and post conversion in `home-mixer/sources/reverse_chron_posts_source.rs` |
+| [ReplyProof/Source.lean](ReplyProof/Source.lean) | Reply collection and selection from `home-mixer/sources/thunder_source.rs` and `home-mixer/candidate_hydrators/following_replied_users_hydrator.rs` |
+| [ReplyProof/Edited.lean](ReplyProof/Edited.lean) | Test variants of the two reply components with changes to the shared data, account exclusions and output limit |
 | [WiringProof/Source.lean](WiringProof/Source.lean) | Constructors and trait implementations from `home-mixer/candidate_pipeline/*.rs`, default methods from `candidate-pipeline/candidate_pipeline.rs` and limits from `home-mixer/params/config.rs` |
 | [Bridge/SourceFilters.lean](Bridge/SourceFilters.lean) | Filters and helpers from `home-mixer/` and `candidate-pipeline/` |
 | [StageProof/Source.lean](StageProof/Source.lean) | Pipeline execution methods from `candidate-pipeline/candidate_pipeline.rs` |

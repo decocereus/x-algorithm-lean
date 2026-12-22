@@ -22,7 +22,7 @@ One run does this on a temporary copy of the repository:
 4. Replays each compiled module through the kernel with `leanchecker`.
 5. Reads axioms from each compiled module. Only `propext`, `Classical.choice` and `Quot.sound` are allowed. `sorry`, `native_decide`, declared axioms, replaced compiled code and theorems that state only `True` fail.
 6. Runs `check.py` and every `checks/*.py`, and records which upstream files each one opens.
-7. Checks each coverage claim against all of the above.
+7. Checks each coverage claim against all of the above, and each closed proof target against [its review](#close-a-target).
 
 New modules and checks are found without registration. A broken module fails the run and its dependents. The others are still checked.
 
@@ -120,6 +120,26 @@ A module gets no coverage until `Inventory/claims/<Module>.json` exists. `Bridge
 
 Every `differential` claim and every Python or Scala `source` claim must name a `check`. It must pass and read every cited upstream file. See the [source evidence rules and limitations](notes/SourceEvidence.md).
 
-A `source` claim may add `"discharges": ["filters-1"]` once an independent review confirms that the theorem covers the entire obligation. Lower levels cannot close one.
+### Close a target
+
+A `source` claim may add `"discharges": ["filters-1"]` once an independent review confirms that the theorem covers the entire obligation. Lower levels cannot close one. That line closes nothing by itself. [`Inventory/reviewed.json`](Inventory/reviewed.json) must hold the review:
+
+| Field | What it fixes |
+| --- | --- |
+| `target` | The exact text in `Inventory/areas.json`. If either changes, the review no longer applies. |
+| `module`, `claim` | The one claim that may close the target. |
+| `check` | The comparison that the claim must name. It has to pass. |
+| `theorems` | The theorems that the review rests on. The claim may name more. |
+| `sources` | The main functions that the target is about. The claim may name more. |
+| `note` | Why these theorems cover the target, and what was a judgement. |
+
+If anything is missing or different, the target stays open and the run fails. It also fails if a reviewed target is not closed, so to reopen one, remove the review and the `discharges` line together. Add a review only after someone other than the author of the proof has read the statements and their definitions against the source.
+
+**The run compares names and text, not meaning.** A reader still has to judge:
+
+- Whether the theorems say what the target says. An entry in `reviewed.json` records that judgement and does not prove it. The file cannot show who reviewed, or that they were independent.
+- A theorem that keeps its name but gets a weaker statement, or a changed definition below it. No review is reopened by that. Any change to a required theorem or to what it uses needs a new look.
+- An edit that changes the claim and `reviewed.json` together. Read every diff of `reviewed.json` as a new review.
+- The assumptions in the `gaps` of the claim, such as the Lean meaning of Rust.
 
 To move to another commit, change `COMMIT` and `TREE` in `Inventory/inventory.py`, run `python3 -B VerifyAll.py --write-inventory`, and review the whole diff.

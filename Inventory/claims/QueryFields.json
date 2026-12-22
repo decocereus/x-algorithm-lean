@@ -1,0 +1,432 @@
+[
+ {
+  "id": "update-write-sets",
+  "level": "source",
+  "check": "checks/NetworkFlag.py",
+  "theorems": [
+   "QueryFields.write_sets",
+   "QueryFields.leaves_complete"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/ads_user_state_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/blocked_user_ids_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/cross_account_seen_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/explicit_engagement_signals_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_grok_topics_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_starter_packs_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_user_ids_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/frame_dismissal_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/immersive_scoring_sequence_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/implicit_engagement_signals_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/impressed_posts_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/impression_bloom_filter_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/ip_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/muted_user_ids_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/mutual_follow_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/past_request_timestamps_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/recent_search_queries_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/recent_views_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/retrieval_sequence_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/scoring_sequence_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/subscribed_user_ids_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/under_the_hood_setting_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/understood_languages_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_demographics_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_inferred_gender_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_installed_apps_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_nsfw_consumption_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_backoff_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_backoff_schedule_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_ctr_model_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_see_less_often_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_seen_query_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_tapper_query_hydrator.rs": [
+    "update"
+   ]
+  },
+  "says": "For any two queries, running the update text of each of the 35 query hydrators changes the fields in one list and no other of the 99 fields. A listed field is copied, combined by |= or, for the cell of the video carousel model, set once.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The texts are run by hand-written Lean definitions. That those read Rust correctly is tested with rustc and not proved. The 99 fields are those of the Lean type of a query. checks/NetworkFlag.py compares them with the struct in home-mixer/models/query.rs. This says nothing about what hydrate returns, about values, or about who else writes a field."
+ },
+ {
+  "id": "write-sets-and-owners",
+  "level": "differential",
+  "check": "checks/QueryFields.py",
+  "theorems": [
+   "QueryFields.own_fields",
+   "QueryFields.shared_fields",
+   "QueryFields.shared_off",
+   "QueryFields.shared_on",
+   "QueryFields.ends_of_hydrate",
+   "QueryFields.edited_own"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/ads_user_state_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/blocked_user_ids_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/cross_account_seen_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/explicit_engagement_signals_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_grok_topics_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_starter_packs_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/followed_user_ids_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/frame_dismissal_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/implicit_engagement_signals_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/impressed_posts_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/impression_bloom_filter_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/ip_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/muted_user_ids_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/mutual_follow_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/past_request_timestamps_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/recent_search_queries_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/subscribed_user_ids_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/under_the_hood_setting_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/understood_languages_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_demographics_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_inferred_gender_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_installed_apps_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/user_nsfw_consumption_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_backoff_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_backoff_schedule_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_ctr_model_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_see_less_often_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_seen_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/video_carousel_tapper_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/models/query.rs": [
+    "ScoredPostsQuery"
+   ]
+  },
+  "says": "About names of fields, read from the texts. The list of fields that update writes is exactly the list of fields that the struct expressions in the hydrate text of the same hydrator name, on some way to an Ok. The two lists come from two different texts. In this sense each hydrator writes only its own fields. In the sense that nobody else writes them it is false. video_carousel_eligible has two writers in For You, video_carousel_hidden has three in Phoenix, and user_demographics has one in For You and one in Phoenix, which starts from a clone of that query. These are all exceptions within the six pipelines and between For You or Ranked Following and Phoenix. If the switches have their published defaults, at most one writer of each is on, for any query. Two hydrate texts have no Err, three have an Ok that leaves some of their fields to the defaults, and eight limit the time of a call, which need not be their only call.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. Level differential and not source, although the statements reach every hydrate text: for most of them Lean reads names and kinds of return and does not run the text. The release does not say what 'its own fields' means, so both readings are stated. The definitions that read the names are written by hand and tested with rustc. The ends of hydrate are a superset, read from the syntax: which one is taken, and with which values, depends on services that are not in the release. hydrate can also panic or never end, which no end shows. shared_off and shared_on use the defaults of param.rs, and not the switches that X runs with. shared_off is about the states in Activation.lean, and shared_on about on, which follows the text of each enable. This check runs only the enable of the served history. In compiled Rust hydrate and update run with stand-ins for clients, their value types and the helpers outside these files. Of ImpressedPostsQueryHydrator, which is in no pipeline, both methods run too. The four hydrators that fetch sequences are not run and have a claim of their own. own_fields says nothing about whether a value is right. The Rust type of the field inner of AdsUserStateQueryHydrator, whose hydrate calls that of UserDemographicsQueryHydrator, is given to Lean by hand and compared as text."
+ },
+ {
+  "id": "write-sets-of-the-sequence-hydrators",
+  "level": "model",
+  "theorems": [
+   "QueryFields.own_fields",
+   "QueryFields.shared_fields"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/immersive_scoring_sequence_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/recent_views_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/retrieval_sequence_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/query_hydrators/scoring_sequence_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ]
+  },
+  "says": "The same for ScoringSequence, ImmersiveScoringSequence, RetrievalSequence and RecentViews: the fields that update writes are those that hydrate names, and no other hydrator in their pipelines writes them.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. Level model, because checks/QueryFields.py compares the four hydrate texts with upstream but runs them neither in Rust nor in Lean: they read columnar data with libraries that are not in the release. Their update is in update-write-sets."
+ },
+ {
+  "id": "failure-keeps-the-prior-value",
+  "level": "differential",
+  "check": "checks/QueryFields.py",
+  "theorems": [
+   "QueryFields.no_answer",
+   "QueryFields.failure_keeps",
+   "QueryFields.field_value",
+   "QueryFields.eligible_value",
+   "QueryFields.hidden_value",
+   "QueryFields.runner_stage",
+   "QueryFields.runner_panic",
+   "QueryFields.phoenix_value",
+   "QueryFields.demographics_value",
+   "QueryFields.chronological_clone",
+   "QueryFields.clone_shares",
+   "QueryFields.cell_value",
+   "QueryFields.ok_default",
+   "QueryFields.ok_default_fresh",
+   "QueryFields.shared_after_failure"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "hydrate_query",
+    "hydrate_dependent_query"
+   ],
+   "candidate-pipeline/query_hydrator.rs": [
+    "run"
+   ],
+   "home-mixer/models/query.rs": [
+    "ScoredPostsQuery"
+   ]
+  },
+  "says": "In each of the six pipelines, a query hydrator that is off or returns an Err leaves the value that its fields had, not a fresh default, unless another writer of the field answers. A field with one writer holds what that one returned or the prior value. If the served history fails, the tapper can still set video_carousel_eligible, and video_carousel_hidden is what the writers that answered say. If Phoenix fails to fetch user_demographics, it keeps what the ads hydrator of For You found, while an Ok with None removes it. Every other field of Phoenix inside For You or Ranked Following is what its hydrator returned or the default, except video_carousel_hidden. Following does not run Phoenix: its inner pipeline has no query hydrators and reads what Following left. The clone for Phoenix shares the cell of the carousel model, so Phoenix fills it in the query of For You as well. An Ok with defaults leaves the same query as an Err exactly if all copied fields hold their defaults already. A panic of a hydrator that is on leaves no query.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. It assumes Follows: update of each component does what its text does. NetworkProof.Works.parsed_follows proves that for components with the parsed text. What hydrate returns is an input, so a failure that hydrate hides in an Ok counts as an answer. runner_stage assumes that no hydrator that is on panics or waits for ever, and runner_panic is about the first poll of the joined futures as HydrationProof models it. The texts of the runner and of most hydrators set no limit of time. If the future of a client never ends, compiled Rust shows for 22 hydrators, and for the second call of UserInferredGenderQueryHydrator, that these texts then wait too. In Lean this is shown for the texts of single hydrators only. It does not say that a request to X can hang: several published clients set limits themselves, many clients are not in the release, and limits of Tokio's runtime, of gRPC or of the deployment are not modelled. The heap of clone_shares is a model by hand of that one cell. The texts are run or read by hand-written Lean definitions. That those read Rust correctly is tested with rustc and not proved. The check runs upstream's runner, hydrate and update for 30 of the 34 wired hydrators in For You with Phoenix, Ranked Following, Following and Phoenix scores, and compares all fields after each stage. enable is an input there, except for the served history, and tokio, join_all and the statistics are stand-ins."
+ },
+ {
+  "id": "failure-from-the-request-on",
+  "level": "model",
+  "theorems": [
+   "QueryFields.received_fresh",
+   "QueryFields.failure_leaves",
+   "QueryFields.request_left",
+   "QueryFields.parsed_left",
+   "QueryFields.served_kept",
+   "QueryFields.served_after_failure",
+   "QueryFields.example_applies"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "build",
+    "get_for_you_feed"
+   ],
+   "home-mixer/models/query.rs": [
+    "ScoredPostsQuery",
+    "new"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "PreviouslyServedPostsFilter",
+    "filter"
+   ]
+  },
+  "says": "When the first pipeline of any of the twelve methods of server.rs gets its query, every field that some query hydrator writes holds Default::default(), except served_ids, which is the list of the client. So after a failure the field holds that default, if no other writer answered, and served_ids holds the client's list. For the four For You methods the same is said up to the query of Phoenix. This makes a difference at the published switches: see served-history-to-filter. In a run of get_for_you_feed by the kernel the client lists post 1. If the served history fails, post 1 is missing from the feed. If the history is empty, it is there.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. Level model: the server path is not run by this check. checks/ServerPath.py and checks/ForYouPath.py compare it with compiled Rust. This check runs only the part from the query hydrators to the filter for served posts, with upstream's runner, hydrate, update, enable and filter. The release documents no default for a failure, so 'the documented default' is taken as Default::default(), which is derived. If the authors mean that the client's list is the fallback, the behaviour is as intended. request_left has the assumptions of ForYouPath (Site.Sound) and Faithful. Following and Ranked Following are covered up to the end of their first pipeline. No theorem joins that to their inner pipelines through the text of a source. phoenix_value is about the clone of Ranked Following for Phoenix. Following does not go into Phoenix but into ReverseChronPostsPipeline. In the example all services and sources are stand-ins, and its filter is written by hand for posts that are no reply, quote or repost."
+ },
+ {
+  "id": "hydrate-texts-run",
+  "level": "source",
+  "check": "checks/QueryFields.py",
+  "theorems": [
+   "QueryFields.packs_runs",
+   "QueryFields.demographics_runs",
+   "QueryFields.followed_runs",
+   "QueryFields.hood_setting",
+   "QueryFields.hood_gate",
+   "QueryFields.served_runs",
+   "QueryFields.edited_lookup"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/followed_starter_packs_query_hydrator.rs": [
+    "hydrate"
+   ],
+   "home-mixer/query_hydrators/followed_user_ids_query_hydrator.rs": [
+    "hydrate"
+   ],
+   "home-mixer/query_hydrators/under_the_hood_setting_query_hydrator.rs": [
+    "hydrate"
+   ],
+   "home-mixer/query_hydrators/user_demographics_query_hydrator.rs": [
+    "hydrate"
+   ],
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "hydrate"
+   ]
+  },
+  "says": "Five hydrate texts, run on every answer of their services. FollowedStarterPacks: no answer within the limit is an Err, no row in time is an Ok with None. UserDemographics: the text sets no limit, so a client whose future never ends gives no end. FollowedUserIds: an Ok sets followed_user_ids_hydrated, so an empty list can be told from a failure. UnderTheHoodSetting: if the gate fails, the result is an Ok with the setting alone, so nobody sees that failure, and under_the_hood_trace_limited is the default. ServedHistory: an error of the lookup for this platform is an Err, and every history, also an empty one, is an Ok with five fields. A lookup edited to hide its error gives the Ok of an empty history.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The texts are run by hand-written Lean definitions. That those read Rust correctly is tested with rustc and not proved. Only these five of 35 are run by Lean. Services, is_prod, the switches, may_show_trace_frame, recently_served_ids, is_module_eligible, other_platform_recent and the names of platform and timeline are inputs. Because the evaluator has no *, starCalls rewrites the three products in the served history to calls before the run, which is trusted. A future that finishes together with its timer can go either way in the model. Limits inside the clients are not known to these texts. The check compares 114 combinations of answers with compiled Rust, with a hand-written clock and timeout in place of tokio."
+ },
+ {
+  "id": "served-history-to-filter",
+  "level": "source",
+  "check": "checks/QueryFields.py",
+  "theorems": [
+   "QueryFields.served_lookup",
+   "QueryFields.served_decides",
+   "QueryFields.decides_applies"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "enable",
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/util/candidates_util.rs": [
+    "related_post_ids_iter"
+   ]
+  },
+  "says": "If the switches have their published defaults, for every query, all posts and any other components, inside For You and Ranked Following: the lookup of the served history and the filter for served posts are on. If the lookup returns an error, the filter in Phoenix drops the posts that the client listed in served_ids, with their reposts and direct replies. If it returns a history, also an empty one, the filter drops what recently_served_ids gives and the client's list does not count. who_to_follow_eligible and feed_survey_eligible keep their value after an error and come from the history otherwise, in Following too. So for served_ids a failure does not leave Default::default(). The assumptions can hold together.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The texts are run by hand-written Lean definitions. That those read Rust correctly is tested with rustc and not proved. This shows that query-hydration-1 is false for served_ids if 'the documented default' means Default::default(). The release documents none. It assumes Follows, that update of every query hydrator does what its text does, which NetworkProof.Works.parsed_follows proves for components with the parsed text, and Says, that the hydrator returns what the run of its text gives. That the filter component of the pipeline behaves as its text is not assumed: the theorem runs that text on a query with the same served_ids. recently_served_ids is an input: see served-history-helpers. The answer of other_platform_recent is one that ends. This is one filter: what other filters drop, which posts sources find and which are selected is open. The switches that X runs with are not known. The check runs upstream's runner, enable, hydrate, update and filter on ten requests, with stand-ins for the client and for RequestContext."
+ },
+ {
+  "id": "served-history-helpers",
+  "level": "differential",
+  "check": "checks/QueryFields.py",
+  "theorems": [
+   "QueryFields.helper_models"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "recently_served_ids",
+    "is_module_eligible"
+   ]
+  },
+  "says": "In models of the two helpers, a history without a response in the window gives an empty list of served posts, and an empty history allows every module.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The models are written by hand from the text, which is not parsed. The check compares them with compiled Rust on 1,500 made-up histories, with old and undated responses, equal times, negative IDs, entries of the carousel and short limits. Overflow of i64 is not modelled."
+ }
+]

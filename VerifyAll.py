@@ -305,8 +305,55 @@ def check_runs(claim, theorems, parsed, source):
                   if not parts <= ran]
 
 
-def check_claims(claims, lean, checks, source, obligations):
-    """(evidence {(path, item): level}, problems, notes, discharged). `source` may be None."""
+def read_reviewed(root):
+    """({target: review}, problems). A review that no longer fits its target is left out."""
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("Inventory/reviewed.json repeats a key")
+        return dict(pairs)
+    areas = json.loads((root / "Inventory/areas.json").read_text())
+    targets = {name: text for area in areas for name, text in area["obligations"].items()}
+    reviewed, problems = {}, []
+    for name, review in json.loads((root / "Inventory/reviewed.json").read_text(), object_pairs_hook=unique).items():
+        missing = [k for k in ("target", "module", "claim", "check", "theorems", "sources", "note") if not review.get(k)]
+        if missing:
+            problems.append(f"reviewed.json {name}: needs {', '.join(missing)}")
+        elif review["target"] != targets.get(name):
+            problems.append(f"reviewed.json {name}: areas.json has no target with this name and text, so review it again")
+        else:
+            reviewed[name] = review
+    return reviewed, problems
+
+
+def check_discharges(module, claim, reviewed):
+    """Problems of the targets that a claim closes. Each needs a review of this claim with this evidence.
+
+    Compares names only. Whether the theorems say what the target says is up to the review.
+    """
+    names, bad = claim.get("discharges", []), []
+    if len(set(names)) != len(names):
+        bad.append("repeats an obligation")
+    for name in names:
+        review = reviewed.get(name)
+        if review is None:
+            bad.append(f"cannot close {name}: Inventory/reviewed.json has no valid review of it")
+        elif (module, claim["id"]) != (review["module"], review["claim"]):
+            bad.append(f"cannot close {name}: the review is of {review['module']}.json {review['claim']}")
+        else:
+            lost = [] if claim.get("check") == review["check"] else [review["check"]]
+            lost += [t for t in review["theorems"] if t not in claim["theorems"]]
+            lost += [f"{i} in {path}" for path, items in review["sources"].items() for i in items
+                     if i not in claim["sources"].get(path, [])]
+            bad += [f"cannot close {name}: the review relies on {x}, which the claim does not name" for x in lost]
+    return bad
+
+
+def check_claims(claims, lean, checks, source, obligations, reviewed=None):
+    """(evidence {(path, item): level}, problems, notes, discharged). `source` may be None.
+
+    `reviewed` is {target: review}, by default the valid ones of this repository.
+    """
+    reviewed = read_reviewed(ROOT)[0] if reviewed is None else reviewed
     evidence, problems, notes, discharged = {}, [], [], set()
     for module, entries in claims.items():
         if module not in lean:
@@ -316,12 +363,15 @@ def check_claims(claims, lean, checks, source, obligations):
         theorems = result.get("theorems", {})
         embedded = {n: t for m in result["local"] for n, t in lean[m].get("embedded", {}).items()}
         parsed = {n: t for m in result["local"] for n, t in lean[m].get("parsed", {}).items()}
+        ids = Counter(claim["id"] for claim in entries)
         for claim in entries:
             label = f"{module}.json {claim['id']}"
             level = claim["level"]
             # Without an audit there is no list to compare with, and the module already failed.
             bad = [f"no theorem {t}" for t in claim["theorems"] if t not in theorems and "theorems" in result]
             bad += [f"needs {k}" for k in ("theorems", "sources", "says", "gaps") if not claim.get(k)]
+            if ids[claim["id"]] > 1:
+                bad.append("another claim has the same id")
             if level not in LEVELS:
                 bad.append(f"unknown level {level}")
             if unknown := set(claim.get("discharges", [])) - obligations:
@@ -359,6 +409,7 @@ def check_claims(claims, lean, checks, source, obligations):
                     here = [embedded[s] for s in reached if s in embedded and embedded[s] in text]
                     bad += [f"no theorem statement reaches the embedded source of {i} in {path}" for i in items
                             if not any(span in t for span in source.spans(path, i) for t in here)]
+            bad += check_discharges(module, claim, reviewed)
             problems += [f"{label}: {b}" for b in bad]
             if bad or result["errors"] or not source:
                 continue
@@ -457,7 +508,7 @@ def coverage(rows, wiring, areas, evidence):
     return out_areas, out_files, components
 
 
-def print_coverage(areas, files, components, obligations, discharged):
+def print_coverage(areas, files, components, obligations, closed):
     print("\nCOVERAGE  named items with evidence, never whole files")
     rows = [["area", "role", "code files", "functions", "source", "differential", "model", "files with none"]]
     total = Counter()
@@ -475,7 +526,10 @@ def print_coverage(areas, files, components, obligations, discharged):
         live = [c for c in items if c["at_defaults"] != "off"]
         some = sum(bool(c["items"]) for c in live)
         print(f"  {name}: {len(items)} wired, {len(live)} on or request-dependent, {some} of those have some evidence")
-    print(f"\nOPEN OBLIGATIONS  {len(obligations) - len(discharged)} of {len(obligations)}. Text in Inventory/areas.json")
+    print(f"\nOPEN OBLIGATIONS  {len(obligations) - len(closed)} of {len(obligations)}. Text in Inventory/areas.json")
+    print("  Closed by a review in Inventory/reviewed.json. The run cannot judge the review.")
+    for name, claim in closed.items():
+        print(f"    {name}: {claim}")
 
 
 def input_hashes(root):
@@ -529,7 +583,7 @@ def main():
         areas = json.loads((snap / "Inventory/areas.json").read_text())
         obligations = {o for a in areas for o in a["obligations"]}
         source = rows = wiring = None
-        problems = []
+        reviewed, problems = read_reviewed(snap)
         if not args.no_source:
             root = args.source.resolve() if args.source else download(tmp)
             require_tree(root)
@@ -546,7 +600,7 @@ def main():
             checks = pool.submit(run_checks, snap, tmp, root, args.timeout, args.check_jobs) if source else None
             lean, checks = lean.result(), checks.result() if checks else {}
         claims = read_claims(snap)
-        evidence, bad, notes, discharged = check_claims(claims, lean, checks, source, obligations)
+        evidence, bad, notes, discharged = check_claims(claims, lean, checks, source, obligations, reviewed)
         problems += bad
         print_lean(lean, claims)
         report = {"commit": inventory.COMMIT, "started": started, "command": sys.argv, "python": sys.version,
@@ -557,8 +611,10 @@ def main():
             require_tree(root)  # No check may have changed what the others read.
             print_checks(checks)
             by_area, by_file, components = coverage(rows, wiring, areas, evidence)
-            print_coverage(by_area, by_file, components, obligations, discharged)
-            report.update(areas=by_area, files=by_file, pipelines=components,
+            closed = {n: f"{reviewed[n]['module']}.json {reviewed[n]['claim']}" for n in sorted(discharged)}
+            print_coverage(by_area, by_file, components, obligations, closed)
+            problems += [f"reviewed.json {n}: reviewed, but not closed in this run" for n in sorted(reviewed.keys() - discharged)]
+            report.update(areas=by_area, files=by_file, pipelines=components, closed_obligations=closed,
                           open_obligations=sorted(obligations - discharged))
         else:
             print("\nNo source was read, so there is no coverage result.")
