@@ -27,7 +27,7 @@ The basis uses the levels in [VERIFICATION.md](../VERIFICATION.md#kinds-of-evide
 | --- | --- | --- | --- | --- |
 | [`end-to-end-2`](#end-to-end-2) | Contradicted | source, differential | High | A property of floating point |
 | [`filters-1`](#filters-1) | Contradicted | source, differential, X's own test | High | At defaults, only a metadata field differs |
-| [`selection-blending-1`](#selection-blending-1) | Contradicted | X's own test, differential | High | By design. The sources involved are off by default |
+| [`selection-blending-1`](#selection-blending-1) | Contradicted | Parsed source, X's own test, differential | High | Carousel-only posts are set aside by design. A missing score gives a separate counterexample. |
 | [`visibility-service-3`](#visibility-service-3) | Contradicted | differential | High | One of two wire formats |
 | [`thunder-1`](#thunder-1) | Contradicted | differential | High | Needs over 5,000 video posts by one author in about 48 hours |
 | [`thunder-2`](#thunder-2) | Contradicted | differential | High | The simplest case is a deliberate cap |
@@ -80,11 +80,13 @@ The first is the strongest witness, because it needs no setting. X's own test [`
 
 > TopKScoreSelector returns the 50 highest finite scores in order plus bounded carousel extras.
 
+[`blending_1_false64`](../TopKSelection.lean) refutes this claim under the [selector model's assumptions](TopKSelection.md). Even with carousel extras disabled, a post marked carousel-only can have a finite score and be set aside. A single ordinary post with no score can be selected.
+
 **Witness.** The selector [takes carousel-only posts out before it sorts](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/selectors/top_k_score_selector.rs#L15-L26). X's own test [`popular_video_posts_are_carousel_only`](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/selectors/top_k_score_selector.rs#L195-L209) gives such a post a score of 1,000 and requires that it is not in the top 50.
 
 **Scope.** This is by design. A post is carousel-only when it was already marked so or [when all its sources are carousel sources](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/util/video_carousel.rs#L41-L52). The [popular-video source](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/params/param.rs#L1804-L1809) is off by default. Separately, a missing score [counts as −∞](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/selectors/top_k_score_selector.rs#L44-L46). With fewer than 50 scored posts, unscored ones are returned too, so "finite" fails without the carousel.
 
-**What holds.** [`selectTopK_shape`](../Delivery.lean): at most 50 posts, taken in order from the sorted posts that are not carousel-only, then at most the configured number of extras. With the carousel off there are none.
+**What holds.** [The selector proof](TopKSelection.md) shows that, without NaN scores among the competing posts, the selector takes up to 50 in descending order with ties in input order. Carousel-only posts do not compete. When the carousel is on, X can append copies of videos from the unselected list, up to the configured limit. The originals stay in that list. Adding both counts can therefore exceed the number of inputs. That does not establish that a viewer sees the same video twice.
 
 ### visibility-service-3
 

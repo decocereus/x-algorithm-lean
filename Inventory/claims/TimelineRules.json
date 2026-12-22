@@ -1,0 +1,357 @@
+[
+ {
+  "id": "timeline-tables",
+  "level": "source",
+  "check": "checks/TimelineRules.py",
+  "theorems": [
+   "TimelineRules.published_home",
+   "TimelineRules.published_recommendations",
+   "TimelineRules.published_prefix",
+   "TimelineRules.audience_published"
+  ],
+  "sources": {
+   "visibility-filtering/rules/levels.rs": [
+    "AUTHOR_STATE_DROPS",
+    "VIEWER_BLOCKS_OR_MUTES_AUTHOR_DROPS",
+    "OON_AUTHOR_LABEL_DROPS",
+    "HOME_CORE_DROPS",
+    "FOSNR_DROPS",
+    "TAKEDOWN_DROPS",
+    "AGE_GATING_DROPS",
+    "EXCLUSIVE_CONTENT_DROPS",
+    "HOME_BLURS",
+    "OON_POST_DROPS",
+    "TIMELINE_HOME",
+    "TIMELINE_HOME_RECOMMENDATIONS",
+    "row",
+    "lists"
+   ],
+   "visibility-filtering/rules/author_rules.rs": [
+    "SUSPENDED_AUTHOR_DROP",
+    "DEACTIVATED_AUTHOR_DROP",
+    "ERASED_AUTHOR_DROP_INACTIVE",
+    "OFFBOARDED_AUTHOR_DROP_INACTIVE",
+    "PROTECTED_AUTHOR_DROP",
+    "VIEWER_BLOCKS_AUTHOR_DROP",
+    "VIEWER_MUTES_AUTHOR_DROP",
+    "VIEWER_MUTES_RETWEETS_DROP_UNSPECIFIED",
+    "NSFW_USER_AUTHOR_DROP_NSFW_MEDIA",
+    "NSFW_ADMIN_AUTHOR_DROP_NSFW_MEDIA",
+    "NSFW_HIGH_RECALL_USER_LABEL_DROP_UNSPECIFIED",
+    "NSFW_HIGH_PRECISION_USER_LABEL_DROP_UNSPECIFIED",
+    "NSFW_AVATAR_IMAGE_USER_LABEL_DROP_UNSPECIFIED",
+    "NSFW_BANNER_IMAGE_USER_LABEL_DROP_UNSPECIFIED",
+    "NSFW_NEAR_PERFECT_USER_LABEL_DROP_UNSPECIFIED",
+    "SPAM_HIGH_RECALL_USER_LABEL_DROP_UNSPECIFIED",
+    "COMPROMISED_USER_LABEL_DROP_UNSPECIFIED",
+    "READ_ONLY_USER_LABEL_DROP_UNSPECIFIED",
+    "IMPERSONATION_HIGH_PRECISION_USER_LABEL_DROP_UNSPECIFIED",
+    "ABUSIVE_HIGH_RECALL_USER_LABEL_DROP_UNSPECIFIED",
+    "DO_NOT_AMPLIFY_USER_LABEL_DROP_UNSPECIFIED"
+   ],
+   "visibility-filtering/rules/tweet_rules.rs": [
+    "PDNA_DROP_SAFETY_RESULT",
+    "BOUNCE_DROP_BOUNCED",
+    "SPAM_DROP_UNDESIRABLE",
+    "FOR_EMERGENCY_USE_ONLY_DROP_UNSPECIFIED",
+    "FOSNR_HATEFUL_CONDUCT_DROP_UNDESIRABLE",
+    "FOSNR_VIOLENT_SPEECH_DROP_UNDESIRABLE",
+    "FOSNR_ABUSE_DROP_UNDESIRABLE",
+    "FOSNR_CIVIC_INTEGRITY_DROP_UNDESIRABLE",
+    "FOSNR_ABUSE_INSULTS_DROP_UNDESIRABLE",
+    "NULLCASTED_TWEET_DROP",
+    "STALE_TWEET_DROP_UNSPECIFIED",
+    "LEGAL_TAKEDOWN_DROP_UNSPECIFIED",
+    "LOCAL_LAWS_TAKEDOWN_DROP_UNSPECIFIED",
+    "REGULATED_GOODS_GAMBLING_DROP_LOCAL_LAWS_WITHHELD",
+    "SENSITIVE_VIEWER_LOGGED_OUT_DROP_MEDIA_LABEL",
+    "SENSITIVE_VIEWER_LOGGED_OUT_DROP_NSFW_FLAG",
+    "SENSITIVE_VIEWER_LOGGED_OUT_DROP_TEXT_OR_CARD_LABEL",
+    "SENSITIVE_VIEWER_UNDERAGE_DROP_MEDIA_LABEL",
+    "SENSITIVE_VIEWER_UNDERAGE_DROP_NSFW_FLAG",
+    "SENSITIVE_VIEWER_UNDERAGE_DROP_TEXT_OR_CARD_LABEL",
+    "SENSITIVE_VIEWER_NO_STATED_AGE_DROP_MEDIA_LABEL",
+    "SENSITIVE_VIEWER_NO_STATED_AGE_DROP_NSFW_FLAG",
+    "SENSITIVE_VIEWER_NO_STATED_AGE_DROP_TEXT_OR_CARD_LABEL",
+    "EXCLUSIVE_TWEET_DROP_LOGGED_OUT",
+    "EXCLUSIVE_TWEET_DROP_RETWEET",
+    "EXCLUSIVE_TWEET_DROP_NON_SUPER_FOLLOWER",
+    "TRUSTED_FRIENDS_TWEET_DROP_UNSPECIFIED",
+    "NSFW_HIGH_PRECISION_CHANGED_AT",
+    "NSFW_HIGH_PRECISION_BLUR_NUDITY",
+    "NSFW_HIGH_PRECISION_BLUR_SENSITIVE",
+    "NSFW_HIGH_PRECISION_DROP_NSFW_MEDIA",
+    "GORE_AND_VIOLENCE_HIGH_PRECISION_BLUR",
+    "GORE_AND_VIOLENCE_HIGH_PRECISION_DROP_NSFW_MEDIA",
+    "NSFW_CARD_IMAGE_BLUR_SENSITIVE",
+    "NSFW_CARD_IMAGE_DROP_NSFW_MEDIA",
+    "NSFW_ADMIN_BLUR_SENSITIVE",
+    "NSFW_USER_BLUR_SENSITIVE_USER",
+    "DMCA_MEDIA_DROP_UNSPECIFIED",
+    "GEO_RESTRICTED_MEDIA_DROP_UNSPECIFIED",
+    "NSFW_USER_TWEET_FLAG_DROP_NSFW_MEDIA",
+    "NSFW_ADMIN_TWEET_FLAG_DROP_NSFW_MEDIA",
+    "NSFW_HIGH_RECALL_DROP_NSFW_MEDIA",
+    "DO_NOT_AMPLIFY_DROP_UNDESIRABLE",
+    "MALICIOUS_URL_DROP_UNDESIRABLE",
+    "SPAM_HIGH_RECALL_DROP_UNDESIRABLE",
+    "BRAZIL_ELECTION_LEGAL_DROP_UNDESIRABLE"
+   ],
+   "visibility-filtering/rules/rule_spec/conditions.rs": [
+    "HAS_NSFW_MEDIA_LABEL",
+    "IS_NSFW_FLAGGED",
+    "HAS_NSFW_TEXT_OR_CARD_LABEL",
+    "IS_NSFW_ADMIN",
+    "IS_NSFW_USER"
+   ],
+   "visibility-filtering/rules/rule_spec/predicates.rs": [
+    "UserLeaf",
+    "PostLeaf",
+    "leaf"
+   ],
+   "visibility-filtering/rules/rule_spec/rule.rs": [
+    "Audience",
+    "condition",
+    "leaf",
+    "NON_AUTHORS",
+    "NON_FOLLOWERS"
+   ],
+   "visibility-filtering/rules/rule_spec.rs": [
+    "drop_post",
+    "blur",
+    "media_interstitial"
+   ],
+   "visibility-filtering/rules/safety_level.rs": [
+    "spec"
+   ]
+  },
+  "says": "The published text of SafetyLevel::spec, the lists and every rule and condition they reach evaluates to the tables TIMELINE_HOME and TIMELINE_HOME_RECOMMENDATIONS of Visibility.lean. The recommendations lists are the home lists with 13 more author rules and 12 more post rules after them, and every rule of both drops or blurs.",
+  "gaps": "About the lists only. What a list does to a post is in timeline-inclusion. decodeRules, which reads the resulting values as rules of Visibility.lean, and the meaning of Rust are written by hand and compared with rustc, not proved. Use lines are pinned by the check, not parsed."
+ },
+ {
+  "id": "timeline-inclusion",
+  "level": "differential",
+  "check": "checks/TimelineRules.py",
+  "theorems": [
+   "TimelineRules.withheld_applies",
+   "TimelineRules.home_subset_leaves",
+   "TimelineRules.home_subset",
+   "TimelineRules.home_subset_author",
+   "TimelineRules.home_subset_hydrated",
+   "TimelineRules.home_subset_caller",
+   "TimelineRules.home_subset_strict",
+   "TimelineRules.merged_subset",
+   "TimelineRules.separate_lookups_differ",
+   "TimelineRules.merged_needs_same_failures"
+  ],
+  "sources": {
+   "visibility-filtering/rules/levels.rs": [
+    "AUTHOR_STATE_DROPS",
+    "VIEWER_BLOCKS_OR_MUTES_AUTHOR_DROPS",
+    "OON_AUTHOR_LABEL_DROPS",
+    "HOME_CORE_DROPS",
+    "FOSNR_DROPS",
+    "TAKEDOWN_DROPS",
+    "AGE_GATING_DROPS",
+    "EXCLUSIVE_CONTENT_DROPS",
+    "HOME_BLURS",
+    "OON_POST_DROPS",
+    "TIMELINE_HOME",
+    "TIMELINE_HOME_RECOMMENDATIONS",
+    "row",
+    "lists"
+   ],
+   "visibility-filtering/rules/author_rules.rs": [
+    "SUSPENDED_AUTHOR_DROP",
+    "DEACTIVATED_AUTHOR_DROP",
+    "ERASED_AUTHOR_DROP_INACTIVE",
+    "OFFBOARDED_AUTHOR_DROP_INACTIVE",
+    "PROTECTED_AUTHOR_DROP",
+    "VIEWER_BLOCKS_AUTHOR_DROP",
+    "VIEWER_MUTES_AUTHOR_DROP",
+    "VIEWER_MUTES_RETWEETS_DROP_UNSPECIFIED",
+    "NSFW_USER_AUTHOR_DROP_NSFW_MEDIA",
+    "NSFW_ADMIN_AUTHOR_DROP_NSFW_MEDIA",
+    "NSFW_HIGH_RECALL_USER_LABEL_DROP_UNSPECIFIED",
+    "NSFW_HIGH_PRECISION_USER_LABEL_DROP_UNSPECIFIED",
+    "NSFW_AVATAR_IMAGE_USER_LABEL_DROP_UNSPECIFIED",
+    "NSFW_BANNER_IMAGE_USER_LABEL_DROP_UNSPECIFIED",
+    "NSFW_NEAR_PERFECT_USER_LABEL_DROP_UNSPECIFIED",
+    "SPAM_HIGH_RECALL_USER_LABEL_DROP_UNSPECIFIED",
+    "COMPROMISED_USER_LABEL_DROP_UNSPECIFIED",
+    "READ_ONLY_USER_LABEL_DROP_UNSPECIFIED",
+    "IMPERSONATION_HIGH_PRECISION_USER_LABEL_DROP_UNSPECIFIED",
+    "ABUSIVE_HIGH_RECALL_USER_LABEL_DROP_UNSPECIFIED",
+    "DO_NOT_AMPLIFY_USER_LABEL_DROP_UNSPECIFIED"
+   ],
+   "visibility-filtering/rules/tweet_rules.rs": [
+    "PDNA_DROP_SAFETY_RESULT",
+    "BOUNCE_DROP_BOUNCED",
+    "SPAM_DROP_UNDESIRABLE",
+    "FOR_EMERGENCY_USE_ONLY_DROP_UNSPECIFIED",
+    "FOSNR_HATEFUL_CONDUCT_DROP_UNDESIRABLE",
+    "FOSNR_VIOLENT_SPEECH_DROP_UNDESIRABLE",
+    "FOSNR_ABUSE_DROP_UNDESIRABLE",
+    "FOSNR_CIVIC_INTEGRITY_DROP_UNDESIRABLE",
+    "FOSNR_ABUSE_INSULTS_DROP_UNDESIRABLE",
+    "NULLCASTED_TWEET_DROP",
+    "STALE_TWEET_DROP_UNSPECIFIED",
+    "LEGAL_TAKEDOWN_DROP_UNSPECIFIED",
+    "LOCAL_LAWS_TAKEDOWN_DROP_UNSPECIFIED",
+    "REGULATED_GOODS_GAMBLING_DROP_LOCAL_LAWS_WITHHELD",
+    "SENSITIVE_VIEWER_LOGGED_OUT_DROP_MEDIA_LABEL",
+    "SENSITIVE_VIEWER_LOGGED_OUT_DROP_NSFW_FLAG",
+    "SENSITIVE_VIEWER_LOGGED_OUT_DROP_TEXT_OR_CARD_LABEL",
+    "SENSITIVE_VIEWER_UNDERAGE_DROP_MEDIA_LABEL",
+    "SENSITIVE_VIEWER_UNDERAGE_DROP_NSFW_FLAG",
+    "SENSITIVE_VIEWER_UNDERAGE_DROP_TEXT_OR_CARD_LABEL",
+    "SENSITIVE_VIEWER_NO_STATED_AGE_DROP_MEDIA_LABEL",
+    "SENSITIVE_VIEWER_NO_STATED_AGE_DROP_NSFW_FLAG",
+    "SENSITIVE_VIEWER_NO_STATED_AGE_DROP_TEXT_OR_CARD_LABEL",
+    "EXCLUSIVE_TWEET_DROP_LOGGED_OUT",
+    "EXCLUSIVE_TWEET_DROP_RETWEET",
+    "EXCLUSIVE_TWEET_DROP_NON_SUPER_FOLLOWER",
+    "TRUSTED_FRIENDS_TWEET_DROP_UNSPECIFIED",
+    "NSFW_HIGH_PRECISION_CHANGED_AT",
+    "NSFW_HIGH_PRECISION_BLUR_NUDITY",
+    "NSFW_HIGH_PRECISION_BLUR_SENSITIVE",
+    "NSFW_HIGH_PRECISION_DROP_NSFW_MEDIA",
+    "GORE_AND_VIOLENCE_HIGH_PRECISION_BLUR",
+    "GORE_AND_VIOLENCE_HIGH_PRECISION_DROP_NSFW_MEDIA",
+    "NSFW_CARD_IMAGE_BLUR_SENSITIVE",
+    "NSFW_CARD_IMAGE_DROP_NSFW_MEDIA",
+    "NSFW_ADMIN_BLUR_SENSITIVE",
+    "NSFW_USER_BLUR_SENSITIVE_USER",
+    "DMCA_MEDIA_DROP_UNSPECIFIED",
+    "GEO_RESTRICTED_MEDIA_DROP_UNSPECIFIED",
+    "NSFW_USER_TWEET_FLAG_DROP_NSFW_MEDIA",
+    "NSFW_ADMIN_TWEET_FLAG_DROP_NSFW_MEDIA",
+    "NSFW_HIGH_RECALL_DROP_NSFW_MEDIA",
+    "DO_NOT_AMPLIFY_DROP_UNDESIRABLE",
+    "MALICIOUS_URL_DROP_UNDESIRABLE",
+    "SPAM_HIGH_RECALL_DROP_UNDESIRABLE",
+    "BRAZIL_ELECTION_LEGAL_DROP_UNDESIRABLE"
+   ],
+   "visibility-filtering/rules/rule_spec/conditions.rs": [
+    "HAS_NSFW_MEDIA_LABEL",
+    "IS_NSFW_FLAGGED",
+    "HAS_NSFW_TEXT_OR_CARD_LABEL",
+    "IS_NSFW_ADMIN",
+    "IS_NSFW_USER"
+   ],
+   "visibility-filtering/rules/rule_spec/predicates.rs": [
+    "UserLeaf",
+    "PostLeaf",
+    "leaf"
+   ],
+   "visibility-filtering/rules/rule_spec/rule.rs": [
+    "Audience",
+    "condition",
+    "leaf",
+    "NON_AUTHORS",
+    "NON_FOLLOWERS"
+   ],
+   "visibility-filtering/rules/rule_spec.rs": [
+    "drop_post",
+    "blur",
+    "media_interstitial"
+   ],
+   "visibility-filtering/rules/safety_level.rs": [
+    "spec"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "should_drop_action"
+   ]
+  },
+  "says": "TimelineHomeRecommendations drops every post that TimelineHome drops when the home rules read the same values, whatever lookups failed on either side. This covers quoted posts, reposts, originals and posts that did not resolve. A repost merged with its original also needs the same failures. Two calls that look facts up separately can disagree. Rules, conditions and lists are the parsed published text.",
+  "gaps": "visibility-rules-2 stays open. The rules are parsed text, but what drops a post is not: ranking, compiled guards, folding, failure tracking and what each condition reads are the hand-written model of Visibility.lean. checks/Visibility.py and the 3,000 posts here compare that model and the inclusion with the compiled engine, which is testing. notes/TimelineRules.md lists the functions that would have to be parsed."
+ },
+ {
+  "id": "hydrator-for-you",
+  "level": "source",
+  "discharges": [
+   "candidate-hydration-2"
+  ],
+  "check": "checks/TimelineRules.py",
+  "theorems": [
+   "TimelineRules.for_you_contract",
+   "TimelineRules.for_you_home",
+   "TimelineRules.for_you_recommendations",
+   "TimelineRules.for_you_requests",
+   "TimelineRules.for_you_results",
+   "TimelineRules.overlap",
+   "TimelineRules.overlap_written",
+   "TimelineRules.overlap_occurs",
+   "TimelineRules.own_error",
+   "TimelineRules.for_you_written"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate",
+    "fetch_vf_results",
+    "update",
+    "should_drop_ancillary",
+    "visibility_fields"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "should_drop_action"
+   ]
+  },
+  "says": "For every batch, query and pair of clients, the parsed VFCandidateHydrator::hydrate asks for TimelineHome for in-network candidates and all reposted originals, and for TimelineHomeRecommendations for other candidates, all ancestors and all quoted posts. It makes at most one call at each level, with increasing IDs, and none for an empty list. All results are read from one map, where the TimelineHome entry wins on overlap, even if it is an error.",
+  "gaps": "The meaning of Rust in TimelineProof/Semantics.lean is written by hand and compared with rustc on 240 batches and 16 edits, not proved. What use lines and library names mean is an assumption that the check pins by text. In network means in_network == Some(true). Assumes that both calls finish and that a reply has at most one entry per ID, as a HashMap does. The order in time of the two calls, the inside of the clients, and when the pipeline calls update are not covered."
+ },
+ {
+  "id": "hydrator-following",
+  "level": "source",
+  "check": "checks/TimelineRules.py",
+  "theorems": [
+   "TimelineRules.following_home",
+   "TimelineRules.following_requests",
+   "TimelineRules.following_results",
+   "TimelineRules.following_written"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "fetch",
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "should_drop_ancillary",
+    "visibility_fields"
+   ]
+  },
+  "says": "The parsed VFFollowingCandidateHydrator::fetch makes one call, at TimelineHome, for all candidates, ancestors, quoted posts and originals together, or none for an empty batch. Its results are read from that reply, and apply writes them to the candidates and nothing else.",
+  "gaps": "The meaning of Rust in TimelineProof/Semantics.lean is written by hand and compared with rustc on 240 batches and 16 edits, not proved. What use lines and library names mean is an assumption that the check pins by text. The inside of the clients and when the pipeline calls apply are not covered."
+ },
+ {
+  "id": "hydrator-feed",
+  "level": "differential",
+  "check": "checks/TimelineRules.py",
+  "theorems": [
+   "TimelineRules.level_of",
+   "TimelineRules.patch_model",
+   "TimelineRules.patch_source",
+   "TimelineRules.results_carried",
+   "TimelineRules.shown_iff",
+   "TimelineRules.overlap_relaxes",
+   "TimelineRules.quote_depends_on_batch"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate",
+    "update",
+    "should_drop_ancillary",
+    "visibility_fields"
+   ],
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "fetch",
+    "apply"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "should_drop_action"
+   ]
+  },
+  "says": "The hand-written hydrator model of VisibilityFlow.lean gives the same action and flag as the parsed functions, so its statement of what survives the two visibility filters holds for them. On identical facts, letting TimelineHome win can only show more. A quoted post is judged by what else is in the batch.",
+  "gaps": "shown_iff uses the filter and service models of VisibilityFlow.lean, and assumes the clients answer as that model says. overlap_relaxes uses the engine model of Visibility.lean. When the pipeline calls update and apply is not covered."
+ }
+]

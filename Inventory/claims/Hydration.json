@@ -1,0 +1,408 @@
+[
+ {
+  "id": "hydration-published-fields",
+  "level": "source",
+  "check": "checks/Hydration.py",
+  "theorems": [
+   "Hydration.published_applies",
+   "Hydration.published_updates",
+   "Hydration.only_core_data_writes_author"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/ads_brand_safety_vf_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/ai_trend_feedback_context_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/ancestor_video_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/author_engagement_counts_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/bidirectional_follow_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/blocked_by_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/broadcast_liveness_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/conversation_gap_ancestor_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/core_data_candidate_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/engagement_counts_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/filtered_topics_hydrator.rs": [
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/following_blocked_by_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/gizmoduck_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/immersive_author_engagement_counts_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/immersive_post_engagement_counts_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/language_code_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/media_info_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/mutual_follow_jaccard_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/post_engagers_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/quote_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/quoted_post_text_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/semantic_id_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/soft_nsfw_label_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/subscription_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/topic_feedback_context_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/tweet_type_metrics_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "apply",
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/video_embedding_hydrator.rs": [
+    "merge"
+   ],
+   "home-mixer/candidate_hydrators/video_media_hydrator.rs": [
+    "apply",
+    "merge"
+   ]
+  },
+  "says": "Of the 33 published candidate hydrators, every update and merge and 24 of 26 apply functions keep the tweet ID and the score at each position, whatever was fetched. apply also keeps the number of candidates. Only the core data hydrator writes the author ID. The check compiles these functions unchanged and finds that they change exactly the fields that Lean reads off.",
+  "gaps": "Fields.lean says which effects a text may have. It allows more than Rust does and lets every form it does not know change anything, but it is not proved against rustc. The two other apply functions are in hydration-published-ids. Nothing is said about whether the fetched values are right or belong to the right candidate."
+ },
+ {
+  "id": "hydration-loops",
+  "level": "source",
+  "check": "checks/Hydration.py",
+  "theorems": [
+   "Hydration.update_all_source",
+   "Hydration.cached_apply_source"
+  ],
+  "sources": {
+   "candidate-pipeline/hydrator.rs": [
+    "update_all",
+    "apply"
+   ]
+  },
+  "says": "The parsed default update_all, and the parsed apply that a CachedHydrator gets, keep the number of candidates for answers of any length. Position i is updated by answer i, and stays as it is if that answer is an error or is missing.",
+  "gaps": "update is any function of the candidate and the answer. It may change the ID. Eval.lean is a definition of Rust, compared with rustc on samples and not proved. No published type implements CachedHydrator."
+ },
+ {
+  "id": "hydration-length-order",
+  "level": "source",
+  "check": "checks/Hydration.py",
+  "theorems": [
+   "Hydration.hydrate_stage",
+   "Hydration.hydrate_post_stage",
+   "Hydration.length_kept",
+   "Hydration.slots_after",
+   "Hydration.slot_provenance",
+   "Hydration.order_kept",
+   "Hydration.one_keeps_iff",
+   "Hydration.order_not_guaranteed",
+   "Hydration.update_may_change_ids",
+   "Hydration.ids_kept_positions_moved",
+   "Hydration.misordered_answers_undetected",
+   "Hydration.not_for_every_hydrator"
+  ],
+  "sources": {
+   "candidate-pipeline/hydrator.rs": [
+    "checked_len",
+    "run",
+    "hydrate_for_stage",
+    "update_all",
+    "fetch_output",
+    "apply_output",
+    "run_fetch"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "hydrate",
+    "hydrate_post_selection",
+    "run_hydrators",
+    "run_spawned_hydrators"
+   ]
+  },
+  "says": "The parsed hydration stage keeps the number of candidates for any hydrators. With plain hydrators, slot i of the result is candidate i of the input, updated by answer i of each hydrator. IDs keep their order if every update and apply keeps them, and for a plain hydrator this condition is exact. The interface does not ask for it: a hydrator that succeeds can reverse the order or overwrite IDs, and answers in the wrong order go to the wrong candidates.",
+  "gaps": "The runs in this claim return no error and no wrong length, so they do not decide framework-4. See hydration-broken-output. Eval.lean is a definition of Rust, compared with rustc on samples and not proved. The parser refuses the forms that Eval.lean is known to misread, and that list is not proved complete. The documented contracts of join_all, JoinSet and sort_unstable_by_key are assumed, and the check uses stand-ins for tokio and futures. Wrappers from crates that are not published are taken to return their future's result. Time, non-termination, interior mutability and panics in enable, update or apply are not modelled."
+ },
+ {
+  "id": "hydration-broken-output",
+  "level": "source",
+  "check": "checks/Hydration.py",
+  "theorems": [
+   "Hydration.one_wrong_length",
+   "Hydration.one_error",
+   "Hydration.two_error",
+   "Hydration.Failed.nothing",
+   "Hydration.all_failed",
+   "Hydration.short_fetch_is_applied",
+   "Hydration.error_and_order_lost",
+   "Hydration.wrong_length_and_order_lost",
+   "Hydration.broken_output_order_not_kept"
+  ],
+  "sources": {
+   "candidate-pipeline/hydrator.rs": [
+    "checked_len",
+    "run",
+    "hydrate_for_stage",
+    "update_all",
+    "fetch_output",
+    "apply_output",
+    "run_fetch"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "hydrate",
+    "run_hydrators",
+    "run_spawned_hydrators"
+   ]
+  },
+  "says": "About framework-4. A plain hydrator that returns the wrong number of answers, or errors only, changes nothing, and neither does a two-phase hydrator whose fetch failed. One error protects its own candidate only. framework-4 is false for the interface, and both witnesses meet its condition: a plain hydrator with one error for three posts turns posts 1, 2, 3 into 1, 3, 2, and a two-phase hydrator that fetched one value for two posts turns 1, 2 into 2, 1.",
+  "gaps": "This does not close framework-4. It refutes the order part for arbitrary types that fit the interface. No published hydrator behaves like the witnesses, see hydration-published-ids. In the first witness the slots stay and the IDs are overwritten. In the second the candidates move. Eval.lean is a definition of Rust, compared with rustc on samples and not proved. The parser refuses the forms that Eval.lean is known to misread, and that list is not proved complete. The documented contracts of join_all, JoinSet and sort_unstable_by_key are assumed, and the check uses stand-ins for tokio and futures. Wrappers from crates that are not published are taken to return their future's result. Time, non-termination, interior mutability and panics in enable, update or apply are not modelled."
+ },
+ {
+  "id": "hydration-published-ids",
+  "level": "source",
+  "check": "checks/Hydration.py",
+  "theorems": [
+   "Hydration.published_keep_ids",
+   "Hydration.published_other_applies",
+   "Hydration.published_keep_slots",
+   "Hydration.written_fields",
+   "Hydration.published_not_empty"
+  ],
+  "sources": {
+   "candidate-pipeline/hydrator.rs": [
+    "run",
+    "run_fetch"
+   ],
+   "home-mixer/candidate_hydrators/ads_brand_safety_vf_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/ai_trend_feedback_context_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/ancestor_video_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/author_engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/bidirectional_follow_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/blocked_by_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/broadcast_liveness_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/conversation_gap_ancestor_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/core_data_candidate_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/filtered_topics_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/following_blocked_by_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/gizmoduck_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/immersive_author_engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/immersive_post_engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/language_code_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/media_info_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/mutual_follow_jaccard_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/post_engagers_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/quote_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/quoted_post_text_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/semantic_id_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/soft_nsfw_label_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/subscription_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/topic_feedback_context_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/tweet_type_metrics_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/video_embedding_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/video_media_hydrator.rs": [
+    "apply"
+   ]
+  },
+  "says": "Any number of published hydrators, in any order and with any outputs, leave each tweet ID at its position. So does every field that none of them writes, including a label that a proof adds to tell candidates with the same ID apart. Outputs of the wrong length, errors and cancelled tasks are included. The check finds every implementor in the release and none is missing.",
+  "gaps": "A published hydrator is taken to do only what Fields.lean allows for its text. That and Eval.lean are definitions, compared with rustc on samples and not proved. Whether fetch and hydrate return their answers in the order of the candidates is not proved. merge is not part of this claim: the stage does not call it."
+ },
+ {
+  "id": "hydration-sequential",
+  "level": "source",
+  "check": "checks/Hydration.py",
+  "theorems": [
+   "Hydration.hydrators_sequential",
+   "Hydration.sources_sequential",
+   "Hydration.query_hydrators_sequential",
+   "Hydration.failed_contributes_nothing",
+   "Hydration.panic_stops_the_stage",
+   "Hydration.cancelled_is_dropped",
+   "Hydration.snapshot_not_chained",
+   "Hydration.chained_eq_model",
+   "Hydration.hydrators_in_order",
+   "Hydration.kept_enabled",
+   "Hydration.kept_sublist",
+   "Hydration.failed_left_out",
+   "Hydration.partly_failed_contributes",
+   "Hydration.every_component",
+   "Hydration.sources_in_order",
+   "Hydration.failed_source_left_out"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "hydrate",
+    "run_hydrators",
+    "run_spawned_hydrators",
+    "fetch_candidates",
+    "hydrate_query",
+    "hydrate_dependent_query"
+   ],
+   "candidate-pipeline/hydrator.rs": [
+    "fetch_output",
+    "apply_output"
+   ],
+   "candidate-pipeline/source.rs": [
+    "run"
+   ],
+   "candidate-pipeline/query_hydrator.rs": [
+    "run"
+   ]
+  },
+  "says": "About framework-2. For every finish order, the parsed concurrent hydration stage gives what its hydrators give one after another in declaration order, each reading the candidates as they were before the stage. A panic stops both. Without panics and cancelled tasks this is the ordered model in Delivery.lean. Sources are joined in declaration order. A source that failed, or a hydrator of whose output nothing can be used, contributes nothing. A cancelled task is left out with a warning, and the others keep their order.",
+  "gaps": "This does not close framework-2. A plain hydrator with an error for some candidates still updates the others, and X's own trace counts it among the failed components. A panic takes the stage down instead of contributing nothing. The sequential model must read one snapshot, because a chained run can differ. The source stage is proved for fewer than 2^64 candidates in total. Eval.lean is a definition of Rust, compared with rustc on samples and not proved. The parser refuses the forms that Eval.lean is known to misread, and that list is not proved complete. The documented contracts of join_all, JoinSet and sort_unstable_by_key are assumed, and the check uses stand-ins for tokio and futures. Wrappers from crates that are not published are taken to return their future's result. Time, non-termination, interior mutability and panics in enable, update or apply are not modelled."
+ },
+ {
+  "id": "hydration-cached",
+  "level": "source",
+  "check": "checks/Hydration.py",
+  "theorems": [
+   "Hydration.cached_fetch",
+   "Hydration.cached_wrong_length"
+  ],
+  "sources": {
+   "candidate-pipeline/hydrator.rs": [
+    "fetch_cached"
+   ]
+  },
+  "says": "For any cache and any client, a successful parsed fetch_cached returns one entry for each candidate. Values that the candidate or the cache already had stay in place, and the r-th miss gets the client's r-th answer. A client answer of the wrong length makes the whole fetch an error.",
+  "gaps": "Whether the client answers in the order it was asked is not checked by the code or proved. That each published fetch_for_stage calls fetch_cached and nothing else is not proved. Fewer than 2^64 candidates. Eval.lean is a definition of Rust, compared with rustc on samples and not proved. The parser refuses the forms that Eval.lean is known to misread, and that list is not proved complete. The documented contracts of join_all, JoinSet and sort_unstable_by_key are assumed, and the check uses stand-ins for tokio and futures. Wrappers from crates that are not published are taken to return their future's result. Time, non-termination, interior mutability and panics in enable, update or apply are not modelled."
+ }
+]

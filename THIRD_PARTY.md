@@ -12,10 +12,14 @@ The Apache License applies to the upstream material below. This file does not gr
 | [AccountEvents.lean](AccountEvents.lean) | All of `safetyLabelToUserLevelAggregationV2Processor.strato` and `safetyLabelToUserLevelAggregationV2Forwarder.strato` in `safety-label-user-agg/` |
 | [Activation.lean](Activation.lean), between the `GENERATED` markers | `enable` methods, helpers and parameter declarations from `home-mixer/` and `candidate-pipeline/` |
 | [Bridge/SourceFilters.lean](Bridge/SourceFilters.lean) | Filters and helpers from `home-mixer/` and `candidate-pipeline/` |
+| [StageProof/Source.lean](StageProof/Source.lean) | Pipeline execution methods from `candidate-pipeline/candidate_pipeline.rs` |
+| [HydrationProof/Source.lean](HydrationProof/Source.lean) and [HydrationProof/PublishedSource.lean](HydrationProof/PublishedSource.lean) | Source and hydration methods from `candidate-pipeline/` and field updates from `home-mixer/candidate_hydrators/` |
+| [TimelineProof/Source.lean](TimelineProof/Source.lean) | Timeline rules from `visibility-filtering/rules/`, visibility hydrators from `home-mixer/candidate_hydrators/` and the action check in `home-mixer/filters/vf_filter.rs` |
 | [Bridge/SourceValue.lean](Bridge/SourceValue.lean) | Scoring code from `xai-value-model/` and `vm-ranker/scoring/value_model.rs` |
 | [Bridge/SourceParams.lean](Bridge/SourceParams.lean) | Parameter declarations from `vm-ranker/params.rs` |
 | [ScoringInputProof/Source.lean](ScoringInputProof/Source.lean) | Request handling and input preparation from `vm-ranker/ranking_config.rs`, `vm-ranker/scoring/{value_model,mod}.rs` and `xai-value-model/{inputs,proto,scoring}.rs` |
 | [SelectorProof/Source.lean](SelectorProof/Source.lean) | `sort` from `candidate-pipeline/selector.rs` and the identical `score` methods in `home-mixer/selectors/top_k_score_selector.rs` and `home-mixer/selectors/passthrough_selector.rs` |
+| [TopKProof/Source.lean](TopKProof/Source.lean) | Selector methods and statistics from `candidate-pipeline/selector.rs`, and excerpts from `home-mixer/selectors/top_k_score_selector.rs`, `home-mixer/util/video_carousel.rs` and `home-mixer/sources/sid_source.rs` |
 | [PythonSource/Text.lean](PythonSource/Text.lean) | All of `adult-content/calibration.py` and `clip/modules.py`. Parts of `clip/utils/model_utils.py`, `clip/utils/train_utils.py`, `pnsfwmedia/model_experimental.py` and `phoenix/xrex/models/page_rl.py` |
 | [ScalaSource/Source.lean](ScalaSource/Source.lean) | Members of nine files in `simclusters/simclusters_v2/` and `simclusters/simclustersann/` |
 

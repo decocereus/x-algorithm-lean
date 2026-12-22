@@ -1,0 +1,205 @@
+[
+ {
+  "id": "top-k-select",
+  "level": "source",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.select_source",
+   "TopKSelection.select_contract",
+   "TopKSelection.select_order",
+   "TopKSelection.select64"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "allowed_source",
+    "top_videos_by_carousel_score"
+   ]
+  },
+  "says": "With no NaN score among posts that compete, the kernel-parsed TopKScoreSelector::select, calling the parsed sort and the parsed functions of video_carousel.rs, returns pick. Its first part is the 50 best competing posts, or all if there are fewer, highest score first, ties by input position, a missing score as negative infinity. That part and non_selected hold each input post once, and carousel-only posts lose their score and get their flag. With the carousel on, marked copies of the best eligible posts of non_selected follow, up to the limit. The check compiles the unchanged file, runs its tests and compares 89 requests with the theorems and with the parsed code run by Lean.",
+  "gaps": "The Rust meaning in Bridge/Semantics.lean, SelectorProof/Context.lean and TopKProof/Context.lean is not proved against rustc. The texts are parsed by TopKProof.parseItem, which adds move closures, format! and two rules for calls inside closures. TopKProof/Syntax.lean says what those rules do not see. A match on ServedType is read as ==, and that enum is not published. CarouselScoring::from_query and score are parameters: any function that gives one number for each post and has no side effect. sort_by and sort_unstable_by are assumed to keep their documented contracts. Memory is not modelled. The check uses stand-ins for PostCandidate, the query and the feature-switch crate."
+ },
+ {
+  "id": "top-k-select-nan",
+  "level": "source",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.select_nan"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "allowed_source",
+    "top_videos_by_carousel_score"
+   ]
+  },
+  "says": "With a NaN score among posts that compete, the parsed select panics or returns pickFrom for some order of them. So each post is still accounted for once, carousel-only posts are cleared and extras are chosen in the same way. Which posts take the 50 places is not known.",
+  "gaps": "Says what the contract of sort_by allows, not what one version of the standard library does. Whether a NaN score reaches the selector in practice is not known. Same limits as top-k-select."
+ },
+ {
+  "id": "top-k-counterexamples",
+  "level": "source",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.select_counterexamples",
+   "TopKSelection.blending_1_false",
+   "TopKSelection.blending_1_false64",
+   "TopKSelection.empty_counted"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "stat"
+   ]
+  },
+  "says": "What the parsed select does not guarantee. selected and non_selected are not a partition of the input: an extra is in both. selected can hold 51 posts. A post for the carousel only loses its place whatever it scores. A post without a score is selected if a place is free. So the obligation selection-blending-1 is false as written, already for a weaker reading that leaves out the order, and also on f64. The parsed run counts result_empty for a result whose non_selected is not empty. The check runs these cases in compiled Rust.",
+  "gaps": "Counterexamples, so nothing is discharged. blending_1_false needs a request with the carousel off and a context that keeps the sort contracts. blending_1_false64 is for one such context. Whether X serves such posts at published defaults is not shown. Same limits as top-k-select."
+ },
+ {
+  "id": "top-k-pick",
+  "level": "differential",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.not_a_partition",
+   "TopKSelection.more_than_fifty",
+   "TopKSelection.highest_dropped",
+   "TopKSelection.missing_selected",
+   "TopKSelection.recorded"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ]
+  },
+  "says": "The same cases for pick, for any scores and any carousel scoring, and a count: the lengths of the two lists add up to the number of posts and of extras.",
+  "gaps": "About pick, a definition. select_source equates it with the parsed select if no competing score is NaN. Same limits as top-k-select."
+ },
+ {
+  "id": "top-k-models",
+  "level": "source",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.select_delivery",
+   "TopKSelection.select_filters",
+   "TopKSelection.unwritten_ok",
+   "TopKSelection.laws_met",
+   "TopKSelection.delivery_met"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ]
+  },
+  "says": "The parsed select returns what Delivery.phoenixSelector returns, on requests whose numbers can be read as rationals without changing a comparison. It also satisfies XFilters.Selects, the hypothesis of the filter contracts, under any view that hides score, carousel_only and video_carousel_extra.",
+  "gaps": "Delivery has no NaN, infinities or negative zero, so select_delivery needs TopKProof.Reads. TopKProof.reads_float gives a condition for binary64. Its carousel score is a function of the Delivery candidate. The rest of both pipelines is still a model written by hand. Same limits as top-k-select."
+ },
+ {
+  "id": "top-k-composition",
+  "level": "source",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.select_composition",
+   "TopKSelection.select_response",
+   "TopKSelection.composition_needs_flags",
+   "TopKSelection.composition_met"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ]
+  },
+  "says": "The parsed select panics, which takes a NaN score, or returns what FilterComposition.topKSelect and unselected give for some services with the same scorers and hydrators. This includes NaN, infinities and both zeros. So the theorems of FilterComposition.lean, which hold for all services, apply to the parsed selector between its modelled stages. select_response does this for the Scored Posts response. If two posts look the same to that model but only one is for the carousel only, no services give the parsed result: composition_needs_flags. Different IDs rule that out, and the first filter ensures them.",
+  "gaps": "Not an equality with one fixed model: the services are chosen for each request, from the flags, the carousel ranking and, with a NaN, the order that sort left. IDs must fit u64. select_response needs the posts that reach select to be those that the modelled filters and scorers give. Filters, scorers, hydrators and the cut are models written by hand, not parsed code. The model does not show that a cleared post gets carousel_only. Same limits as top-k-select."
+ },
+ {
+  "id": "top-k-limit",
+  "level": "source",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.limit_source",
+   "TopKSelection.score_source"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "size",
+    "score"
+   ],
+   "home-mixer/params/config.rs": [
+    "TOP_K_CANDIDATES_TO_SELECT"
+   ]
+  },
+  "says": "The limit is 50, the parsed size returns it, and the parsed score reads the score field with a missing one as negative infinity.",
+  "gaps": "The Rust meaning in Bridge/Semantics.lean, SelectorProof/Context.lean and TopKProof/Context.lean is not proved against rustc. select reads the constant itself and does not call size."
+ },
+ {
+  "id": "carousel-predicates",
+  "level": "source",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.switches_source",
+   "TopKSelection.posts_source",
+   "TopKSelection.rank_source"
+  ],
+  "sources": {
+   "home-mixer/util/video_carousel.rs": [
+    "is_enabled",
+    "is_wanted",
+    "moe_source_is_carousel_only",
+    "is_carousel_only",
+    "is_carousel_video",
+    "was_seen",
+    "video_open_score",
+    "rank"
+   ],
+   "home-mixer/sources/sid_source.rs": [
+    "sid_source_enabled"
+   ]
+  },
+  "says": "What each parsed function computes for every request and post: when the carousel is on, which posts are for it only, which are videos for it, which were seen, and the order of two videos. That order is a total preorder under the laws of total_cmp.",
+  "gaps": "The Rust meaning in Bridge/Semantics.lean, SelectorProof/Context.lean and TopKProof/Context.lean is not proved against rustc. The match in is_carousel_only is read as a chain of == on variants, which is right for an enum whose variants hold nothing. ServedType is not published, but the published casts and derives need it to be one. rank takes CarouselScoring::score as a parameter."
+ },
+ {
+  "id": "selector-run",
+  "level": "source",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.run_any",
+   "TopKSelection.length_source"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "run",
+    "len",
+    "is_empty"
+   ]
+  },
+  "says": "The parsed Selector::run makes a fixed sequence of statistics calls around select and returns what select returned, or panics if one of those calls does. len counts selected only. The check compares the sequence of calls with the unchanged file and makes each call panic in turn.",
+  "gaps": "The Rust meaning in Bridge/Semantics.lean, SelectorProof/Context.lean and TopKProof/Context.lean is not proved against rustc. The attributes receive_stats and tracing::instrument on run are macros whose code is not modelled. The statistics calls are parameters that may panic or return anything, but cannot loop or change the program's data. It needs that the number of selected posts as f64 is zero only for none, which select64 proves up to 2^53. Within one run, a call made twice with the same arguments gives the same answer. Only name is. stat is also parsed. It is claimed in selector-run-top-k."
+ },
+ {
+  "id": "selector-run-top-k",
+  "level": "source",
+  "check": "checks/TopKSelection.py",
+  "theorems": [
+   "TopKSelection.run_source",
+   "TopKSelection.run_result"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run",
+    "stat"
+   ]
+  },
+  "says": "The parsed run of TopKScoreSelector returns pick, or panics in a statistics call. It records the lengths of both lists, which add up to the number of posts and of extras.",
+  "gaps": "Same limits as top-k-select and selector-run."
+ }
+]

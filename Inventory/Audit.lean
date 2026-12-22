@@ -46,6 +46,10 @@ A parser of the same name from anywhere else is not accepted. -/
 def parsers : List (Name × Name × String) :=
   [(`Bridge.parseItem, `Bridge.Syntax, "rust"), (`Bridge.parseItems, `Bridge.Syntax, "rust"),
    (`SelectorProof.parseItem, `SelectorProof.Syntax, "rust"),
+   (`StageProof.parseItem, `StageProof.Syntax, "rust"),
+   (`TopKProof.parseItem, `TopKProof.Syntax, "rust"),
+   (`TimelineProof.parseItem, `TimelineProof.Syntax, "rust"),
+   (`HydrationProof.parseItem, `HydrationProof.Syntax, "rust"),
    (`PythonBridge.parseModule, `PythonSource.Syntax, "python"),
    (`ScalaSource.parseItem, `ScalaSource.Syntax, "scala")]
 

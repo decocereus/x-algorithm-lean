@@ -67,11 +67,11 @@ It also refuses what the evaluator would get wrong. A comparator may not call `s
 
 It does not compile `SelectorOrder.lean`, which needs `MachineBridge.lean`. `VerifyAll.py` does.
 
-## Not covered
+## Related proofs and remaining limits
 
-- `TopKScoreSelector::select`. It sets carousel posts aside, calls this `sort` on the rest and keeps the top 50. The code around that call is not proved.
+- [TopKSelection](TopKSelection.md) proves how `TopKScoreSelector::select` sets carousel-only posts aside, calls this `sort` on the rest, takes up to 50 and appends optional extras.
 - The two blenders. They have their own `select` and do not call `sort`.
-- `Selector::run`, which records statistics.
+- [TopKSelection](TopKSelection.md#statistics) also covers `Selector::run` and its statistics calls. The attribute macros remain outside the proof.
 - How a post's `score` field gets its value from the value model and VMRanker.
 - The real size of `PostCandidate`. The result is the same for any size.
 - Memory and capacity.

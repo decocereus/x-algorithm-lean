@@ -17,6 +17,8 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Subject | Module | Evidence | Notes |
 | --- | --- | --- | --- |
 | Request in, response out | [Entry](Entry.lean) | Model, tested | [Entry](notes/Entry.md) |
+| Order of calls, cutoff, finalization and dispatch | [StageRunner](StageRunner.lean), [StageProof/](StageProof) | Parsed, tested | [Runner contracts and limits](notes/StageRunner.md) |
+| Adding data to candidates, including missing and misordered answers | [Hydration](Hydration.lean), [HydrationProof/](HydrationProof) | Parsed, tested | [Length, identity and order](notes/Hydration.md) |
 | Which components run at published defaults | [Activation](Activation.lean) | Parsed, tested | [Verification](VERIFICATION.md#what-runs-in-order) |
 | Finding candidates | [Retrieval](Retrieval.lean), [RetrievalSearch](RetrievalSearch.lean), [Thunder](Thunder.lean) | Model, tested | [Retrieval](notes/Retrieval.md), [search](notes/RetrievalSearch.md), [Thunder](notes/Thunder.md) |
 | Filters and what happens between them | [Filters](Filters.lean), [FilterComposition](FilterComposition.lean) | Model, tested | [Filters](notes/Filters.md), [composition](notes/FilterComposition.md) |
@@ -24,6 +26,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Value scores | [Scoring](Scoring.lean), [ScoreComposition](ScoreComposition.lean) | Model, tested | [Scoring](notes/Scoring.md), [composition](notes/ScoreComposition.md) |
 | DPP, dedup, debias and cold start | [Reranking](Reranking.lean) | Model, tested | [Reranking](notes/Reranking.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
+| Home and recommendation rules on the same facts | [TimelineRules](TimelineRules.lean), [TimelineProof/](TimelineProof) | Parsed rules, modeled engine, tested | [Visibility levels and their limits](notes/TimelineRules.md) |
 | Selection, ads and feed modules | [Delivery](Delivery.lean) | Model, tested | [Delivery](notes/Delivery.md) |
 | The parts above in one For You request | [RequestFlow](RequestFlow.lean), [FeedComposition](FeedComposition.lean) | Model, joins tested | [Request](notes/RequestFlow.md), [feed](notes/FeedComposition.md) |
 | Cache and served history across requests | [SideEffects](SideEffects.lean) | Model, tested | [Two requests](notes/SideEffects.md) |
@@ -39,6 +42,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | The parsed Rust scorer on `f64` | [MachineBridge](MachineBridge.lean) | Parsed, tested | [Floating-point bounds and assumptions](notes/MachineBridge.md) |
 | Ranker inputs, session average and value scores | [ScoringInputs](ScoringInputs.lean), [ScoringInputProof/](ScoringInputProof) | Parsed, tested | [Conditions for preserving score order](notes/ScoringInputs.md) |
 | Selector sorting, input order on ties and NaN cases | [SelectorOrder](SelectorOrder.lean), [SelectorProof/](SelectorProof) | Parsed, tested | [Sorting assumptions and counterexamples](notes/SelectorOrder.md) |
+| Top 50 and extra carousel videos | [TopKSelection](TopKSelection.lean), [TopKProof/](TopKProof) | Parsed, tested | [Selection and accounting](notes/TopKSelection.md) |
 
 ### Outside the request
 
@@ -64,6 +68,12 @@ A switch that defaults to true does not mean that a ranker stage runs. The serve
 | Config sync | The ranker computes its own value model. Dedup is on by default. Debias also needs its file, and DPP its own flag. |
 
 The local score has no author or network factor and leaves out the video-time, profile-visit and session-time terms. X's launch command and live switch values are not published.
+
+### What a failed data lookup means
+
+A hydrator adds information to a list of posts. [The hydration review](notes/Hydration.md) found that all 33 published candidate hydrators preserve post IDs and positions in the model. The interface alone permits implementations that change them, even after an error or an incomplete result.
+
+A plain hydrator ignores a response of the wrong length. If the length is correct but one entry is an error, other posts can still receive updates. The trace can therefore report a failure even when some updates succeeded. The framework does not guarantee that a service sends its answers in the right order.
 
 ### Eligibility
 

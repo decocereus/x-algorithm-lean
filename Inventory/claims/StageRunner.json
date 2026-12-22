@@ -1,0 +1,83 @@
+[
+ {
+  "id": "stage-order",
+  "level": "source",
+  "check": "checks/StageRunner.py",
+  "theorems": [
+   "StageRunner.execute_order",
+   "StageRunner.execute_order_exact",
+   "StageRunner.dispatch_last",
+   "StageRunner.response_size"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ]
+  },
+  "says": "The kernel-parsed execute_stages makes seventeen calls, once each and in one order: clock, query hydration, dependent query hydration, fetching, hydration, retain, filter, score, select, post-selection hydration and filter, size, finalize, three for statistics, run_side_effects. Each gets the result of the ones before it. If a call panics or never returns, no later one is made. The size limit is applied before finalize. The side effects receive the finished candidates, and what the selector and the limit left out. This holds for any answers of the called functions.",
+  "gaps": "Trusts the parser in StageProof/Syntax.lean and the Rust meaning in StageProof/Semantics.lean, which are compared with rustc on finite tests. Order is the order in which calls start. It does not say what a called stage does. A dropped request is modelled only as a call that never returns. Destructors, memory, tracing attributes and the wrappers execute, execute_traced and execute_instrumented are not covered. response_size needs the default finalize."
+ },
+ {
+  "id": "stage-sources",
+  "level": "source",
+  "check": "checks/StageRunner.py",
+  "theorems": [
+   "StageRunner.sources_calls",
+   "StageRunner.sources_in_order",
+   "StageRunner.sources_example"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "fetch_candidates"
+   ]
+  },
+  "says": "Whenever the parsed fetch_candidates comes back, it asked every source once whether it is on and gave join_all the calls of exactly the enabled ones, in list order. It returns the lists that arrived, one after another in the order of the sources. A failed source adds nothing. This holds for sources that answer differently each time and for any order in which they run or finish. The subtraction before reserve never goes below zero.",
+  "gaps": "Assumes the documented contract of join_all, stated as KeepsOrder: one result per future, in the order of the futures, each from its own future. Real scheduling, polling and cancellation are not modelled. Whether a source is on must depend only on the source and the query. Source::run is a parameter, so its statistics and the bodies of the real sources are not covered. Capacity and usize overflow are left out. Same parser and Rust meaning as stage-order."
+ },
+ {
+  "id": "stage-delivery",
+  "level": "source",
+  "check": "checks/StageRunner.py",
+  "theorems": [
+   "StageRunner.execute_delivery",
+   "StageRunner.linked_delivery",
+   "StageRunner.sourced_delivery",
+   "StageRunner.pipeline_runs",
+   "StageRunner.sourced_runs",
+   "StageRunner.failed_request",
+   "StageRunner.failed_sourced",
+   "StageRunner.side_effects_run"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "fetch_candidates",
+    "filter",
+    "filter_post_selection",
+    "run_filters",
+    "score",
+    "select",
+    "run_side_effects"
+   ]
+  },
+  "says": "The eight parsed functions, run together, return the response of Delivery.Pipeline.execute, and their last call hands tokio::spawn one task with that response. The candidates are the lists of the enabled sources in order, without the failed ones. Enabled filters and scorers run one after another in list order. If the task runs, it passes the enabled side effects to one join_all in list order. A request that fails before its response is complete dispatches none of its own side effects.",
+  "gaps": "Assumes that hydrate_query, hydrate_dependent_query, hydrate and hydrate_post_selection return what the ordered model in Delivery.lean gives. Their text is not run here, which is why framework-1 stays open. The theorems about the response assume that every call comes back and that each component's answer depends only on its arguments. The query holds shared OnceLock cells that some components write, and those are not modelled. They also assume the join_all contract for sources and the model's meaning of Source::run, Filter::run, Scorer::run, update_all, Selector::run and the hooks, that clone copies and that with_scoped_metric_labels returns its future. A source that runs a pipeline of its own can dispatch that pipeline's side effects even if the outer request then fails. Whether and when the spawned task runs, how its side effects interleave, and their success are not covered. Same parser and Rust meaning as stage-order."
+ },
+ {
+  "id": "stage-hooks",
+  "level": "source",
+  "check": "checks/StageRunner.py",
+  "theorems": [
+   "StageRunner.default_hooks"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "result_size_for",
+    "finalize",
+    "retain_retrieved_candidates"
+   ]
+  },
+  "says": "The default result_size_for returns result_size, the default finalize changes nothing and the default retain_retrieved_candidates is true. The check finds that no published pipeline replaces the first two and that only PhoenixCandidatePipeline replaces the third.",
+  "gaps": "The search for replacements is by text. The compiled comparison replaces all three hooks, so it does not run the defaults. Same parser and Rust meaning as stage-order."
+ }
+]
