@@ -1,0 +1,30 @@
+[
+ {
+  "id": "select",
+  "level": "source",
+  "theorems": [
+   "Bridge.select_source"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "select"
+   ]
+  },
+  "says": "Splits the sorted list at the size limit: the first n are selected and the rest are not, in order.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. The order and the size come from the implementor's sort and size, which are assumptions."
+ },
+ {
+  "id": "top-k",
+  "level": "source",
+  "theorems": [
+   "Bridge.topK_source"
+  ],
+  "sources": {
+   "home-mixer/params/config.rs": [
+    "TOP_K_CANDIDATES_TO_SELECT"
+   ]
+  },
+  "says": "The constant is 50.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Nothing here links it to a selector."
+ }
+]

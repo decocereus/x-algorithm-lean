@@ -1,0 +1,562 @@
+[
+ {
+  "id": "top-k",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.sortDesc_pairwise",
+   "ForYou.Retrieval.topK_spec",
+   "ForYou.Retrieval.TopK.mem",
+   "ForYou.Retrieval.TopK.length",
+   "ForYou.Retrieval.TopK.sorted",
+   "ForYou.Retrieval.TopK.nodup",
+   "ForYou.Retrieval.TopK.split",
+   "ForYou.Retrieval.TopK.of_split",
+   "ForYou.Retrieval.TopK.scores_unique",
+   "ForYou.Retrieval.TopK.unique",
+   "ForYou.Retrieval.countP_all",
+   "ForYou.Retrieval.topK_of_shards"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "strided_dataset_top_k",
+    "forward"
+   ]
+  },
+  "says": "Size, order, membership and optimality of sort-then-take-k with tie order left open. Top-k per shard followed by a merge is a global top-k.",
+  "gaps": "That lax.top_k, the GPU kernels and Rust's sorts meet this specification is assumed. Scores are integers standing for finite floats, so NaN is excluded."
+ },
+ {
+  "id": "thunder-store",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Retrieval.Thunder.insertByTime_perm",
+   "ForYou.Retrieval.Thunder.insertByTime_sorted",
+   "ForYou.Retrieval.Thunder.push_perm",
+   "ForYou.Retrieval.Thunder.push_topK",
+   "ForYou.Retrieval.Thunder.push_length",
+   "ForYou.Retrieval.Thunder.step_deleted",
+   "ForYou.Retrieval.Thunder.step_buried",
+   "ForYou.Retrieval.Thunder.deleted_never_returns",
+   "ForYou.Retrieval.Thunder.scanUser_mem",
+   "ForYou.Retrieval.Thunder.takeWhile_fresh",
+   "ForYou.Retrieval.Thunder.scan_budget_starves",
+   "ForYou.Retrieval.Thunder.flatMap_length_le",
+   "ForYou.Retrieval.Thunder.flatMap_take_prefix",
+   "ForYou.Retrieval.Thunder.allPosts_timeout_prefix",
+   "ForYou.Retrieval.Thunder.allPosts_length",
+   "ForYou.Retrieval.Thunder.empty_consistent",
+   "ForYou.Retrieval.Thunder.push_mem",
+   "ForYou.Retrieval.Thunder.of_ite_none",
+   "ForYou.Retrieval.Thunder.insertOne_consistent",
+   "ForYou.Retrieval.Thunder.markDeleted_consistent",
+   "ForYou.Retrieval.Thunder.run_consistent",
+   "ForYou.Retrieval.Thunder.scanUser_ids",
+   "ForYou.Retrieval.Thunder.allPosts_nodup",
+   "ForYou.Retrieval.Thunder.video_overflow_hides_original",
+   "ForYou.Retrieval.Thunder.repost_video_depends_on_arrival",
+   "ForYou.Retrieval.Thunder.redelivery_can_duplicate"
+  ],
+  "sources": {
+   "thunder/posts/post_store.rs": [
+    "push_capped",
+    "insert_posts_internal",
+    "mark_as_deleted",
+    "get_all_posts_by_users",
+    "get_posts_from_map"
+   ]
+  },
+  "says": "Insert, delete, scan and read for any event sequence. Per-author limits hold and a deleted post does not return while its tombstone is kept. A video overflow can hide an ordinary post, and a redelivered repost can be returned twice.",
+  "gaps": "Compared on 1,503 random event sequences with timelines of 4 posts, 3 scanned and a fixed clock. Each operation is one atomic step, so concurrent access is not covered. Timeouts are proved over but not run. allPosts_nodup needs timelines without repeats, which the store does not guarantee. Each post ID has one author, time and kind.",
+  "check": "checks/Retrieval.py"
+ },
+ {
+  "id": "thunder-request",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.Thunder.thunder_contract"
+  ],
+  "sources": {
+   "thunder/thunder_service.rs": [
+    "get_in_network_posts",
+    "score_recent"
+   ],
+   "thunder/config.rs": [
+    "MAX_POSTS_TO_RETURN",
+    "MAX_ORIGINAL_POSTS_PER_AUTHOR",
+    "MAX_REPLY_POSTS_PER_AUTHOR"
+   ]
+  },
+  "says": "A non-video reply is newest first, within its limits, and holds only followed, unblocked, recent, undeleted and non-excluded posts that pass the reply rule and are not reposts of the viewer.",
+  "gaps": "The service wrapper was read, not run. Video requests are not covered. User 0 must not be followed. Kafka intake and startup are left out."
+ },
+ {
+  "id": "thunder-trim",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.Thunder.trim_suffix",
+   "ForYou.Retrieval.Thunder.trim_spec",
+   "ForYou.Retrieval.Thunder.tombstone_expiry_safe"
+  ],
+  "sources": {
+   "thunder/posts/post_store.rs": [
+    "trim_old_posts"
+   ]
+  },
+  "says": "Trimming one timeline removes exactly the expired old end. Dropping a tombstone after retention is safe, because the post has expired too.",
+  "gaps": "One timeline only. The loop over shards and its schedule are not modelled. Written from reading the source, which was not run."
+ },
+ {
+  "id": "sid-index",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Retrieval.Sid.prefix_range",
+   "ForYou.Retrieval.Sid.pack_append",
+   "ForYou.Retrieval.Sid.pack_lt",
+   "ForYou.Retrieval.Sid.pack_inj",
+   "ForYou.Retrieval.Sid.pack_div",
+   "ForYou.Retrieval.Sid.shares_iff_codes",
+   "ForYou.Retrieval.Sid.shares_mono",
+   "ForYou.Retrieval.Sid.seedKey_sound",
+   "ForYou.Retrieval.Sid.below_split",
+   "ForYou.Retrieval.Sid.below_eq_length",
+   "ForYou.Retrieval.Sid.key_range",
+   "ForYou.Retrieval.Sid.key_range_ring",
+   "ForYou.Retrieval.Sid.seedLoop_eq",
+   "ForYou.Retrieval.Sid.mem_ladder",
+   "ForYou.Retrieval.Sid.ladder_sorted",
+   "ForYou.Retrieval.Sid.retrieveForSeed_spec",
+   "ForYou.Retrieval.Sid.retrieve_spec",
+   "ForYou.Retrieval.Sid.retrieve_complete"
+  ],
+  "sources": {
+   "phoenix/crates/serving/xai-recsys-sid-retrieval/src/index.rs": [
+    "pack_full_key",
+    "prefix_range",
+    "key_range",
+    "seed_key",
+    "retrieve_for_seed",
+    "retrieve",
+    "interleave"
+   ]
+  },
+  "says": "Keys are injective and a prefix range holds exactly the posts sharing the prefix. Results go from longest to shortest shared prefix, newest first within a level, with no repeats or seeds. If the reply is not full, nothing found was lost.",
+  "gaps": "Compared on 1,500 random small indexes. The model needs unique post IDs. Index building from files and the semantic IDs themselves are inputs.",
+  "check": "checks/Retrieval.py"
+ },
+ {
+  "id": "sid-service",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.Sid.clampDepths_ok",
+   "ForYou.Retrieval.Sid.lookup_by_position"
+  ],
+  "sources": {
+   "phoenix/crates/serving/xai-recsys-sid-retrieval/src/service.rs": [
+    "params",
+    "resolve_seeds"
+   ]
+  },
+  "says": "Request depths are clamped to a valid range and missing seed codes are matched to the reply by position.",
+  "gaps": "The semantic-ID service must reply in request order. Written from reading the source, which was not run."
+ },
+ {
+  "id": "round-robin",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Retrieval.dedupBy_sublist",
+   "ForYou.Retrieval.dedupBy_keys",
+   "ForYou.Retrieval.dedupBy_nodup",
+   "ForYou.Retrieval.queueMerge_nil",
+   "ForYou.Retrieval.queueMerge_nil_cons",
+   "ForYou.Retrieval.queueMerge_filter",
+   "ForYou.Retrieval.queueMerge_congr",
+   "ForYou.Retrieval.queueMerge_skip",
+   "ForYou.Retrieval.queueMerge_emit",
+   "ForYou.Retrieval.queueMerge_keys",
+   "ForYou.Retrieval.queueMerge_mem",
+   "ForYou.Retrieval.queueMerge_nodup",
+   "ForYou.Retrieval.queueMerge_dropWhile",
+   "ForYou.Retrieval.roundPass_length",
+   "ForYou.Retrieval.roundPass_queue",
+   "ForYou.Retrieval.roundPass_nil",
+   "ForYou.Retrieval.roundMerge_eq_queueMerge"
+  ],
+  "sources": {
+   "home-mixer/sources/simclusters_source.rs": [
+    "interleave_by_post_id"
+   ],
+   "phoenix/crates/serving/xai-recsys-sid-retrieval/src/index.rs": [
+    "interleave"
+   ]
+  },
+  "says": "The SimClusters rotating queue and the semantic-ID round-robin are the same algorithm up to the cut-off. The output has no repeated ID and loses none before the cut-off.",
+  "gaps": "Compared on 1,500 random cases for each of the merge and the whole index. IDs are unbounded.",
+  "check": "checks/Retrieval.py"
+ },
+ {
+  "id": "engagement-signals",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Retrieval.dedupBy_newest",
+   "ForYou.Retrieval.SimClusters.recentSignals_spec"
+  ],
+  "sources": {
+   "home-mixer/models/engagement_signals.rs": [
+    "sort_dedup_truncate"
+   ]
+  },
+  "says": "Keeps the newest signal for each post, newest first, up to the limit.",
+  "gaps": "Compared on 1,500 random lists. Which engagements become signals is an input.",
+  "check": "checks/Retrieval.py"
+ },
+ {
+  "id": "simclusters-score",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.SimClusters.sum_perm",
+   "ForYou.Retrieval.SimClusters.acc_spec",
+   "ForYou.Retrieval.SimClusters.score_order_free",
+   "ForYou.Retrieval.SimClusters.sq_nonneg",
+   "ForYou.Retrieval.SimClusters.sum_sq_nonneg",
+   "ForYou.Retrieval.SimClusters.cauchy",
+   "ForYou.Retrieval.SimClusters.weight_le",
+   "ForYou.Retrieval.SimClusters.cosine_le_one",
+   "ForYou.Retrieval.SimClusters.favL2_le_cosine",
+   "ForYou.Retrieval.SimClusters.single_cluster_score",
+   "ForYou.Retrieval.SimClusters.eligible_window",
+   "ForYou.Retrieval.SimClusters.annReply_spec"
+  ],
+  "sources": {
+   "simclusters/simclustersann/candidate_source/ApproximateCosineSimilarity.scala": [
+    "ApproximateCosineSimilarity"
+   ]
+  },
+  "says": "Scores do not depend on cluster order and the squared cosine is at most 1. The reply respects the age window, exclusions, minimum score and size.",
+  "gaps": "Exact rationals, so nothing is said about rounding. A cluster lists a post once. The Scala code was read, not run. Embeddings and cluster indexes are inputs."
+ },
+ {
+  "id": "simclusters-source",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.SimClusters.ann_error_fails_source",
+   "ForYou.Retrieval.SimClusters.shared_error_is_silent",
+   "ForYou.Retrieval.SimClusters.assemble_spec",
+   "ForYou.Retrieval.SimClusters.quota_budget",
+   "ForYou.Retrieval.SimClusters.hydration_failure_empties"
+  ],
+  "sources": {
+   "home-mixer/sources/simclusters_source.rs": [
+    "build_query",
+    "source",
+    "candidates_by_seed",
+    "emit",
+    "above_min_score"
+   ]
+  },
+  "says": "Score threshold, per-seed quota and total limit hold. A failed core-data call gives a successful empty result, and a shared-cache error silently drops a seed.",
+  "gaps": "Only the merge was run (see round-robin). Deployed error rates and caches are unknown. The rest is written from reading the source, which was not run."
+ },
+ {
+  "id": "dataset-ranges",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Retrieval.TwoTower.runs_start",
+   "ForYou.Retrieval.TwoTower.runs_spec",
+   "ForYou.Retrieval.TwoTower.datasetRanges_exact",
+   "ForYou.Retrieval.TwoTower.trimStart_spec"
+  ],
+  "sources": {
+   "phoenix/xrex/inference/model_runner.py": [
+    "_dataset_ranges_from_types",
+    "_trim_ranges_by_post_age"
+   ]
+  },
+  "says": "Each range holds exactly the rows of its dataset, or there are no ranges when a dataset is split. The cold-start trim keeps at least the newest large_k rows, so older posts stay when too few are young.",
+  "gaps": "Compared on 808 and 1,498 random cases with a small stand-in for numpy. The trim is off by default and the published launcher does not turn it on. When on, it affects only the cold range of the fast path (RetrievalSearch.trim_keeps_home).",
+  "check": "checks/Retrieval.py"
+ },
+ {
+  "id": "two-tower-reply",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Retrieval.TwoTower.reply_length",
+   "ForYou.Retrieval.TwoTower.reply_no_zero",
+   "ForYou.Retrieval.TwoTower.reply_starves",
+   "ForYou.Retrieval.TwoTower.reply_complete",
+   "ForYou.Retrieval.TwoTower.reply_repeats_cold"
+  ],
+  "sources": {
+   "phoenix/crates/serving/xai-recsys-engine/src/python.rs": [
+    "reply"
+   ]
+  },
+  "says": "The per-user body of reply: at most large_k rows per dataset, no post ID 0, joined in dataset order and cut at top_k, with no deduplication.",
+  "gaps": "Compared on 1,502 cases with given row lists. A repeated or cut cold post is a fact about this reply, not about the feed. RetrievalSearch.cold_list_changes_no_candidate shows it changes no candidate after home-mixer's first filter.",
+  "check": "checks/Retrieval.py"
+ },
+ {
+  "id": "two-tower-mask",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.TwoTower.countP_split",
+   "ForYou.Retrieval.TwoTower.masked_topK_filter",
+   "ForYou.Retrieval.TwoTower.masked_topK_counts",
+   "ForYou.Retrieval.TwoTower.masked_leak_iff",
+   "ForYou.Retrieval.TwoTower.slice_topK",
+   "ForYou.Retrieval.TwoTower.masked_row_served"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "forward"
+   ]
+  },
+  "says": "A masked top-k holds the best eligible rows, and holds an excluded row exactly when fewer than min(k, rows) are eligible.",
+  "gaps": "k here is the search size large_k, 10,000 in the published launcher, not the request's top_k. masked_row_served fixes both on a two-row table. This check runs only the reply step. RetrievalSearch runs the masking code and gives the condition for a whole reply."
+ },
+ {
+  "id": "shard-layout",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.TwoTower.shard_window",
+   "ForYou.Retrieval.TwoTower.shard_width"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "strided_dataset_top_k"
+   ]
+  },
+  "says": "Row arithmetic of the strided layout: global row g is row g / S of shard g % S, and each shard's window fits its width.",
+  "gaps": "Applies only to the strided int8 path, which is off by default. Run by RetrievalSearch, not here."
+ },
+ {
+  "id": "rank-labels",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Retrieval.TwoTower.countLabels_spec"
+  ],
+  "sources": {
+   "home-mixer/util/phoenix_request.rs": [
+    "positions_within_served_type"
+   ]
+  },
+  "says": "Each candidate's position counts the earlier candidates with the same served type.",
+  "gaps": "Compared on 1,500 random lists.",
+  "check": "checks/Retrieval.py"
+ },
+ {
+  "id": "response-order",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.TwoTower.response_order"
+  ],
+  "sources": {
+   "home-mixer/util/phoenix_request.rs": [
+    "candidates_from_retrieval_response"
+   ]
+  },
+  "says": "Dropping empty entries keeps the order of the rest.",
+  "gaps": "A list fact. RetrievalSearch runs the conversion itself."
+ },
+ {
+  "id": "source-gates",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.Pipeline.cached_request_only_reads_cache",
+   "ForYou.Retrieval.Pipeline.in_network_request_only_reads_thunder",
+   "ForYou.Retrieval.Pipeline.phoenix_topics_exclusive",
+   "ForYou.Retrieval.Pipeline.sid_flag_disables_moe",
+   "ForYou.Retrieval.Pipeline.mem_exclusions",
+   "ForYou.Retrieval.Pipeline.popular_can_be_empty"
+  ],
+  "sources": {
+   "home-mixer/sources/thunder_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_source.rs": [
+    "enable",
+    "seen_post_exclusions"
+   ],
+   "home-mixer/sources/phoenix_moe_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_topics_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/popular_video_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/popular_posts_source.rs": [
+    "enable",
+    "source"
+   ],
+   "home-mixer/sources/tweet_mixer_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/cached_posts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/sid_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/simclusters_source.rs": [
+    "enable"
+   ]
+  },
+  "says": "Which of the ten retrieval sources run for each kind of request. A cached request reads only the cache and an in-network request only Thunder.",
+  "gaps": "The gates were rewritten by hand and their text is pinned, not run. Deployed flag values are unknown. The tweet-mixer age rule and the cached-post threshold are left out."
+ },
+ {
+  "id": "source-failures",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.Pipeline.mem_fetch",
+   "ForYou.Retrieval.Pipeline.failed_source_is_absent",
+   "ForYou.Retrieval.Pipeline.fetch_append"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "fetch_candidates"
+   ]
+  },
+  "says": "Results join in list order. A failed source adds nothing and does not change the others.",
+  "gaps": "Timeouts and concurrent execution are not modelled. Written from reading the source, which was not run."
+ },
+ {
+  "id": "hydrators",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.Pipeline.applyAll_length",
+   "ForYou.Retrieval.Pipeline.hydrate_preserves",
+   "ForYou.Retrieval.Pipeline.failed_hydrator_is_identity",
+   "ForYou.Retrieval.Pipeline.core_then_network_keeps_ids",
+   "ForYou.Retrieval.Pipeline.in_network_uses_snapshot",
+   "ForYou.Retrieval.Pipeline.unset_author_marked_out_of_network",
+   "ForYou.Retrieval.Pipeline.missing_entity_clears_links",
+   "ForYou.Retrieval.Pipeline.fetchCached_transparent"
+  ],
+  "sources": {
+   "candidate-pipeline/hydrator.rs": [
+    "checked_len",
+    "update_all",
+    "fetch_cached"
+   ],
+   "home-mixer/candidate_hydrators/core_data_candidate_hydrator.rs": [
+    "fetch",
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": [
+    "fetch",
+    "apply"
+   ]
+  },
+  "says": "Hydrators never add, drop or reorder candidates. A failed or wrong-length result changes nothing. The in-network flag uses the author known before hydration.",
+  "gaps": "Whether any deployed source leaves the author unset was not established. Only the framework, core data and in-network hydrators are modelled. fetchCached_transparent assumes a correct cache. Written from reading the source, which was not run."
+ },
+ {
+  "id": "rankall-counts",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Retrieval.RankAll.merge_comm",
+   "ForYou.Retrieval.RankAll.merge_assoc",
+   "ForYou.Retrieval.RankAll.merge_self",
+   "ForYou.Retrieval.RankAll.fold_merge_spec",
+   "ForYou.Retrieval.RankAll.counts_order_free"
+  ],
+  "sources": {
+   "phoenix-rankall/src/processor/record.rs": [
+    "EngagementCounts",
+    "merge_with"
+   ]
+  },
+  "says": "Engagement counts merge the same way in any order and with repeats.",
+  "gaps": "Compared on 1,500 random cases. Counts only, not the other metadata.",
+  "check": "checks/Retrieval.py"
+ },
+ {
+  "id": "rankall-windows",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.Snowflake.first_le_iff",
+   "ForYou.Retrieval.Snowflake.le_first_iff",
+   "ForYou.Retrieval.Snowflake.ms_mono",
+   "ForYou.Retrieval.Snowflake.ms_first",
+   "ForYou.Retrieval.RankAll.publicFile_spec",
+   "ForYou.Retrieval.RankAll.restart_lossless"
+  ],
+  "sources": {
+   "phoenix-rankall/src/store/base.rs": [
+    "dump_all_windows",
+    "load_existing_data",
+    "PREFLOOR_SLACK_SECS"
+   ],
+   "phoenix-rankall/src/store/snowflake.rs": [
+    "snowflake_to_timestamp_secs",
+    "timestamp_secs_to_snowflake"
+   ]
+  },
+  "says": "Which posts a snapshot window holds, and that a restart keeps every post in its window.",
+  "gaps": "Configured window lists and storage failures are inputs. Written from reading the source, which was not run."
+ },
+ {
+  "id": "rankall-commits",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.RankAll.commit_can_outrun_dump",
+   "ForYou.Retrieval.RankAll.safe_commit"
+  ],
+  "sources": {
+   "phoenix-rankall/src/pipeline/mod.rs": [
+    "run_loop"
+   ],
+   "phoenix-rankall/src/consumer/kafka.rs": [
+    "commit"
+   ],
+   "phoenix-rankall/src/store/base.rs": [
+    "dump_completed_flag"
+   ]
+  },
+  "says": "A batch read while a snapshot is being written can be acknowledged although no file holds it. Committing the snapshot's own position would avoid this.",
+  "gaps": "Kafka's commit semantics are assumed. Whether X hits this in production is unknown. Written from reading the source, which was not run."
+ },
+ {
+  "id": "rankall-triggers",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.RankAll.nextPower_bounds",
+   "ForYou.Retrieval.RankAll.missing_creation_never_triggers",
+   "ForYou.Retrieval.RankAll.trigger_count_bound"
+  ],
+  "sources": {
+   "phoenix-rankall-strato/columns/favoriteEventProcessor.strato": [
+    "nextPowerOfTwo",
+    "updateCachedThreshold",
+    "cacheNewThreshold"
+   ],
+   "phoenix-rankall-strato/lib/eventProcessing.strato": [
+    "checkCachedTweetNewFavEventShouldTrigger"
+   ]
+  },
+  "says": "The favourite trigger fires at most 30 times for a post below 2^30 favourites while its cache entry lasts.",
+  "gaps": "The Strato code was not run. The check only recomputes the power-of-two formula in Python doubles."
+ },
+ {
+  "id": "rankall-indexes",
+  "level": "model",
+  "theorems": [
+   "ForYou.Retrieval.RankAll.missing_sid_not_indexed",
+   "ForYou.Retrieval.RankAll.sid_regresses_on_redelivery",
+   "ForYou.Retrieval.RankAll.home_index_iff",
+   "ForYou.Retrieval.RankAll.vf_drop_is_not_global"
+  ],
+  "sources": {
+   "phoenix-rankall-strato/columns/phoenix_rank_all/phoenixRankAllCandidateProcessor.strato": [
+    "build1FavIndex",
+    "build32FavIndex",
+    "buildSearchUnfilteredIndex",
+    "buildMetadataDump"
+   ]
+  },
+  "says": "The rule for entering the home index. A visibility drop does not remove a post from every index, and a redelivered event can restore an old semantic ID.",
+  "gaps": "Topic and AI-video indexes are not modelled. Written from reading the source, which was not run."
+ }
+]

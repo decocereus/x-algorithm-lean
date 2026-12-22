@@ -1,0 +1,53 @@
+# Third-party code
+
+This repository contains text copied from [xai-org/x-algorithm](https://github.com/xai-org/x-algorithm/tree/706805eb64838b32149655d53aad106794f71122), commit `706805eb64838b32149655d53aad106794f71122`. Upstream publishes it under the [Apache License 2.0](licenses/x-algorithm-LICENSE.txt). The copy of that license here is unchanged.
+
+The Apache License applies to the upstream material below. This file does not grant a license for the rest of the repository, which has no license of its own yet. The project is not affiliated with or endorsed by X or xAI.
+
+## What is copied
+
+| File here | Upstream text |
+| --- | --- |
+| [AccountRules.lean](AccountRules.lean) | All of `safety-label-user-agg/postToUserLabelRules.strato` |
+| [AccountEvents.lean](AccountEvents.lean) | All of `safetyLabelToUserLevelAggregationV2Processor.strato` and `safetyLabelToUserLevelAggregationV2Forwarder.strato` in `safety-label-user-agg/` |
+| [Activation.lean](Activation.lean), between the `GENERATED` markers | `enable` methods, helpers and parameter declarations from `home-mixer/` and `candidate-pipeline/` |
+| [Bridge/SourceFilters.lean](Bridge/SourceFilters.lean) | Filters and helpers from `home-mixer/` and `candidate-pipeline/` |
+| [Bridge/SourceValue.lean](Bridge/SourceValue.lean) | Scoring code from `xai-value-model/` and `vm-ranker/scoring/value_model.rs` |
+| [Bridge/SourceParams.lean](Bridge/SourceParams.lean) | Parameter declarations from `vm-ranker/params.rs` |
+| [ScoringInputProof/Source.lean](ScoringInputProof/Source.lean) | Request handling and input preparation from `vm-ranker/ranking_config.rs`, `vm-ranker/scoring/{value_model,mod}.rs` and `xai-value-model/{inputs,proto,scoring}.rs` |
+| [SelectorProof/Source.lean](SelectorProof/Source.lean) | `sort` from `candidate-pipeline/selector.rs` and the identical `score` methods in `home-mixer/selectors/top_k_score_selector.rs` and `home-mixer/selectors/passthrough_selector.rs` |
+| [PythonSource/Text.lean](PythonSource/Text.lean) | All of `adult-content/calibration.py` and `clip/modules.py`. Parts of `clip/utils/model_utils.py`, `clip/utils/train_utils.py`, `pnsfwmedia/model_experimental.py` and `phoenix/xrex/models/page_rl.py` |
+| [ScalaSource/Source.lean](ScalaSource/Source.lean) | Members of nine files in `simclusters/simclusters_v2/` and `simclusters/simclustersann/` |
+
+A comment in each file names the upstream path. The text is placed inside Lean strings and cut into excerpts. The code itself is not edited, and the matching script in `checks/` compares it with upstream.
+
+Smaller uses:
+
+- Scripts in `checks/`, `check.py` and `filter_checks.py` quote short lines and signatures to find code in a checkout. They read the rest from the checkout when they run.
+- The other Lean models restate upstream logic by hand. The blocks marked `GENERATED` in [Visibility.lean](Visibility.lean) are tables derived from the Rust rules.
+- [Inventory/](Inventory) holds upstream paths, hashes, names and conditions.
+
+## Upstream notices
+
+`phoenix/xrex/models/page_rl.py` starts with this header, also recorded in the generated Lean module:
+
+```text
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 X.AI Corp.
+```
+
+The other copied files have no copyright header upstream.
+
+Upstream has no `NOTICE` at its root. Its nested notices cover code that is not copied here:
+
+| Upstream file | Covers |
+| --- | --- |
+| [phoenix/NOTICE](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/phoenix/NOTICE) and [THIRD_PARTY_NOTICES.md](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/phoenix/THIRD_PARTY_NOTICES.md) | `xrex/cutedsl/` and `xrex/pallas/ranker_attention.py`, derived from flash-attention, CUTLASS, QuACK and jax-triton |
+| [phoenix/xrex/cutedsl/quack/LICENSE](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/phoenix/xrex/cutedsl/quack/LICENSE) | QuACK |
+| [abuse-ledger-service/NOTICE](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/abuse-ledger-service/NOTICE) | `src/tls.rs`, derived from tokio-postgres-rustls |
+
+If a later change copies any of those files, add the matching notice here.
+
+## Additional attribution
+
+X's `clip/modules.py` has no file-level notice identifying the origin of its `LayerNorm` and `PositionwiseFeedForward` classes. They resemble [The Annotated Transformer](https://nlp.seas.harvard.edu/annotated-transformer/). We include [Alexander Rush's MIT notice](licenses/annotated-transformer-LICENSE.txt) as a precaution, copied from [the reference repository](https://github.com/harvardnlp/annotated-transformer/blob/debc9fd747bb2123160a98046ad1c2d4da44a567/LICENSE). The upstream history does not establish that these classes came from that repository.

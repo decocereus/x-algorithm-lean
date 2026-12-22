@@ -1,0 +1,80 @@
+[
+ {
+  "id": "selector-sort",
+  "level": "source",
+  "discharges": [
+   "framework-3"
+  ],
+  "check": "checks/SelectorOrder.py",
+  "theorems": [
+   "SelectorOrder.sort_small",
+   "SelectorOrder.sort_large",
+   "SelectorOrder.sort_source",
+   "SelectorOrder.sort_positions",
+   "SelectorOrder.descending_stable",
+   "SelectorOrder.stable_unique",
+   "SelectorOrder.comparator_total_iff",
+   "SelectorOrder.nan_ties",
+   "SelectorOrder.nan_keeps",
+   "SelectorOrder.nan_any_order"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "sort"
+   ]
+  },
+  "says": "With no NaN score, the kernel-parsed Selector::sort returns the unique stable descending sort of its input. Tied candidates keep their relative input order. This holds in the branch that swaps along cycles and in the branch that calls sort_by, for any candidate size and any number of candidates. With a NaN score the guarantee is only the one in selector-sort-nan. The check compiles the unchanged file with rustc and compares orders.",
+  "gaps": "The Rust meaning in Bridge/Semantics.lean and SelectorProof/Context.lean is not proved against rustc. sort_by and sort_unstable_by are assumed to keep their documented contracts. score must return one value per candidate and have no side effect. size_of is a parameter. Memory and capacity are not modelled."
+ },
+ {
+  "id": "selector-sort-nan",
+  "level": "source",
+  "check": "checks/SelectorOrder.py",
+  "theorems": [
+   "SelectorOrder.comparator_total_iff",
+   "SelectorOrder.nan_ties",
+   "SelectorOrder.nan_keeps",
+   "SelectorOrder.nan_any_order"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "sort"
+   ]
+  },
+  "says": "With a NaN score, the parsed sort returns its input if all other scores are equal. If two of them differ, the comparator is not an order and the contract of sort_by allows every permutation and a panic. In all cases it panics or returns every candidate once. The check sees both misorder and panics in compiled Rust.",
+  "gaps": "Says what the documented contract allows, not what one version of the standard library does. The check prints that for the installed rustc. Whether a NaN score reaches the selector in practice is not known. Same limits as selector-sort."
+ },
+ {
+  "id": "selector-select",
+  "level": "source",
+  "theorems": [
+   "SelectorOrder.select_source"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "select"
+   ]
+  },
+  "says": "The parsed Selector::select, calling the parsed sort, selects the first size candidates of the stable descending sort, or all of them without a size, and returns the rest in order. Bridge.select_source assumed that order.",
+  "gaps": "No score may be NaN. Relies on the Rust meaning in Bridge/Semantics.lean and SelectorProof/Context.lean, which is not proved against rustc, and on the contracts of the two library sorts. TopKScoreSelector and both blenders replace select, so of the published selectors only PassthroughSelector runs this one. Selector::run is not covered."
+ },
+ {
+  "id": "selector-score",
+  "level": "source",
+  "theorems": [
+   "SelectorOrder.score_source",
+   "SelectorOrder.passthrough_source",
+   "SelectorOrder.demo_selected"
+  ],
+  "sources": {
+   "home-mixer/selectors/passthrough_selector.rs": [
+    "score"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "score"
+   ]
+  },
+  "says": "The parsed score method, the same text in both selectors, reads the score field and takes a missing one as negative infinity. On Lean's bit-level binary64, the parsed select, sort and score of PassthroughSelector keep every post, best score first. demo_selected runs the parsed value model on four posts and then the parsed selector on its scores.",
+  "gaps": "No score field may be NaN. That the field holds the value model's output is assumed: the scorers and the VMRanker call in between are not covered. The select of TopKScoreSelector, which calls sort between its own steps for carousel posts, is not covered. Lean has one NaN, so payloads are lost. Same Rust meaning and library contracts as selector-select."
+ }
+]

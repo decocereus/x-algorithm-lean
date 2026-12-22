@@ -1,0 +1,8 @@
+# Build and check outputs. Everything else belongs in the repository.
+.lake/
+*.olean
+*.olean.*
+*.ilean
+__pycache__/
+*.pyc
+/report.json

@@ -1,0 +1,407 @@
+[
+ {
+  "id": "engine",
+  "level": "differential",
+  "theorems": [
+   "Delivery.conservation",
+   "Delivery.provenance",
+   "Delivery.spawned_schedule_independent",
+   "Delivery.scorer_length_mismatch",
+   "Delivery.runHydrators_length"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "hydrate_query",
+    "hydrate_dependent_query",
+    "fetch_candidates",
+    "run_hydrators",
+    "run_spawned_hydrators",
+    "run_filters",
+    "score",
+    "select"
+   ],
+   "candidate-pipeline/hydrator.rs": [
+    "checked_len",
+    "update_all"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "update_all"
+   ]
+  },
+  "says": "If every stage keeps ids and every filter and selector splits its input, each fetched candidate leaves exactly once: selected, not selected or filtered. Spawned hydrators give the same result in any completion order. A scorer reply of the wrong length changes nothing.",
+  "gaps": "The stage contracts are assumptions, and two published selectors do not meet them. The check ran synthetic stages on a small single-threaded executor. Tokio, deadlines, cancellation, panics in tasks, caching hydrators and side effects are not modelled.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "selector-sort",
+  "level": "differential",
+  "theorems": [
+   "Delivery.takeTop_optimal",
+   "Delivery.index_branch_correct",
+   "Delivery.sortDesc_perm",
+   "Delivery.sortDesc_sorted"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "select",
+    "sort"
+   ]
+  },
+  "says": "The default selector returns a best-scoring prefix. The index sort used for 64 or more large candidates gives the same list as the plain stable sort.",
+  "gaps": "Scores are exact rationals or minus infinity. NaN, signed zero and rounding are excluded.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "top-50",
+  "level": "differential",
+  "theorems": [
+   "Delivery.selectTopK_shape",
+   "Delivery.selectTopK_accounting"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ]
+  },
+  "says": "At most 50 ranked posts are selected, then at most the configured number of carousel extras. Each extra also stays in the not-selected list, so extras are counted twice.",
+  "gaps": "Test scores are multiples of 1/4. NaN is excluded. The learned carousel score and the immersive scores are not exercised.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "conversation-dedup",
+  "level": "differential",
+  "theorems": [
+   "Delivery.one_per_convo",
+   "Delivery.convo_keeps_best",
+   "Delivery.extras_never_displace",
+   "Delivery.extra_can_erase_post"
+  ],
+  "sources": {
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ]
+  },
+  "says": "One post per conversation survives and none in it scored higher. A missing score counts as zero, so a carousel extra can remove a post with a negative score. This cannot happen when no extra outscores a post and the carousel does not take videos from the feed.",
+  "gaps": "Finite random inputs. How often an extra shares a conversation with a negatively scored post is unknown.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "carousel",
+  "level": "differential",
+  "theorems": [
+   "Delivery.carousel_contract",
+   "Delivery.carousel_disjoint_from_feed",
+   "Delivery.videoCarouselFilter_perm"
+  ],
+  "sources": {
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "select_videos",
+    "take_distinct",
+    "top_videos_by_carousel_score",
+    "shows_carousel_video",
+    "is_carousel_video",
+    "is_carousel_only",
+    "allowed_source",
+    "was_seen"
+   ]
+  },
+  "says": "The carousel is absent or holds three to five distinct eligible videos, and shares no media with the 35 posts kept below it.",
+  "gaps": "Embedding dedup, the learned carousel model and the immersive score weights were switched off in the check. The carousel is off at the published default.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "phoenix-output",
+  "level": "model",
+  "theorems": [
+   "Delivery.phoenix_output",
+   "Delivery.phoenixPost_perm",
+   "Delivery.phoenix_draws"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "PhoenixCandidatePipeline",
+    "result_size"
+   ]
+  },
+  "says": "For any sources, hydrators, filters and scorers, the modelled Phoenix pipeline returns at most 35 posts, one per conversation, none flagged for a visibility drop.",
+  "gaps": "The pipeline file is not compiled. The check compares only its selector, post-selection filter list and result size as text. The published hydrators, filters and scorers are not instantiated. A post with no visibility result is kept."
+ },
+ {
+  "id": "slot-spread",
+  "level": "differential",
+  "theorems": [
+   "Delivery.slotSpread_spec",
+   "Delivery.spreadSlots_good",
+   "Delivery.assemble_bag"
+  ],
+  "sources": {
+   "home-mixer/ads/slot_spread_blender.rs": [
+    "blend",
+    "spread_slots",
+    "assign",
+    "pick",
+    "nearest",
+    "unpaired_drop",
+    "low_risk_shortage_drop"
+   ],
+   "home-mixer/ads/neighbours.rs": [
+    "fit",
+    "first_match",
+    "assemble",
+    "page_capacity",
+    "unplaceable_drop",
+    "safe_slot_estimate"
+   ],
+   "home-mixer/ads/user_load.rs": [
+    "kept_count",
+    "thin"
+   ],
+   "home-mixer/ads/util.rs": [
+    "compute_spacing",
+    "low_risk_block",
+    "handle_block"
+   ],
+   "home-mixer/ads/drops.rs": [
+    "truncate_recording_drops",
+    "adjacency_drop"
+   ]
+  },
+  "says": "The default ad blender returns at most 35 items when it places an ad. Both neighbours of each ad are compatible, at least three posts separate ads, ads keep their order and each ad is shown or reported once.",
+  "gaps": "This does not say posts keep their order: the blender swaps posts, including the top one, to find compatible neighbours. Keywords were single words split on spaces, not X's tokenizer. Page-score tiers are not exercised. The hash that thins ads is arbitrary in the proof.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "other-ad-blenders",
+  "level": "differential",
+  "theorems": [
+   "Delivery.partitionOrganic_spec",
+   "Delivery.timeGap_spec",
+   "Delivery.multiRisk_spec",
+   "Delivery.safeGap_spec",
+   "Delivery.safeGap_ignores_exclusions"
+  ],
+  "sources": {
+   "home-mixer/ads/partition_organic_blender.rs": [
+    "blend_impl"
+   ],
+   "home-mixer/ads/time_gap_blender.rs": [
+    "blend_impl",
+    "assemble_time_gap"
+   ],
+   "home-mixer/ads/multi_risk_blender.rs": [
+    "blend_with_drops"
+   ],
+   "home-mixer/ads/safe_gap_blender.rs": [
+    "blend_impl",
+    "assign_ads_to_gaps",
+    "find_best_gap"
+   ],
+   "home-mixer/ads/util.rs": [
+    "keyword_block",
+    "find_safe_gaps",
+    "interleave_and_finalize"
+   ]
+  },
+  "says": "These four blenders do not panic in the model, duplicate nothing and exceed 35 items only when more posts than that arrive. partition_organic, time_gap and multi_risk place ads only beside compatible posts. safe_gap checks only the risk verdict and ignores advertiser exclusions.",
+  "gaps": "None is the published default. least_movement is not claimed: its search has no model, and the check only tests its output against the placement rules in 1,200 cases. Keywords were single words.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "for-you-modules",
+  "level": "differential",
+  "theorems": [
+   "Delivery.forYouSelect_spec",
+   "Delivery.addModules_adorned",
+   "Delivery.moduleCount_le"
+  ],
+  "sources": {
+   "home-mixer/selectors/blender_selector.rs": [
+    "select",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "insert_video_carousel",
+    "drop_carousel_if_who_to_follow_present",
+    "pin_push_to_home",
+    "insert_frames",
+    "insert_planned_frames",
+    "insert_feed_survey",
+    "partition_feed_items"
+   ],
+   "home-mixer/frames/plan.rs": [
+    "plan",
+    "plan_in"
+   ],
+   "home-mixer/frames/placement.rs": [
+    "slots"
+   ]
+  },
+  "says": "Adding modules keeps the blended posts and ads and their neighbours. It adds at most eleven items besides prompts, whose number the selector does not limit.",
+  "gaps": "Ads-only timelines are excluded from the theorems. The exact position of each module is compared by the check, not stated by a theorem. The frame request step is not modelled, so the selector is also tested on frame sets that the published catalog cannot produce.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "feed-filters",
+  "level": "differential",
+  "theorems": [
+   "Delivery.adjacentServed_spec",
+   "Delivery.sameAuthor_posts",
+   "Delivery.push_ads",
+   "Delivery.forYou_filters",
+   "Delivery.conversation_posts",
+   "Delivery.conversation_ads"
+  ],
+  "sources": {
+   "home-mixer/filters/ad_adjacent_served_filter.rs": [
+    "filter",
+    "first_served_adjacency",
+    "find_swap_in_candidate",
+    "insert_eligible_neighbour"
+   ],
+   "home-mixer/filters/organic_same_author_ad_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/invalid_conversation_module_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/util/conversation_grouping.rs": [
+    "select_conversation_modules"
+   ]
+  },
+  "says": "The served-post filter finishes, removes only ads and leaves no ad beside a served post. The author filter removes only ads, and the push filter never removes one. The conversation filter leaves ads alone.",
+  "gaps": "The served-post filter is off at the published default and its request-context exceptions are not modelled. The author filter ignores the pushed post's author. conversation_posts restates the model's keep rule and does not justify it.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "following-blender",
+  "level": "differential",
+  "theorems": [
+   "Delivery.following_spec",
+   "Delivery.following_keeps",
+   "Delivery.insertPrompts_adorned",
+   "Delivery.insertAt_adorned"
+  ],
+  "sources": {
+   "home-mixer/ads/following_ad_blender.rs": [
+    "compute_spacing",
+    "compute_first_position",
+    "same_conversation_unit",
+    "blend_units",
+    "group_block",
+    "blend_with_spacing"
+   ],
+   "home-mixer/selectors/following_blender_selector.rs": [
+    "select",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "partition_feed_items"
+   ]
+  },
+  "says": "The Following blender shows a prefix of the posts in order, places ads only between compatible posts and reports each ad it does not show. If posts and ads together fit the limit of 110, every post is shown.",
+  "gaps": "When they do not fit, posts are cut from the end. No code in the release limits the number of ads to the nine places reserved for them. How many the ad service returns is unknown. The check offered at most 14 ads, so the 20-ad example in Delivery.lean was evaluated in Lean only.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "following-order",
+  "level": "differential",
+  "theorems": [
+   "Delivery.reverseChron_order"
+  ],
+  "sources": {
+   "home-mixer/sources/following_night_owl_source.rs": [
+    "source"
+   ],
+   "home-mixer/selectors/passthrough_selector.rs": [
+    "score"
+   ]
+  },
+  "says": "The Following source sorts hits newest first. The selector and filters keep that order, and at most 101 posts leave.",
+  "gaps": "Assumes hydrators keep ids and scores and filters return sublists. The check used stand-in filters and a stand-in Night Owl. The published hydrators and filters are not instantiated.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "following-cursors",
+  "level": "differential",
+  "theorems": [
+   "Delivery.bottom_cursor_asks",
+   "Delivery.stalled_cursor",
+   "Delivery.gap_cursor_asks",
+   "Delivery.entrySorts_strict",
+   "Delivery.sorts_continue"
+  ],
+  "sources": {
+   "home-mixer/sources/following_night_owl_source.rs": [
+    "pagination_for_cursor"
+   ],
+   "home-mixer/util/urt/reverse_chron_following/cursors.rs": [
+    "initial_sort_index",
+    "build_cursors",
+    "should_emit_gap_cursor"
+   ],
+   "home-mixer/util/urt/cursors.rs": [
+    "initial_sort_index",
+    "build_cursors"
+   ]
+  },
+  "says": "A Following bottom cursor asks for ids below the smallest surviving post. If a page has no surviving post, the cursor repeats the request. A truncated refresh leaves a gap cursor for the missing span. Sort indices fall across pages.",
+  "gaps": "Cursor text encoding, the clock, the 365-day window and the rest of the search query are not compared. What Night Owl returns for a request is outside the release.",
+  "check": "checks/Delivery.py"
+ },
+ {
+  "id": "following-scroll",
+  "level": "model",
+  "theorems": [
+   "Delivery.next_page",
+   "Delivery.scroll_complete",
+   "Delivery.newestFirst_strict"
+  ],
+  "sources": {
+   "home-mixer/sources/reverse_chron_posts_source.rs": [
+    "source"
+   ]
+  },
+  "says": "In an idealised timeline, following each page's bottom cursor returns every post that passes the filters, once.",
+  "gaps": "Covers posts before blending. Posts cut because of ads or prompts, or removed by the conversation filter, are not counted as lost. Assumes a fixed set of posts, full and correct search replies ordered by id, filters that judge each post alone and no page that is filtered away entirely. Not compared with Rust."
+ },
+ {
+  "id": "feeds-composed",
+  "level": "model",
+  "theorems": [
+   "Delivery.forYou_end_to_end",
+   "Delivery.forYou_fits",
+   "Delivery.fullFeed_overflows",
+   "Delivery.home_end_to_end",
+   "Delivery.rankedFollowing_end_to_end",
+   "Delivery.following_end_to_end"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "ForYouCandidatePipeline",
+    "result_size"
+   ],
+   "home-mixer/candidate_pipeline/ranked_following_candidate_pipeline.rs": [
+    "RankedFollowingCandidatePipeline",
+    "result_size"
+   ],
+   "home-mixer/candidate_pipeline/following_candidate_pipeline.rs": [
+    "FollowingCandidatePipeline",
+    "result_size"
+   ],
+   "home-mixer/params/config.rs": [
+    "FOR_YOU_MAX_RESULT_SIZE",
+    "RANKED_FOLLOWING_MAX_RESULT_SIZE",
+    "FOLLOWING_PIPELINE_RESULT_SIZE"
+   ]
+  },
+  "says": "For any source replies, the modelled pipelines return at most 48, 38 and 112 items and only posts and ads that a source supplied. With at most 35 posts, two prompts and the served-post filter off, the For You cut removes nothing. One selector input makes 49 items and loses the last.",
+  "gaps": "Not the wired feed from request to response. The pipeline files are not compiled; the check compares their stage lists as text and runs X's stages in an equivalent pipeline. Ads-only timelines are excluded. home_end_to_end assumes the Phoenix stages keep ids and only remove posts. The 49-item input repeats a pinned frame that the published frame request step asks for once. Head cards and the trace frame are added later. Timeline conversion, async and failures are not covered."
+ }
+]

@@ -1,0 +1,135 @@
+[
+ {
+  "id": "ranker-bridge",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreComposition.published_weights",
+   "ForYou.ScoreComposition.published_context",
+   "ForYou.ScoreComposition.vm_inputs",
+   "ForYou.ScoreComposition.stage_is_value",
+   "ForYou.ScoreComposition.ranker_serves_value",
+   "ForYou.ScoreComposition.cold_start_is_lift",
+   "ForYou.ScoreComposition.fresh_scores"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "compute_or_fallback",
+    "weights_from_params",
+    "scoring_context",
+    "candidate_inputs"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "served_pre_dpp_scores",
+    "ranked_candidates"
+   ],
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores",
+    "set_future_time_5m_centered_secs"
+   ],
+   "vm-ranker/params.rs": [
+    "FutureTime5mWeight",
+    "OonWeightFactor"
+   ]
+  },
+  "says": "At published settings the ranker without DPP returns ForYou.value for every candidate, then content dedup. The check runs whole pages through pinned Rust.",
+  "gaps": "Exact rationals, not f64. No DPP and no topic request. Assumes distinct ids, no author bonus and that a mutual follow is in network. Debias values are inputs and the whole-page tests have none. Feature switches and protobuf types are stand-ins.",
+  "check": "checks/ScoreComposition.py"
+ },
+ {
+  "id": "third-post",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreComposition.same_network_keeps_order",
+   "ForYou.ScoreComposition.reversal_iff",
+   "ForYou.ScoreComposition.reversal_shape",
+   "ForYou.ScoreComposition.mean_of_split",
+   "ForYou.ScoreComposition.replace_shifts_mean",
+   "ForYou.ScoreComposition.insert_shifts_mean",
+   "ForYou.ScoreComposition.third_post_reverses_iff",
+   "ForYou.ScoreComposition.weak_post_reverses_top_two",
+   "ForYou.ScoreComposition.original_example_full_pass"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "set_future_time_5m_centered_secs",
+    "compute_value_scores"
+   ]
+  },
+  "says": "The exact condition for a third post to reverse two others through the session-time mean, with an example at ordinary magnitudes for 3 to 1,500 posts.",
+  "gaps": "Fresh posts, one per author, no lift, and nonnegative weighted sums. The example's predictions are invented and tuned to a near tie. Frequency in real feeds is unknown. DPP and later stages are excluded.",
+  "check": "checks/ScoreComposition.py"
+ },
+ {
+  "id": "local-path",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreComposition.local_ignores_session_time"
+  ],
+  "sources": {
+   "home-mixer/scorers/value_model.rs": [
+    "weights_for",
+    "scoring_inputs",
+    "weighted_score"
+   ]
+  },
+  "says": "The local scorer never reads predicted session time.",
+  "gaps": "Whether a deployed model returns the prediction is unknown.",
+  "check": "checks/ScoreComposition.py"
+ },
+ {
+  "id": "reachability",
+  "level": "model",
+  "theorems": [
+   "ForYou.ScoreComposition.cached_page_scores",
+   "ForYou.ScoreComposition.cached_page_ignores_predictions",
+   "ForYou.ScoreComposition.home_requests_never_new_user"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "home_future_time_5m_secs",
+    "enable"
+   ],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "hydrate",
+    "MIN_CACHED_POSTS_THRESHOLD"
+   ],
+   "home-mixer/models/query.rs": [
+    "reuses_cached_scores"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "NEW_USER_MIN_FOLLOWING"
+   ]
+  },
+  "says": "A fully cached page ignores new predictions. The new-user discount cannot be reached from Home Mixer's request.",
+  "gaps": "The Home Mixer files are read, not run. The check only confirms their text. Cached scores still hold the term from their first pool. Deployed settings are unknown."
+ },
+ {
+  "id": "complete-reply",
+  "level": "model",
+  "theorems": [
+   "ForYou.ScoreComposition.rank_answers_all",
+   "ForYou.ScoreComposition.merge_complete",
+   "ForYou.ScoreComposition.complete_reply_no_fallback",
+   "ForYou.ScoreComposition.finish_reply",
+   "ForYou.ScoreComposition.home_scores"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "build",
+    "candidate"
+   ],
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "DropDuplicatesFilter",
+    "deduplicate"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank"
+   ]
+  },
+  "says": "The ranker answers for every candidate, so with distinct ids no post is left on its local score after a successful call.",
+  "gaps": "Proved for the path without DPP. That ids are distinct and that the request has one entry per post is read from source. Extracted request and merge fragments are run, not the whole functions. A truncated reply, another server and the two settings that take the reply from Phoenix are excluded."
+ }
+]

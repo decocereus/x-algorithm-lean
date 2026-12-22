@@ -1,0 +1,22 @@
+[
+ {
+  "id": "weights-from-params",
+  "level": "source",
+  "theorems": [
+   "Bridge.setMult_eq",
+   "Bridge.perturbed_eq",
+   "Bridge.defaults_source"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "weights_from_params"
+   ],
+   "xai-value-model/weights.rs": [
+    "set_multiplicative",
+    "perturbed"
+   ]
+  },
+  "says": "Running weights_from_params on the parsed vm-ranker defaults gives the listed weights for every viewer.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Reads each param! default as its value. Deployed switch values can differ. perturbed is covered only when sigma is at most 0, its default. This is the ranker's builder, not Home Mixer's."
+ }
+]

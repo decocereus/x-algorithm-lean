@@ -1,0 +1,117 @@
+[
+ {
+  "id": "side-effects-cache-content",
+  "level": "differential",
+  "theorems": [
+   "ForYou.SideEffects.toCache_perm",
+   "ForYou.SideEffects.toCache_mem",
+   "ForYou.SideEffects.usable_iff",
+   "ForYou.SideEffects.unscored_not_cached"
+  ],
+  "sources": {
+   "home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs": ["get_candidates_to_cache", "enable"],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": ["MIN_CACHED_POSTS_THRESHOLD"]
+  },
+  "says": "The cache writer stores only candidates it was given with a positive weighted score, none twice. The next request can use the entry exactly when at least 500 of those are not carousel-only, for a cap of at least 500.",
+  "gaps": "Finite random candidates. A stand-in replaces CarouselScoring. JSON and zstd are not run, so the stored form of a post is read from source only. is_prod is taken as true.",
+  "check": "checks/SideEffects.py"
+ },
+ {
+  "id": "side-effects-cache-time",
+  "level": "model",
+  "theorems": [
+   "ForYou.SideEffects.answer_origin",
+   "ForYou.SideEffects.reads_do_not_renew",
+   "ForYou.SideEffects.read_your_write",
+   "ForYou.SideEffects.other_key",
+   "ForYou.SideEffects.late_write_wins"
+  ],
+  "sources": {
+   "home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs": ["side_effect", "REDIS_TTL_SECONDS"],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": ["hydrate"]
+  },
+  "says": "For any interleaving of requests with writes that land late, out of order or never, a cached answer comes from one request that had no usable cache, and that request's write landed less than 180 seconds ago. An older request's write can land last and win.",
+  "gaps": "Assumes that Redis SET with an expiry replaces the value, that GET returns the last committed one until it expires, and that both sides share a clock. The key function is not published. Replicas and eviction are not modelled. The time from a request's reads to its write has no bound."
+ },
+ {
+  "id": "side-effects-stale-network-flag",
+  "level": "model",
+  "theorems": [
+   "ForYou.SideEffects.flag_lags_follow_list",
+   "ForYou.SideEffects.stale_iff",
+   "ForYou.SideEffects.fresh_not_stale",
+   "ForYou.SideEffects.cached_author_cap",
+   "ForYou.SideEffects.usable_needs_seven_authors",
+   "ForYou.SideEffects.thunder_can_answer",
+   "ForYou.SideEffects.stale_result_reachable"
+  ],
+  "sources": {
+   "home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs": ["get_candidates_to_cache", "side_effect"],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": ["hydrate", "update"],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": ["enable", "fetch"]
+  },
+  "says": "A post from the cache is wrongly marked in-network exactly when the account was followed when the cached request read the follow list and is not now. A two-request run reaches it with 35 posts by one unfollowed account. An in-network-only request cannot fill the cache from fewer than seven accounts.",
+  "gaps": "Definitions are written by hand and joined to RequestFlow.lean, so its assumptions apply. The run uses made-up posts, scores by position and a blender that changes nothing. Its Thunder answers satisfy the Thunder model, but the store is given, not built by inserts. The seven-account bound needs the carousel off, as published, and Thunder's published limits."
+ },
+ {
+  "id": "side-effects-served-history",
+  "level": "differential",
+  "theorems": [
+   "ForYou.SideEffects.puts_commute",
+   "ForYou.SideEffects.same_time_overwrites",
+   "ForYou.SideEffects.record_survives",
+   "ForYou.SideEffects.served_ids_known",
+   "ForYou.SideEffects.served_ids_forgotten",
+   "ForYou.SideEffects.fatigue_holds",
+   "ForYou.SideEffects.trim_spares",
+   "ForYou.SideEffects.fatigue_lost",
+   "ForYou.SideEffects.record_has_posts",
+   "ForYou.SideEffects.shown_post_not_repeated",
+   "ForYou.SideEffects.cap_repeats_posts"
+  ],
+  "sources": {
+   "home-mixer/side_effects/update_served_history_side_effect.rs": ["side_effect", "build_entries", "build_post_entries", "build_tweet_entry", "build_video_carousel_entry"],
+   "home-mixer/side_effects/truncate_served_history_side_effect.rs": ["enable", "side_effect", "MAX_RESPONSES"],
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": ["recently_served_ids", "is_module_eligible"],
+   "home-mixer/clients/served_history_client.rs": ["SCAN_LIMIT"]
+  },
+  "says": "If a response's record landed, was written in the last 10 minutes and fits with all newer IDs in the 100-ID cap, the next response shows none of its posts. Each condition matters: with every write done, a response of 35 replies lets two of its posts return.",
+  "gaps": "Finite random histories in a sorted map, not Manhattan. A read may miss a write that has just landed. Ads and Who to Follow are reduced to what the rules read. Cross-platform history is off by default and left out. The links to a full response inherit the assumptions of RequestFlow.lean.",
+  "check": "checks/SideEffects.py"
+ },
+ {
+  "id": "side-effects-other-state",
+  "level": "differential",
+  "theorems": [
+   "ForYou.SideEffects.overlapping_stamps_lose_one",
+   "ForYou.SideEffects.frame_window",
+   "ForYou.SideEffects.device_account_visible",
+   "ForYou.SideEffects.device_account_missed"
+  ],
+  "sources": {
+   "home-mixer/side_effects/update_past_request_timestamps_side_effect.rs": ["side_effect", "MAX_NON_POLLING_TIMES"],
+   "home-mixer/side_effects/record_device_account_side_effect.rs": ["enable", "side_effect"],
+   "home-mixer/query_hydrators/cross_account_seen_query_hydrator.rs": ["DEVICE_ACCOUNTS_WINDOW_MS", "DEVICE_ACCOUNT_REFRESH_MS"],
+   "home-mixer/frames/catalog.rs": ["fatigued"]
+  },
+  "says": "Overlapping requests can lose a past-request time. A served frame stays hidden for exactly its window. An account's use of a device is remembered for at least 42 hours, not always the full 48.",
+  "gaps": "Finite random cases. Writes are assumed to land. The device window starts at the last write, and frame keys other than the served one are left out.",
+  "check": "checks/SideEffects.py"
+ },
+ {
+  "id": "side-effects-response",
+  "level": "model",
+  "theorems": [
+   "ForYou.SideEffects.once_stable",
+   "ForYou.SideEffects.reply_unchanged",
+   "ForYou.SideEffects.empty_cell_is_exposed"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": ["execute_stages", "run_side_effects"],
+   "home-mixer/scored_posts_server.rs": ["candidates_to_scored_posts"],
+   "home-mixer/ads/drops.rs": ["AdDrops"]
+  },
+  "says": "The server owns its posts and reads one shared write-once cell while side effects run. If the cell is full, or no side effect sets it, the reply is the same wherever that read falls among their actions.",
+  "gaps": "That a clone is independent and that shared data changes only through its cells are properties of safe Rust, assumed here. That no side effect writes a cell comes from a text search of the release, not a proof. External crates are not searched."
+ }
+]

@@ -1,0 +1,161 @@
+[
+ {
+  "id": "client-calls",
+  "level": "differential",
+  "theorems": [
+   "VisibilityFlow.call_exact",
+   "VisibilityFlow.client_reads",
+   "VisibilityFlow.content_model",
+   "VisibilityFlow.equal_chunks_differ",
+   "VisibilityFlow.defaults_drop",
+   "VisibilityFlow.conversion_keeps"
+  ],
+  "sources": {
+   "visibility-filtering-client/vf_client.rs": [
+    "filter_tweets",
+    "chunk_results",
+    "result_to_visibility",
+    "to_visibility_reason",
+    "action_from_strato_reason"
+   ]
+  },
+  "says": "With each RPC failing on its own, a post reads the last answered RPC that carried it. A failed RPC leaves an error. A missing row or an unknown action reads as NotEvaluated. Every known action is kept.",
+  "gaps": "Agreement with the Rust is tested on 160 scripted calls, not proved. Protobuf types, the RPC wrapper and join_all are stand-ins that run in order. Timeouts and retries appear only as a failed RPC. The Strato client is compared only on its table from reason to action, which has no theorem here.",
+  "check": "checks/VisibilityFlow.py"
+ },
+ {
+  "id": "evaluate-chunks",
+  "level": "differential",
+  "theorems": [
+   "VisibilityFlow.plan_size",
+   "VisibilityFlow.plan_covers",
+   "VisibilityFlow.quote_with_outer",
+   "VisibilityFlow.evaluate_fails",
+   "VisibilityFlow.evaluate_aligned"
+  ],
+  "sources": {
+   "visibility-filtering-client/vf_client.rs": [
+    "plan_evaluate_chunks",
+    "evaluate_tweets",
+    "decode_response",
+    "decode_exact"
+   ],
+   "visibility-filtering-client/evaluated.rs": [
+    "decode"
+   ]
+  },
+  "says": "Every evaluate_tweets RPC carries 1 to 50 entries, all entries are sent, and a quote travels with its outer post when that was sent by itself. The call returns one result per entry in order, or fails as a whole.",
+  "gaps": "Agreement with the Rust is tested on 221 requests, not proved. The Thrift result state is replaced by a two-byte code, so its decoding is not covered. Home Mixer's ranking path does not use this call.",
+  "check": "checks/VisibilityFlow.py"
+ },
+ {
+  "id": "search-and-notification-outcomes",
+  "level": "differential",
+  "theorems": [
+   "VisibilityFlow.search_all_or_nothing",
+   "VisibilityFlow.outcome_kept"
+  ],
+  "sources": {
+   "visibility-filtering-client/vf_client.rs": [
+    "filter_search"
+   ],
+   "visibility-filtering-client/search.rs": [
+    "decode"
+   ],
+   "visibility-filtering-client/notifications.rs": [
+    "decode"
+   ]
+  },
+  "says": "Search returns one outcome per post or fails as a whole. A drop with an unknown reason number is still a drop, and only a missing outcome is an error.",
+  "gaps": "Tested on 80 searches and one table of outcomes. Which reason numbers are known is assumed. The empty and FILTER_NONE shortcuts are left out of the theorem. filter_notifications itself is not modelled.",
+  "check": "checks/VisibilityFlow.py"
+ },
+ {
+  "id": "hydrators",
+  "level": "differential",
+  "theorems": [
+   "VisibilityFlow.asks_nodup",
+   "VisibilityFlow.for_you_level",
+   "VisibilityFlow.following_level",
+   "VisibilityFlow.asked",
+   "VisibilityFlow.results_level",
+   "VisibilityFlow.row_survives",
+   "VisibilityFlow.quote_depends_on_feed_and_batch",
+   "VisibilityFlow.own_error_hides_quote",
+   "VisibilityFlow.empty_reply_drops",
+   "VisibilityFlow.tombstoned_ancestor"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate",
+    "fetch_vf_results",
+    "update",
+    "should_drop_ancillary",
+    "visibility_fields"
+   ],
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "fetch",
+    "apply"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Which level judges a post, its quote, its ancestors and its original in each feed, how the two answers merge, and exactly which rows both visibility filters keep, errors and defaults included.",
+  "gaps": "Agreement with the Rust is tested on 320 pages, not proved. The hydrators run on the newer client only. The stored visibility reason is not in the row model.",
+  "check": "checks/VisibilityFlow.py"
+ },
+ {
+  "id": "rules-to-response",
+  "level": "model",
+  "theorems": [
+   "VisibilityFlow.backend_exact",
+   "VisibilityFlow.rpc_unique",
+   "VisibilityFlow.row_shown",
+   "VisibilityFlow.vf_stage",
+   "VisibilityFlow.selected_first",
+   "VisibilityFlow.response_shown"
+  ],
+  "sources": {
+   "visibility-filtering/filter_tweets.rs": [
+    "handle_inner"
+   ],
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate"
+   ],
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "fetch"
+   ]
+  },
+  "says": "A returned post was selected before visibility ran. Unless the call for the post itself failed, no level blocks the post, a live ancestor, its quote or its original on the facts that call returned. RPCs may fail and look facts up independently.",
+  "gaps": "A theorem about the composed model. The rules and the client were compared with Rust in separate checks, never together with the real service. The facts an RPC finds are an input. Deleted ancestors come from a function of the post ID. Retrieval, blending and ads are outside."
+ },
+ {
+  "id": "mutes-and-batches",
+  "level": "model",
+  "theorems": [
+   "VisibilityFlow.mute_blocks",
+   "VisibilityFlow.no_keyword_rule",
+   "VisibilityFlow.mutes_honoured",
+   "VisibilityFlow.failed_lookup_reads_allowed",
+   "VisibilityFlow.failed_lookup_by_feed",
+   "VisibilityFlow.batch_equals_single",
+   "VisibilityFlow.batches_can_differ"
+  ],
+  "sources": {
+   "visibility-filtering/hydration/store.rs": [
+    "edges_and_failed"
+   ],
+   "visibility-filtering/hydration/inventory.rs": [
+    "classify",
+    "fails_node"
+   ]
+  },
+  "says": "Both timeline levels drop muted authors and reposts the viewer turned off, and both feeds honour a mute that a returned RPC saw, unless the post's own call failed. A failed mute lookup reads as Allow. A batch equals single requests only if every RPC returns and finds the same facts.",
+  "gaps": "edges_and_failed was read and reduced to one mute lookup. It is not run. The failed-lookup and batch results are single examples and say nothing about how often this happens."
+ }
+]

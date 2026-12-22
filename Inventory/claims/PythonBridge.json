@@ -1,0 +1,120 @@
+[
+ {
+  "id": "python-page-score",
+  "level": "source",
+  "theorems": [
+   "PythonBridge.page_score",
+   "PythonBridge.row_or_default"
+  ],
+  "sources": {
+   "phoenix/xrex/models/page_rl.py": [
+    "_row_or_default",
+    "page_serve_weighted_score"
+   ]
+  },
+  "says": "Evaluating the exact upstream text of page_serve_weighted_score, as parsed by the kernel, gives the stated score for every post, for all weights, absent options, NaN entries and array sizes.",
+  "gaps": "The meaning of Python and JAX is hand-written and trusted. The check compares it with CPython on finite inputs, with small stand-ins for JAX. Exact rationals, not float32. sigmoid and non-integer powers are arbitrary functions. Action numbers must be inside the logits array. Arguments are passed by position. Callers and page decoding are not covered.",
+  "check": "checks/PythonBridge.py"
+ },
+ {
+  "id": "python-page-order",
+  "level": "differential",
+  "theorems": [
+   "PythonBridge.published_defaults",
+   "PythonBridge.squash_order",
+   "PythonBridge.score_order",
+   "PythonBridge.default_order"
+  ],
+  "sources": {
+   "phoenix/xrex/models/page_rl.py": [
+    "PageServeScoreConfig",
+    "page_serve_weighted_score"
+   ]
+  },
+  "says": "The parsed class body of PageServeScoreConfig has the stated fields and default values. With those weights, and no weights or multiplicative option in the request, the final score orders the posts of a request as the raw score does.",
+  "gaps": "Not source evidence. published_defaults reads the class body with a hand-written walk instead of running the class, and the configclass decorator has no meaning here. The order theorems are about the score formula, which python-page-score links to the source. Exact rationals, not float32.",
+  "check": "checks/PythonBridge.py"
+ },
+ {
+  "id": "python-calibration",
+  "level": "source",
+  "theorems": [
+   "PythonBridge.get_interval",
+   "PythonBridge.pos_ratio_at_threshold",
+   "PythonBridge.pos_ratio_for_score",
+   "PythonBridge.metrics_init",
+   "PythonBridge.at_threshold",
+   "PythonBridge.at_all_thresholds",
+   "PythonBridge.fit_isotonic_regression",
+   "PythonBridge.calibrate_scores"
+  ],
+  "sources": {
+   "adult-content/calibration.py": [
+    "Metrics",
+    "at_threshold",
+    "at_all_thresholds",
+    "pos_ratio_at_threshold",
+    "get_interval",
+    "pos_ratio_for_score",
+    "fit_isotonic_regression",
+    "calibrate_scores"
+   ]
+  },
+  "says": "Evaluating the exact upstream text of each function, as parsed by the kernel, gives the result of the MediaModels definition for every finite table and threshold list, and raises where that has none.",
+  "gaps": "The meaning of Python, NumPy, pandas and scikit-learn is hand-written and trusted. The check compares it with CPython on finite inputs, with small stand-ins for the libraries. Exact rationals, not floats. calibrate_scores assumes a model of isotonic regression. The metrics theorems need a table with at least one row. Default thresholds, file input and output are not covered.",
+  "check": "checks/PythonBridge.py"
+ },
+ {
+  "id": "python-clip",
+  "level": "source",
+  "theorems": [
+   "PythonBridge.gelu",
+   "PythonBridge.create_logits",
+   "PythonBridge.get_avg"
+  ],
+  "sources": {
+   "clip/modules.py": [
+    "GeLU"
+   ],
+   "clip/utils/model_utils.py": [
+    "create_logits"
+   ],
+   "clip/utils/train_utils.py": [
+    "get_avg"
+   ]
+  },
+  "says": "Evaluating the exact upstream text, as parsed by the kernel, gives the MediaModels formulas for GeLU.forward on any shape, create_logits on rows with nonzero norm, and get_avg.",
+  "gaps": "The meaning of Python and PyTorch is hand-written and trusted. The check compares it with CPython on finite inputs, with small stand-ins for PyTorch. Exact rationals, not floats. tanh, sqrt, pi and norm are arbitrary functions. Module.__call__ and gradients are not covered.",
+  "check": "checks/PythonBridge.py"
+ },
+ {
+  "id": "python-clip-layer-norm",
+  "level": "differential",
+  "theorems": [
+   "PythonBridge.layer_norm"
+  ],
+  "sources": {
+   "clip/modules.py": [
+    "LayerNorm"
+   ]
+  },
+  "says": "Evaluating the exact upstream text of LayerNorm.forward, as parsed by the kernel, gives the MediaModels formula on matrices.",
+  "gaps": "Not source evidence for the class, because its constructor is not run and the fields it sets are given by hand. The meaning of Python and PyTorch is hand-written and trusted. Exact rationals, not floats. std is an arbitrary function, and std of one number is NaN in PyTorch. Module.__call__ and gradients are not covered.",
+  "check": "checks/PythonBridge.py"
+ },
+ {
+  "id": "python-nsfw-features",
+  "level": "source",
+  "theorems": [
+   "PythonBridge.final_features"
+  ],
+  "sources": {
+   "pnsfwmedia/model_experimental.py": [
+    "_get_final_feature_tensor"
+   ]
+  },
+  "says": "Evaluating the exact upstream text, as parsed by the kernel, appends the seven account features of MediaModels.finalFeatures to each row, for any CLIP network.",
+  "gaps": "The meaning of Python and TensorFlow is hand-written and trusted, and was not compared with TensorFlow itself. Exact rationals, not float32. log is an arbitrary function. The CLIP network and the classifier head are not covered.",
+  "check": "checks/PythonBridge.py"
+ }
+]

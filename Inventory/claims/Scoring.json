@@ -1,0 +1,363 @@
+[
+ {
+  "id": "additive-sum",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.weighted_closed",
+   "ForYou.Scoring.head_gain",
+   "ForYou.Scoring.missing_is_zero",
+   "ForYou.Scoring.head_tradeoff",
+   "ForYou.Scoring.reply_boost",
+   "ForYou.Scoring.dwell_boost",
+   "ForYou.Scoring.completion_range",
+   "ForYou.Scoring.gates_ignore_heads",
+   "ForYou.Scoring.unknown_network_neutral"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "compute_weighted_score",
+    "weighted_terms",
+    "fuse_heads",
+    "apply",
+    "product"
+   ],
+   "xai-value-model/weights.rs": [
+    "ValueModelWeights",
+    "reply_weight_for",
+    "dwell_weight_for"
+   ],
+   "xai-value-model/inputs.rs": [
+    "CandidateScoringInputs",
+    "bidirectional_boost_eligible"
+   ],
+   "xai-value-model/phoenix_scores.rs": [
+    "PhoenixScores"
+   ]
+  },
+  "says": "Closed form of the 31-term additive sum for any weights, and the exact effect of each prediction.",
+  "gaps": "Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. No f64 result is proved here.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "rounding",
+  "level": "model",
+  "theorems": [
+   "ForYou.Scoring.rounding_bound",
+   "ForYou.Scoring.binary64_factor",
+   "ForYou.Scoring.rounding_keeps_order",
+   "ForYou.Scoring.rounding_keeps_sign"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "compute_weighted_score"
+   ]
+  },
+  "says": "Error bound for the additive sum when every operation has relative error at most u.",
+  "gaps": "Covers the additive sum only. That IEEE f64 meets the error rule, without overflow or underflow, is assumed. Decimal weights are taken as exact. The offset, multipliers, multiplicative mode, debias and critic have no bound."
+ },
+ {
+  "id": "offset",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.offset_closed",
+   "ForYou.Scoring.offset_default",
+   "ForYou.Scoring.offset_strict",
+   "ForYou.Scoring.offset_le_iff",
+   "ForYou.Scoring.unoffset_offset",
+   "ForYou.Scoring.offset_nonneg_iff",
+   "ForYou.Scoring.zero_total_collapses",
+   "ForYou.Scoring.negative_total_reverses"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "offset_score",
+    "unoffset_score"
+   ],
+   "xai-value-model/weights.rs": [
+    "negative_sum",
+    "offset_negative_sum",
+    "offset_total_sum"
+   ]
+  },
+  "says": "The offset is strictly increasing with an exact inverse for weights with a positive total. States what fails otherwise.",
+  "gaps": "Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. Published defaults meet the conditions. Other settings are not rejected by the code.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "multiplicative",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.multiplicative_monotone",
+   "ForYou.Scoring.multiplicative_negative",
+   "ForYou.Scoring.multiplicative_positive",
+   "ForYou.Scoring.skip_penalises",
+   "ForYou.Scoring.not_dwelled_weight_dead",
+   "ForYou.Scoring.modes_disagree"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "multiplicative_score",
+    "skip_score",
+    "engage_sum",
+    "time_factor"
+   ],
+   "xai-value-model/weights.rs": [
+    "set_multiplicative"
+   ]
+  },
+  "says": "Direction of each effect in multiplicative mode.",
+  "gaps": "Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. powf is an input with stated properties, assumed of the real function. This mode is off by default.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "centering",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.future_centered_value",
+   "ForYou.Scoring.missing_future_differs",
+   "ForYou.Scoring.centering_keeps_raw_gap",
+   "ForYou.Scoring.centered_sum_zero",
+   "ForYou.Scoring.third_post_flips_order",
+   "ForYou.Scoring.missing_video_secs_differs",
+   "ForYou.Scoring.user_secs_range"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "set_future_time_5m_centered_secs",
+    "set_user_video_continuation"
+   ]
+  },
+  "says": "Centering keeps gaps in the raw sum, but the later network factor lets a third post reverse two others.",
+  "gaps": "Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. third_post_flips_order picks its steps by hand and uses unrealistic predictions. ScoreComposition covers the full pass, the exact condition and reachability.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "multipliers",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.pool_count",
+   "ForYou.Scoring.pool_count_strict",
+   "ForYou.Scoring.diversity_closed",
+   "ForYou.Scoring.diversity_range",
+   "ForYou.Scoring.diversity_strict",
+   "ForYou.Scoring.diversity_keeps_author_order",
+   "ForYou.Scoring.network_multiplier",
+   "ForYou.Scoring.neutral_class_factors",
+   "ForYou.Scoring.class_factor_value",
+   "ForYou.Scoring.class_monotone",
+   "ForYou.Scoring.class_dip",
+   "ForYou.Scoring.pre_offset_closed",
+   "ForYou.Scoring.post_offset_sign_inversion",
+   "ForYou.Scoring.discount_raises_negative"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "author_pool_counts",
+    "diversity_multiplier",
+    "post_fusion_multipliers",
+    "class_factor_score",
+    "oon_applies"
+   ],
+   "xai-value-model/inputs.rs": [
+    "ClassFactors",
+    "QueryScoringContext"
+   ]
+  },
+  "says": "Author diversity, network discount and class factors, before or after the offset.",
+  "gaps": "Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. diversity_closed assumes powf is exact for whole exponents. NaN ordering is excluded.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "value-model",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.value_agrees",
+   "ForYou.Scoring.raw_agrees",
+   "ForYou.Scoring.base_agrees",
+   "ForYou.Scoring.earlier_agrees",
+   "ForYou.Scoring.default_score_nonneg",
+   "ForYou.Scoring.default_negative_reachable",
+   "ForYou.Scoring.cache_used",
+   "ForYou.Scoring.cold_start_never_lowers",
+   "ForYou.Scoring.cold_start_reaches",
+   "ForYou.Scoring.lift_blocked",
+   "ForYou.Scoring.bonus_closed",
+   "ForYou.Scoring.bonus_sign"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores",
+    "compute_value_scores_with_adjustment",
+    "apply_cold_start_decisions",
+    "add_exploration_bonus"
+   ]
+  },
+  "says": "At published weights the whole value-model stage equals ForYou.value for any pool with distinct ids.",
+  "gaps": "Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. value_agrees is for published weights in additive mode without class factors. Finished predictions and the lift are inputs.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "perturbation",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.perturbation_off",
+   "ForYou.Scoring.perturbation_scope",
+   "ForYou.Scoring.applied_weights_incomplete",
+   "ForYou.Scoring.applied_weights_blind"
+  ],
+  "sources": {
+   "xai-value-model/weights.rs": [
+    "perturbed",
+    "weights_mut",
+    "applied_weights_map"
+   ]
+  },
+  "says": "What perturbation changes, and which weights the reported map omits.",
+  "gaps": "Signs come from hashlib in the test and are inputs in Lean. MD5 is not modelled. Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. ",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "ranker-inputs",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.ineligible_heads",
+   "ForYou.Scoring.unreadable_payload",
+   "ForYou.Scoring.new_user_context",
+   "ForYou.Scoring.new_user_default_off",
+   "ForYou.Scoring.topic_context",
+   "ForYou.Scoring.default_context",
+   "ForYou.Scoring.age_days_floor",
+   "ForYou.Scoring.future_account_reads_old",
+   "ForYou.Scoring.snowflake_unknown"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "weights_from_params",
+    "scoring_context",
+    "candidate_inputs",
+    "exclude_ineligible_heads",
+    "class_factors",
+    "set_author_exploration_bonuses"
+   ],
+   "vm-ranker/ranking_config.rs": [
+    "recipient",
+    "snowflake_creation_ms"
+   ]
+  },
+  "says": "How the ranker turns a request and settings into value-model inputs, and how account ages read.",
+  "gaps": "Resolved settings are inputs. The feature-switch and protobuf crates are stand-ins. Home Mixer never sends a following count, so the new-user branch cannot be reached from it.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "debias",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.debiased_range",
+   "ForYou.Scoring.debiased_monotone",
+   "ForYou.Scoring.clip_bound",
+   "ForYou.Scoring.blend_range",
+   "ForYou.Scoring.blend_alpha_zero",
+   "ForYou.Scoring.debias_keeps_missing",
+   "ForYou.Scoring.debias_skipped_when_cached"
+  ],
+  "sources": {
+   "vm-ranker/scoring/debias.rs": [
+    "recenter_probability",
+    "head_field"
+   ],
+   "phoenix/crates/x-product/xai-user-debias/src/lib.rs": [
+    "debiased_probability"
+   ]
+  },
+  "says": "Recentering keeps probabilities in range and in order for one viewer and head.",
+  "gaps": "Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. The learned model, its loading, choice, age limit and settings parsing are not modelled. exp and ln are inputs with stated properties.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "adjustments",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.demote_bound",
+   "ForYou.Scoring.demote_exempt",
+   "ForYou.Scoring.demote_needs_both",
+   "ForYou.Scoring.demotion_can_promote",
+   "ForYou.Scoring.kept_disjoint",
+   "ForYou.Scoring.kept_or_dropped",
+   "ForYou.Scoring.dedup_only_removes",
+   "ForYou.Scoring.dedup_keeps_first",
+   "ForYou.Scoring.critic_floor",
+   "ForYou.Scoring.critic_balanced",
+   "ForYou.Scoring.dropped_duplicate_outranks_negative",
+   "ForYou.Scoring.adjustments_off"
+  ],
+  "sources": {
+   "vm-ranker/scoring/negativity_demotion.rs": [
+    "demote",
+    "median"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ],
+   "vm-ranker/scoring/critic.rs": [
+    "apply",
+    "std_dev"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "served_pre_dpp_scores",
+    "ranked_candidates"
+   ]
+  },
+  "says": "Demotion, dedup and critic, applied in that order without DPP.",
+  "gaps": "Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. The DPP path is not run. critic_balanced is about the formula before its floor. Demotion and the critic are off by default.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "local-scorer",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Scoring.local_gap",
+   "ForYou.Scoring.mode_exact",
+   "ForYou.Scoring.unknown_network_translated"
+  ],
+  "sources": {
+   "home-mixer/scorers/value_model.rs": [
+    "weights_for",
+    "scoring_inputs",
+    "weighted_score"
+   ],
+   "home-mixer/util/candidates_util.rs": [
+    "vqv_eligible",
+    "quoted_vqv_eligible"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "phoenix_scores_proto"
+   ]
+  },
+  "says": "The exact difference between Home Mixer's local raw sum and the ranker's.",
+  "gaps": "Theorems use exact rationals. Agreement with Rust f64 is tested on finite random inputs, not proved. local_gap is about the raw sum at published weights. The difference after offset, diversity and discount is not given in closed form.",
+  "check": "checks/Scoring.py"
+ },
+ {
+  "id": "local-merge",
+  "level": "model",
+  "theorems": [
+   "ForYou.Scoring.rpc_error_serves_local",
+   "ForYou.Scoring.missing_candidate_keeps_local",
+   "ForYou.Scoring.merge_keeps_pool",
+   "ForYou.Scoring.rpc_error_reorders",
+   "ForYou.Scoring.missing_candidate_wins",
+   "ForYou.Scoring.duplicate_id_split"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score",
+    "local_scores"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "candidate"
+   ]
+  },
+  "says": "What Home Mixer serves after a failed call or a reply that omits a post. No candidate is lost.",
+  "gaps": "Extracted fragments of these functions are run by Scoring.py, not the whole functions. A partial reply and duplicate ids cannot arise from the published ranker and default request path, see ScoreComposition. Cold start, topics, labels and the cached critic are left out."
+ }
+]

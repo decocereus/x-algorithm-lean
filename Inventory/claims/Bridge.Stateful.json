@@ -1,0 +1,53 @@
+[
+ {
+  "id": "reply-chain",
+  "level": "source",
+  "theorems": [
+   "Bridge.shouldKeep_eq",
+   "Bridge.selfReplyChain_source"
+  ],
+  "sources": {
+   "home-mixer/filters/self_reply_chain_filter.rs": [
+    "filter",
+    "should_keep"
+   ]
+  },
+  "says": "Drops a reply when its first ancestor by someone else is neither the viewer nor followed. Posts without author or ancestor data stay. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. Hash sets are lists, which is exact for membership."
+ },
+ {
+  "id": "topics-author",
+  "level": "source",
+  "theorems": [
+   "Bridge.topicsAuthor_source"
+  ],
+  "sources": {
+   "home-mixer/filters/popular_topics_author_dedup_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Equals a fold that keeps the first popular-topic post per author and every other post, in order.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "dedup-conversation",
+  "level": "source",
+  "theorems": [
+   "Bridge.original_eq",
+   "Bridge.dedupConversation_source",
+   "Bridge.firstConvos_posts",
+   "Bridge.dedupConversation_first"
+  ],
+  "sources": {
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_original_tweet_id"
+   ]
+  },
+  "says": "Equals a fold that keeps one post per conversation and replaces it only with a strictly higher score. When no later post scores strictly higher, the result is ForYou.uniqueConvos.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. Holds for any meaning of f64 comparison. The simpler form needs the score order as a hypothesis, which the selector is not proved to give."
+ }
+]

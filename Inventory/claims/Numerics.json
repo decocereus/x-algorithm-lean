@@ -1,0 +1,149 @@
+[
+ {
+  "id": "f64-additive-pool",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Numerics.analysis_sound",
+   "ForYou.Numerics.raw_refines",
+   "ForYou.Numerics.raw_order",
+   "ForYou.Numerics.offset_refines",
+   "ForYou.Numerics.offset_mono",
+   "ForYou.Numerics.base_never_inverts",
+   "ForYou.Numerics.adjusted_refines",
+   "ForYou.Numerics.score_refines",
+   "ForYou.Numerics.score_order",
+   "ForYou.Numerics.earlier_agrees",
+   "ForYou.Numerics.sortF_agrees",
+   "ForYou.Numerics.machine_order",
+   "ForYou.Numerics.machine_order_demo"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "compute_weighted_score",
+    "weighted_terms",
+    "offset_score",
+    "post_fusion_multipliers",
+    "author_pool_counts",
+    "compute_value_scores"
+   ],
+   "xai-value-model/weights.rs": [
+    "ValueModelWeights"
+   ]
+  },
+  "says": "At published weights in the additive mode, the f64 weighted sum, offset, author index, multipliers and final sort return the exact-rational order for a pool of any size, when inputs are in range, raw sums stay 2^-38 away from zero, base scores differ by more than 2^-36 and final scores by more than 2^-35.",
+  "gaps": "The Lean definitions are a hand transcription. Bits agree with Rust on finite inputs on one platform, which is not a proof of equivalence. Centred session time is taken as given. No cached scores, bonus, class factors, cold start, pre-offset or multiplicative mode. Those are in ScoreBounds. powf(0.5, k) is assumed correctly rounded. Exact ties and sums close to zero are excluded.",
+  "check": "checks/Numerics.py"
+ },
+ {
+  "id": "diversity-power",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Numerics.halfPow_refines",
+   "ForYou.Numerics.diversity_refines",
+   "ForYou.Numerics.decay_strict_prefix",
+   "ForYou.Numerics.decay_plateau"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "diversity_multiplier"
+   ]
+  },
+  "says": "The author factor at decay 0.5 and floor 0.25 is within 2^-51 of the exact one for every index. In f64 it stops falling at index 55.",
+  "gaps": "powf is modelled as a correctly rounded power of one half. The check confirms this for k up to 1,100 on one platform. Rust does not specify it.",
+  "check": "checks/Numerics.py"
+ },
+ {
+  "id": "rounding-effects",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Numerics.inversion",
+   "ForYou.Numerics.seam_flip",
+   "ForYou.Numerics.nan_poisons",
+   "ForYou.Numerics.infinite_open_poisons",
+   "ForYou.Numerics.nan_score",
+   "ForYou.Numerics.guard_finite",
+   "ForYou.Numerics.finite_overflow",
+   "ForYou.Numerics.underflow",
+   "ForYou.Numerics.offset_plateau",
+   "ForYou.Numerics.nan_target_no_lift"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "compute_weighted_score",
+    "offset_score",
+    "compute_value_scores",
+    "apply_cold_start_decisions"
+   ]
+  },
+  "says": "Concrete f64 results that differ from exact arithmetic: a near-tie that reverses, a jump across the offset at zero, and infinite or NaN predictions that poison a score even when their published weight is zero. The check reproduces them in the original Rust.",
+  "gaps": "Examples and algebraic facts, not frequencies. Whether real predictions reach these values is not visible in the release. Lean merges all NaN bit patterns.",
+  "check": "checks/Numerics.py"
+ },
+ {
+  "id": "selector-comparison",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Numerics.nan_ties_everything",
+   "ForYou.Numerics.comparator_not_transitive",
+   "ForYou.Numerics.cmpDesc_exact",
+   "ForYou.Numerics.sortF_agrees"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "sort"
+   ]
+  },
+  "says": "The selector comparison is exact on finite scores and is not transitive once a NaN is present.",
+  "gaps": "The sort is modelled as a stable merge sort. For NaN inputs Rust promises no order, and none is claimed.",
+  "check": "checks/Numerics.py"
+ },
+ {
+  "id": "conversation-nan",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Numerics.nan_unordered",
+   "ForYou.Numerics.nan_incumbent"
+  ],
+  "sources": {
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "A NaN score that arrives first in a conversation is never replaced by a finite one.",
+  "gaps": "Only the score comparison is modelled here, not grouping or removal.",
+  "check": "checks/Numerics.py"
+ },
+ {
+  "id": "ad-floor",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Numerics.trunc_spec",
+   "ForYou.Numerics.floor_characterised",
+   "ForYou.Numerics.floor_exact_small",
+   "ForYou.Numerics.floor_boundary"
+  ],
+  "sources": {
+   "home-mixer/ads/user_load.rs": [
+    "kept_count"
+   ]
+  },
+  "says": "Below 2^40 planned ads the f64 floor equals integer division unless planned * pct is a multiple of 100. There it is exact or one too low.",
+  "gaps": "Only the floor expression. The hash step that can add one ad is tested, not proved. The published percentages leave this code off.",
+  "check": "checks/Numerics.py"
+ },
+ {
+  "id": "f32-tie",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Numerics.f32_tie"
+  ],
+  "sources": {
+   "home-mixer/scored_posts_server.rs": [
+    "candidates_to_scored_posts"
+   ]
+  },
+  "says": "Two strictly ordered f64 scores become equal after `as f32`.",
+  "gaps": "One example. The general narrowing theorems are in ScoreBounds. No other field of the response is modelled.",
+  "check": "checks/Numerics.py"
+ }
+]

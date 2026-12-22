@@ -1,0 +1,405 @@
+[
+ {
+  "id": "query",
+  "path": "home-mixer/server.rs",
+  "scope": "fn build",
+  "anchors": [
+   "proto_query.viewer_id == 0",
+   "self.fetch_viewer_data(",
+   "proto_query.in_network_only || viewer_data.allow_for_you_recommendations == Some(false)",
+   "self.evaluate_feature_switches(",
+   "ScoredPostsQuery::new("
+  ],
+  "note": "Rejects viewer 0. A viewer who turned recommendations off is served in-network only."
+ },
+ {
+  "id": "for-you-server",
+  "path": "home-mixer/for_you_server.rs",
+  "scope": "fn get_for_you_feed",
+  "anchors": [
+   "params::TEST_USER_IDS.contains",
+   "self.pipeline.execute_traced(query)",
+   "result.selected_candidates",
+   "heads_card::add_cards(",
+   "items.insert("
+  ],
+  "note": "Runs ForYouCandidatePipeline. May add a trace frame at position 0."
+ },
+ {
+  "id": "executor",
+  "path": "candidate-pipeline/candidate_pipeline.rs",
+  "scope": "fn execute_stages",
+  "anchors": [
+   "self.hydrate_query(",
+   "self.hydrate_dependent_query(",
+   "self.fetch_candidates(",
+   "self.hydrate(",
+   "self.filter(",
+   "self.score(",
+   "self.select(",
+   ".hydrate_post_selection(",
+   "self.filter_post_selection(",
+   "final_candidates.split_off(",
+   "self.finalize(",
+   "self.run_side_effects("
+  ],
+  "note": "The stage order shared by all six pipelines."
+ },
+ {
+  "id": "filter-loop",
+  "path": "candidate-pipeline/candidate_pipeline.rs",
+  "scope": "fn run_filters",
+  "anchors": [
+   "f.enable(query)",
+   "filter.run(query, candidates, stage)",
+   "candidates = result.kept",
+   "all_removed.extend(result.removed)"
+  ],
+  "note": "Enabled filters run one after another on the survivors."
+ },
+ {
+  "id": "source-join",
+  "path": "candidate-pipeline/candidate_pipeline.rs",
+  "scope": "fn fetch_candidates",
+  "anchors": [
+   "s.enable(query)",
+   "join_all(source_futures)",
+   "collected.extend(candidates)"
+  ],
+  "note": "Sources run concurrently. Results concatenate in list order, which fixes who wins deduplication. A failed source adds nothing."
+ },
+ {
+  "id": "scorer-loop",
+  "path": "candidate-pipeline/candidate_pipeline.rs",
+  "scope": "fn score",
+  "anchors": [
+   "s.enable(query)",
+   "scorer.run(query, &candidates",
+   "scorer.update_all(&mut candidates, scored)"
+  ],
+  "note": "Scorers run one after another and see earlier updates."
+ },
+ {
+  "id": "new-user-soft-nsfw-gate",
+  "path": "home-mixer/filters/new_user_soft_nsfw_filter.rs",
+  "scope": "fn new_user_soft_nsfw_filter_enabled",
+  "anchors": [
+   "let for_you_without_topics =",
+   "if !for_you_without_topics || !query.params.get(EnableNewUserSoftNsfwFilter)",
+   "return false;",
+   "NewUserSoftNsfwFilterMaxAccountAgeSecs"
+  ],
+  "note": "The switch is read before account age and history. Its default is false, so the filter and its label lookup are off."
+ },
+ {
+  "id": "served-posts-gate",
+  "path": "home-mixer/filters/previously_served_posts_filter.rs",
+  "scope": "fn enable",
+  "anchors": [
+   "query.params.get(EnableServedFilterAllRequests)",
+   "enable_all ||",
+   "query.is_bottom_request"
+  ],
+  "note": "The switch defaults to true, so the filter runs on every request, not only when paging down."
+ },
+ {
+  "id": "frames-switch",
+  "path": "home-mixer/frames/catalog.rs",
+  "scope": "fn candidates_in",
+  "anchors": [
+   "query.params.get(EnableJetfuelFrames)",
+   "jetfuel_enabled && timeline.surface.matches(query)"
+  ],
+  "note": "One switch gates every Jetfuel frame. Its default is false, so both frame sources and both dismissal components are off."
+ },
+ {
+  "id": "post-pipeline",
+  "path": "home-mixer/scored_posts_server.rs",
+  "scope": "fn run_pipeline",
+  "anchors": [
+   "params::TEST_USER_IDS.contains",
+   "self.phoenix_candidate_pipeline.execute_traced(query)",
+   "candidates_to_scored_posts("
+  ],
+  "note": "ScoredPostsSource calls this, nesting PhoenixCandidatePipeline inside the feed pipeline."
+ },
+ {
+  "id": "thunder",
+  "path": "thunder/thunder_service.rs",
+  "scope": "fn get_in_network_posts",
+  "anchors": [
+   "seen_user_ids.insert(*id)",
+   ".take(MAX_INPUT_LIST_SIZE)",
+   "!BLACKLISTED_USER_IDS.contains(id)",
+   "post_store.get_all_posts_by_users(",
+   "score_recent(all_posts, max_results)"
+  ],
+  "note": "In-network retrieval: newest first."
+ },
+ {
+  "id": "retrieval",
+  "path": "home-mixer/sources/phoenix_source.rs",
+  "scope": "fn source",
+  "anchors": [
+   ".retrieval_sequence",
+   "Self::resolve_cluster(query)",
+   ".retrieve_excluding(",
+   "candidates_from_retrieval_response("
+  ],
+  "note": "Out-of-network retrieval. A missing sequence is an error, so the source adds nothing."
+ },
+ {
+  "id": "retrieval-top-k",
+  "path": "phoenix/xrex/models/recsys_two_tower_model.py",
+  "scope": "def strided_dataset_top_k",
+  "anchors": [
+   "jnp.where(",
+   "shard_top_k(masked, top_k)",
+   "jax.lax.all_gather(",
+   "jax.lax.top_k("
+  ],
+  "note": "Per-shard top-k, then a merged top-k per dataset."
+ },
+ {
+  "id": "predictions",
+  "path": "home-mixer/scorers/phoenix_scorer.rs",
+  "scope": "fn score",
+  "anchors": [
+   "query.scoring_sequence.is_none()",
+   "Self::resolve_cluster(query)",
+   "build_prediction_request(",
+   ".predict(query, cluster, request)",
+   "predictions.candidate_scores("
+  ],
+  "note": "With no scoring sequence every candidate keeps empty predictions. An RPC error leaves candidates unscored."
+ },
+ {
+  "id": "ranker-call",
+  "path": "home-mixer/scorers/vm_ranker.rs",
+  "scope": "fn score",
+  "anchors": [
+   "self.local_scores(query, candidates)",
+   "c.ranker_vm_rank.clone()",
+   "query.reuses_cached_scores()",
+   "self.rank_with_cached_critic(",
+   "self.rank(query, cluster, request)",
+   "return scored.into_iter().map(Ok).collect()",
+   "returned.remove(&c.tweet_id)"
+  ],
+  "note": "Local value-model scores are the fallback on RPC failure and for candidates missing from the response."
+ },
+ {
+  "id": "ranker-service",
+  "path": "vm-ranker/ranker_service.rs",
+  "scope": "fn rank",
+  "anchors": [
+   "self.request_semaphore.try_acquire()",
+   "crate::scoring::rank(req, ctx)"
+  ],
+  "note": "Overload is rejected, which sends Home Mixer to its local fallback."
+ },
+ {
+  "id": "ranker-flags",
+  "path": "vm-ranker/args.rs",
+  "scope": "struct Args",
+  "anchors": [
+   "#[arg(long, default_value_t = false)] pub dpp_enabled: bool,",
+   "#[arg(long)] pub user_debias_artifact_path: Option<std::path::PathBuf>,",
+   "#[arg(long, default_value_t = false)] pub config_sync_enabled: bool,"
+  ],
+  "note": "Startup flags, not feature switches. All are off or empty unless the launch command sets them. X's launch command is not published."
+ },
+ {
+  "id": "ranker-startup",
+  "path": "vm-ranker/main.rs",
+  "scope": "fn main",
+  "anchors": [
+   "let (dpp, preload_future) = if args.dpp_enabled {",
+   "Some(DppContext { store, config, sid })",
+   "(None, None)",
+   "args.user_debias_artifact_path.clone().map(",
+   "let ranking_config = if args.config_sync_enabled {",
+   "Some(config)",
+   "None",
+   "VMRankerServiceImpl::new("
+  ],
+  "note": "DPP, the debias model and the ranking config exist only if their flags were set."
+ },
+ {
+  "id": "ranker-params",
+  "path": "vm-ranker/scoring/mod.rs",
+  "scope": "fn resolve_params",
+  "anchors": [
+   "let config = config?;",
+   "config.resolve(viewer)"
+  ],
+  "note": "No config means no parameters. The ranker value model then falls back, and debias, negativity demotion, content dedup and critic do nothing."
+ },
+ {
+  "id": "ranker-dpp-gate",
+  "path": "vm-ranker/scoring/mod.rs",
+  "scope": "fn dpp_enabled",
+  "anchors": [
+   "params.is_none_or(",
+   "p.get(DppEnabled) && (!req.topic_request || p.get(TopicDppEnabled))"
+  ],
+  "note": "Read only when startup made a DPP context. Without parameters DPP is on. With them it needs DppEnabled, and TopicDppEnabled for topic requests."
+ },
+ {
+  "id": "ranker-passthrough",
+  "path": "vm-ranker/scoring/mod.rs",
+  "scope": "fn served_pre_dpp_scores",
+  "anchors": [
+   "Some(vm) =>",
+   "None => req.candidates.iter().map(|c| c.score).collect()"
+  ],
+  "note": "Without a ranker value model, the scores Home Mixer sent are used. With no startup flags they come back unchanged."
+ },
+ {
+  "id": "ranker-stages",
+  "path": "vm-ranker/scoring/mod.rs",
+  "scope": "fn rank",
+  "anchors": [
+   "value_model::compute(",
+   "negativity_demotion::apply(",
+   "content_dedup::apply(",
+   "critic::apply(",
+   "dpp_model::rank_with_memo(",
+   "value_model::compute(",
+   "negativity_demotion::apply(",
+   "content_dedup::apply(",
+   "critic::apply(",
+   "s.unwrap_or(0.0)"
+  ],
+  "note": "The DPP path first, then the path without DPP. Every stage also depends on server startup: see ranker-startup. Feature-switch defaults alone, once a config is loaded: DPP, debias and content dedup on, negativity demotion off, critic weight 0."
+ },
+ {
+  "id": "ranker-value-model",
+  "path": "vm-ranker/scoring/value_model.rs",
+  "scope": "fn compute_or_fallback",
+  "anchors": [
+   "params.ok_or_else(|| Fallback::new(\"no_config\", \"\"))?",
+   "weights_from_params(",
+   "scoring_context(",
+   "candidate_inputs(",
+   "set_future_time_5m_centered_secs(",
+   "set_user_video_continuation(",
+   "set_author_exploration_bonuses(",
+   "compute_value_scores(",
+   "debias::recenter(",
+   "compute_value_scores("
+  ],
+  "note": "Needs a ranking config. Scores are recomputed after debiasing unless every score was cached."
+ },
+ {
+  "id": "value-arithmetic",
+  "path": "xai-value-model/scoring.rs",
+  "scope": "fn compute_value_scores_with_adjustment",
+  "anchors": [
+   "fuse_heads(weights, c)",
+   "weights.multiplier_pre_offset",
+   "add_exploration_bonus(",
+   "adjust_base_scores(&base)",
+   "post_fusion_multipliers(weights, ctx, candidates, &adjusted)",
+   "class_factor_score("
+  ],
+  "note": "Author position is counted after the cold-start lift."
+ },
+ {
+  "id": "top-k",
+  "path": "home-mixer/selectors/top_k_score_selector.rs",
+  "scope": "fn select",
+  "anchors": [
+   "video_carousel::is_carousel_only(",
+   "self.sort(candidates)",
+   "params::TOP_K_CANDIDATES_TO_SELECT",
+   "video_carousel::is_enabled(query)",
+   "video_carousel::top_videos_by_carousel_score("
+  ],
+  "note": "Top 50 by score, then optional carousel extras."
+ },
+ {
+  "id": "visibility-call",
+  "path": "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs",
+  "scope": "fn hydrate",
+  "anchors": [
+   "EnableXaiVfClient",
+   "candidate.in_network.unwrap_or(false)",
+   "TimelineHome,",
+   "TimelineHomeRecommendations,",
+   "all_results.extend(in_network_result)",
+   "should_drop_ancillary("
+  ],
+  "note": "Runs after selection, so a dropped post is not replaced from below the cut."
+ },
+ {
+  "id": "visibility-policy",
+  "path": "visibility-filtering/rules/engine.rs",
+  "scope": "fn gated",
+  "anchors": [
+   "rule::validate(",
+   "rules.sort_by_key(",
+   "severity()"
+  ],
+  "note": "Rules are ordered by severity. The stable sort keeps list order within a severity."
+ },
+ {
+  "id": "visibility-home",
+  "path": "visibility-filtering/rules/levels.rs",
+  "scope": "const TIMELINE_HOME",
+  "anchors": [
+   "AUTHOR_STATE_DROPS",
+   "VIEWER_BLOCKS_OR_MUTES_AUTHOR_DROPS",
+   "HOME_CORE_DROPS",
+   "FOSNR_DROPS",
+   "NULLCASTED_TWEET_DROP",
+   "TAKEDOWN_DROPS",
+   "REGULATED_GOODS_GAMBLING",
+   "AGE_GATING_DROPS",
+   "EXCLUSIVE_CONTENT_DROPS",
+   "GEO_RESTRICTED_MEDIA",
+   "HOME_BLURS"
+  ],
+  "note": "Rules for in-network posts."
+ },
+ {
+  "id": "visibility-recommendations",
+  "path": "visibility-filtering/rules/levels.rs",
+  "scope": "const TIMELINE_HOME_RECOMMENDATIONS",
+  "anchors": [
+   "AUTHOR_STATE_DROPS",
+   "VIEWER_BLOCKS_OR_MUTES_AUTHOR_DROPS",
+   "NSFW_USER_AUTHOR_DROP",
+   "OON_AUTHOR_LABEL_DROPS",
+   "HOME_CORE_DROPS",
+   "FOSNR_DROPS",
+   "TAKEDOWN_DROPS",
+   "AGE_GATING_DROPS",
+   "EXCLUSIVE_CONTENT_DROPS",
+   "HOME_BLURS",
+   "DMCA_MEDIA_DROP",
+   "OON_POST_DROPS",
+   "FOSNR_ABUSE_INSULTS_DROP"
+  ],
+  "note": "Adds account-label, adult, violence and spam drops for recommendations."
+ },
+ {
+  "id": "blend",
+  "path": "home-mixer/selectors/blender_selector.rs",
+  "scope": "fn select",
+  "anchors": [
+   "query.is_ads_only_timeline()",
+   "partition_feed_items(candidates)",
+   "drop_carousel_if_who_to_follow_present(",
+   "AdsBlenderType",
+   "blender.blend(posts, ads, &mut drops)",
+   "insert_prompts(",
+   "insert_who_to_follow(",
+   "insert_video_carousel(",
+   "pin_push_to_home(",
+   "insert_frames(",
+   "insert_feed_survey("
+  ],
+  "note": "Ads first, then fixed-position modules. Later insertions shift earlier ones."
+ }
+]

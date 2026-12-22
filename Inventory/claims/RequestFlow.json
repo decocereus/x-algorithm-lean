@@ -1,0 +1,94 @@
+[
+ {
+  "id": "request-flow-gates",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RequestFlow.from_in_network",
+   "ForYou.RequestFlow.request_flag_reaches_feed",
+   "ForYou.RequestFlow.opt_out_reaches_feed"
+  ],
+  "sources": {
+   "home-mixer/sources/thunder_source.rs": ["enable"],
+   "home-mixer/sources/popular_posts_source.rs": ["enable"],
+   "home-mixer/sources/tweet_mixer_source.rs": ["enable"],
+   "home-mixer/sources/simclusters_source.rs": ["enable", "has_post_signals"],
+   "home-mixer/sources/phoenix_source.rs": ["enable"],
+   "home-mixer/sources/phoenix_topics_source.rs": ["enable"],
+   "home-mixer/sources/phoenix_moe_source.rs": ["enable"],
+   "home-mixer/sources/popular_video_source.rs": ["enable"],
+   "home-mixer/sources/sid_source.rs": ["enable", "sid_source_enabled"],
+   "home-mixer/sources/cached_posts_source.rs": ["enable"],
+   "home-mixer/util/video_carousel.rs": ["is_enabled", "is_wanted"],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": ["enable", "is_explicit_refresh", "MIN_CACHED_POSTS_THRESHOLD"],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": ["fetch"]
+  },
+  "says": "For an in-network-only query, every post in the modelled For You response is by a followed account or came from the viewer's cache. The flag comes from the request, or from a stored opt-out that arrived in time.",
+  "gaps": "Assumes that Thunder returns only followed authors. FeedComposition.blend_selects supplies the no-added-post premise for the For You model. Pushed posts are outside the statement. Stand-ins replace the query, switch and decider types. Finite random queries. Cache contents and its key function are unknown, and so are deployed switch values.",
+  "check": "checks/RequestFlow.py"
+ },
+ {
+  "id": "request-flow-served-ids",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RequestFlow.never_returned",
+   "ForYou.RequestFlow.served_history_replaces_request"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": ["enable", "update"]
+  },
+  "says": "Own posts, seen posts, listed blocked and muted authors and served posts are absent from the modelled response. A served-history reply replaces the served IDs in the request.",
+  "gaps": "How the reply becomes a list of served IDs is not modelled here. Only enable and update run. A failed block or mute list removes nobody. Pushed posts are outside the statement. FeedComposition supplies the blender premise for the For You model.",
+  "check": "checks/RequestFlow.py"
+ },
+ {
+  "id": "request-flow-hydration",
+  "level": "model",
+  "theorems": [
+   "ForYou.RequestFlow.hydrated_fresh",
+   "ForYou.RequestFlow.hydrated_cached",
+   "ForYou.RequestFlow.cached_unfollowed_author"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/quote_hydrator.rs": ["enable", "apply"],
+   "home-mixer/candidate_hydrators/core_data_candidate_hydrator.rs": ["enable", "apply"],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": ["apply"],
+   "home-mixer/candidate_hydrators/subscription_hydrator.rs": ["enable", "apply"],
+   "home-mixer/candidate_hydrators/media_info_hydrator.rs": ["enable", "apply"],
+   "home-mixer/candidate_hydrators/blocked_by_hydrator.rs": ["enable", "apply"],
+   "home-mixer/candidate_hydrators/filtered_topics_hydrator.rs": ["apply"],
+   "home-mixer/candidate_hydrators/gizmoduck_hydrator.rs": ["enable", "apply"],
+   "home-mixer/candidate_hydrators/engagement_counts_hydrator.rs": ["apply"],
+   "home-mixer/candidate_hydrators/semantic_id_hydrator.rs": ["apply"],
+   "home-mixer/candidate_hydrators/soft_nsfw_label_hydrator.rs": ["apply"],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": ["enable", "apply"]
+  },
+  "says": "Without the cache, the in-network flag of every candidate is recomputed from the author its source returned. With the cache, text, author and that flag stay as stored, so an unfollowed author can still be returned as in-network.",
+  "gaps": "The set of assigned fields and the cache gates are compared as text. The assigned values are arbitrary. Conditions other than the cache are treated as a missing answer. This single-author cache is synthetic. SideEffects proves an in-network-only request cannot write that exact cache under the stated limits, and gives a separate ten-author example."
+ },
+ {
+  "id": "request-flow-response",
+  "level": "model",
+  "theorems": [
+   "ForYou.RequestFlow.response_posts",
+   "ForYou.RequestFlow.muted_words_stay_out",
+   "ForYou.RequestFlow.profile_decides",
+   "ForYou.RequestFlow.thunder_follows_only",
+   "ForYou.RequestFlow.selected_ids",
+   "ForYou.RequestFlow.timeline_posts_passed",
+   "ForYou.RequestFlow.request_gets_feed",
+   "ForYou.RequestFlow.lost_profile_changes_feed",
+   "ForYou.RequestFlow.request_flag_survives_failure",
+   "ForYou.RequestFlow.pushed_post_ignores_opt_out"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": ["build"],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": ["build_with_clients"],
+   "home-mixer/sources/scored_posts_source.rs": ["enable", "source"],
+   "home-mixer/sources/push_to_home_source.rs": ["enable", "source"],
+   "home-mixer/sources/thunder_source.rs": ["source"],
+   "home-mixer/params/config.rs": ["FOR_YOU_MAX_RESULT_SIZE"]
+  },
+  "says": "In the connected For You model, every returned post passed the enabled filters before scoring, muted words hold when the profile arrives in time, at most 35 distinct posts are shown, and every valid request gets a response unless the trace call hangs.",
+  "gaps": "FeedComposition proves the blender premise for the For You model and connects the selected items, apart from position metadata. Projections between the four models were written by hand and are not run here. The hung-profile examples assume an empty ViewerData::default(). Other feeds, side effects, most timing and response scores are not covered here. It closes no obligation."
+ }
+]

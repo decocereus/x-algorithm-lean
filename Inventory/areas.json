@@ -1,0 +1,570 @@
+[
+ {
+  "id": "end-to-end",
+  "role": "request",
+  "paths": [],
+  "summary": "The composition of all request-path areas. It owns no file.",
+  "obligations": {
+   "end-to-end-1": "One theorem relates the output of for-you-server to its inputs through every enabled stage, with each remote result as an explicit input.",
+   "end-to-end-2": "Every numeric conclusion holds for f64 and f32 execution, not only for exact rationals.",
+   "end-to-end-3": "Rust, Scala, Python and Lean semantics are related by a proved translation, not by hand transcription or finite tests.",
+   "end-to-end-4": "Timeouts, retries, partial failures and concurrent updates cannot violate the stated feed properties."
+  },
+  "needs": [
+   "deployed feature-switch, decider and experiment values",
+   "compiler, runtime and hardware correctness"
+  ]
+ },
+ {
+  "id": "entry",
+  "role": "request",
+  "paths": [
+   "home-mixer/"
+  ],
+  "summary": "Home Mixer servers, query construction, models, frames, clients, utilities, output conversion and background jobs not listed separately.",
+  "obligations": {
+   "entry-1": "QueryBuilder::build maps each request to the query the pipelines receive, including the in-network-only override, the 200 ms viewer-data timeout and its default fallback.",
+   "entry-2": "ForYouFeedServer::get_for_you_feed returns the blended items unchanged apart from heads cards and the optional trace frame inserted at position 0.",
+   "entry-3": "candidates_to_scored_posts and the URT conversion preserve item order and identity, including the f64 to f32 score narrowing.",
+   "entry-4": "Carousel, conversation-grouping and candidate utilities match the models used by the filters and selectors that call them."
+  },
+  "needs": [
+   "deployed feature-switch, decider and experiment values",
+   "remote client responses"
+  ]
+ },
+ {
+  "id": "pipeline-wiring",
+  "role": "request",
+  "paths": [
+   "home-mixer/candidate_pipeline/"
+  ],
+  "summary": "Construction of the six concrete pipelines.",
+  "obligations": {
+   "pipeline-wiring-1": "The composed model runs exactly the wired components, in the wired order, under each component's enable condition. pipelines.json pins both for all six pipelines.",
+   "pipeline-wiring-2": "Every component left out of a model is the identity on the modelled fields, or is an explicit input."
+  },
+  "needs": [
+   "deployed feature-switch, decider and experiment values"
+  ]
+ },
+ {
+  "id": "framework",
+  "role": "request",
+  "paths": [
+   "candidate-pipeline/"
+  ],
+  "summary": "Stage traits and the executor.",
+  "obligations": {
+   "framework-1": "execute_stages applies enabled stages in order: hydrated query, concatenated sources, hydrators, sequential filters, sequential scorers, selection, post-selection hydration and filters, truncation, finalize.",
+   "framework-2": "Concurrent sources and hydrators have the same result as the ordered sequential model: outputs are joined in list order and failed components contribute nothing.",
+   "framework-3": "Selector::sort is a stable descending sort on NaN-free scores on both its small-input and cycle-swap branches. The NaN branch needs its own statement.",
+   "framework-4": "Hydrator updates keep length and order when an output has the wrong length or an error."
+  },
+  "needs": [
+   "Tokio scheduling and cancellation semantics"
+  ]
+ },
+ {
+  "id": "sources",
+  "role": "request",
+  "paths": [
+   "home-mixer/sources/"
+  ],
+  "summary": "Candidate sources.",
+  "obligations": {
+   "sources-1": "Each source sends the stated request, applies its limits and exclusions, and tags candidates with the correct served type and network status.",
+   "sources-2": "The cached-post and fresh-retrieval routes are mutually exclusive under the wired enable conditions."
+  },
+  "needs": [
+   "index contents",
+   "remote retrieval responses"
+  ]
+ },
+ {
+  "id": "query-hydration",
+  "role": "request",
+  "paths": [
+   "home-mixer/query_hydrators/"
+  ],
+  "summary": "Viewer state.",
+  "obligations": {
+   "query-hydration-1": "Each hydrator writes only its own query fields, and its failure leaves the documented default."
+  },
+  "needs": [
+   "viewer data stores"
+  ]
+ },
+ {
+  "id": "candidate-hydration",
+  "role": "request",
+  "paths": [
+   "home-mixer/candidate_hydrators/"
+  ],
+  "summary": "Candidate metadata and visibility verdicts.",
+  "obligations": {
+   "candidate-hydration-1": "Each hydrator writes only its own candidate fields and preserves order.",
+   "candidate-hydration-2": "VFCandidateHydrator requests TimelineHome for in-network posts and reposted originals, TimelineHomeRecommendations for the rest, ancestors and quotes, and lets the in-network verdict win on overlap.",
+   "candidate-hydration-3": "Filter behaviour on missing or failed hydration is stated, including posts kept when a visibility lookup fails."
+  },
+  "needs": [
+   "remote metadata responses"
+  ]
+ },
+ {
+  "id": "filters",
+  "role": "request",
+  "paths": [
+   "home-mixer/filters/"
+  ],
+  "summary": "Pre-scoring, post-selection and feed-item filters.",
+  "obligations": {
+   "filters-1": "For every wired filter: the kept list equals the specified predicate or fold on the input, order is preserved, and kept plus removed is a permutation of the input.",
+   "filters-2": "Bloom-filter membership, keyword tokenization, topic expansion and holdout hashing match their models.",
+   "filters-3": "The composition of all wired filters, not each one alone, satisfies the feed contract."
+  },
+  "needs": [
+   "xai Bloom filter and tokenizer crates",
+   "SystemTime"
+  ]
+ },
+ {
+  "id": "home-scoring",
+  "role": "request",
+  "paths": [
+   "home-mixer/scorers/"
+  ],
+  "summary": "Phoenix call, local value model, cold start, ranker call and rerankers.",
+  "obligations": {
+   "home-scoring-1": "Local fallback scores equal the ranker's value-model stage for equal parameters, or the difference is characterised.",
+   "home-scoring-2": "Author cold start selects at most one candidate, only one meeting every gate, and assigns the stated lift rank.",
+   "home-scoring-3": "VMRanker::score handles success, missing candidates, RPC failure, cached scores and the cached critic without losing a candidate.",
+   "home-scoring-4": "Page decode and page RL rerankers permute candidates as specified when enabled."
+  },
+  "needs": [
+   "deployed feature-switch, decider and experiment values",
+   "model and ranker responses"
+  ]
+ },
+ {
+  "id": "selection-blending",
+  "role": "request",
+  "paths": [
+   "home-mixer/selectors/",
+   "home-mixer/ads/"
+  ],
+  "summary": "Top-K selection, ad blending and module placement.",
+  "obligations": {
+   "selection-blending-1": "TopKScoreSelector returns the 50 highest finite scores in order plus bounded carousel extras.",
+   "selection-blending-2": "Every ads blender preserves organic posts up to the stated drops, respects its spacing rules and places prompts, Who to Follow, carousel, push, frames and survey in the coded order.",
+   "selection-blending-3": "The final feed respects FOR_YOU_MAX_RESULT_SIZE."
+  },
+  "needs": [
+   "ad inventory",
+   "deployed feature-switch, decider and experiment values"
+  ]
+ },
+ {
+  "id": "side-effects",
+  "role": "request",
+  "paths": [
+   "home-mixer/side_effects/"
+  ],
+  "summary": "Caches, history, logs and metrics written after a response.",
+  "obligations": {
+   "side-effects-1": "Cache and served-history writes establish the state the next request assumes.",
+   "side-effects-2": "No side effect can change the response already returned."
+  },
+  "needs": [
+   "Redis, Kafka and Manhattan semantics"
+  ]
+ },
+ {
+  "id": "home-parameters",
+  "role": "request",
+  "paths": [
+   "home-mixer/params/"
+  ],
+  "summary": "Published defaults for Home Mixer.",
+  "obligations": {
+   "home-parameters-1": "Every constant in a model equals the published default it cites.",
+   "home-parameters-2": "Theorems that depend on a default say so. Any deployed override is out of scope until published."
+  },
+  "needs": [
+   "deployed feature-switch, decider and experiment values"
+  ]
+ },
+ {
+  "id": "value-model",
+  "role": "request",
+  "paths": [
+   "xai-value-model/"
+  ],
+  "summary": "Shared weighted and multiplicative value model.",
+  "obligations": {
+   "value-model-1": "compute_value_scores equals the exact-rational model up to a proved f64 error bound, for weighted, multiplicative and pre-offset modes.",
+   "value-model-2": "Finite in-range inputs cannot produce NaN or infinity, so total_cmp sorting agrees with the rational order outside the error bound.",
+   "value-model-3": "Weight perturbation, class factors, cached scores and author exploration are covered for every setting the parameters allow."
+  },
+  "needs": []
+ },
+ {
+  "id": "ranker",
+  "role": "request",
+  "paths": [
+   "vm-ranker/"
+  ],
+  "summary": "Ranking service: value model, debias, demotion, content dedup, critic and DPP.",
+  "obligations": {
+   "ranker-1": "rank applies value model, negativity demotion, content dedup, critic and DPP in that order on both its DPP and non-DPP paths.",
+   "ranker-2": "Greedy DPP and its windowed form compute the determinantal selection they claim, with a floating-point error bound, and serve a permutation of the input.",
+   "ranker-3": "User debias recenters each head as specified and is skipped for stale or absent artifacts.",
+   "ranker-4": "Content dedup removes exactly the lower-scored collisions on post, media and MD5 keys."
+  },
+  "needs": [
+   "debias, critic, embedding and carousel artifacts",
+   "deployed feature-switch, decider and experiment values"
+  ]
+ },
+ {
+  "id": "visibility-rules",
+  "role": "request",
+  "paths": [
+   "visibility-filtering/rules/"
+  ],
+  "summary": "Rule predicates, level lists and the policy fold.",
+  "obligations": {
+   "visibility-rules-1": "Evaluation returns the most severe applicable action, first listed on ties, and compiled guards agree with the uncompiled rules for every candidate.",
+   "visibility-rules-2": "TimelineHomeRecommendations drops every post that TimelineHome drops on equal facts.",
+   "visibility-rules-3": "Each predicate matches the label, relationship, age and country facts it names, including unknown facts."
+  },
+  "needs": [
+   "label and account data"
+  ]
+ },
+ {
+  "id": "visibility-service",
+  "role": "request",
+  "paths": [
+   "visibility-filtering/"
+  ],
+  "summary": "Visibility service: hydration, evaluators, treatments, RPC and parameters.",
+  "obligations": {
+   "visibility-service-1": "Hydration supplies every fact a rule reads or marks it failed, and failure produces the stated verdict.",
+   "visibility-service-2": "Quote, repost and notification evaluators combine component verdicts as specified, and batches equal single evaluation.",
+   "visibility-service-3": "Wire conversion preserves the verdict."
+  },
+  "needs": [
+   "remote label, account and relationship stores",
+   "deployed feature-switch, decider and experiment values"
+  ]
+ },
+ {
+  "id": "visibility-client",
+  "role": "request",
+  "paths": [
+   "visibility-filtering-client/"
+  ],
+  "summary": "Client conversion of visibility results.",
+  "obligations": {
+   "visibility-client-1": "Client conversion preserves drop and interstitial outcomes for every response, including unknown variants."
+  },
+  "needs": []
+ },
+ {
+  "id": "thunder",
+  "role": "request",
+  "paths": [
+   "thunder/"
+  ],
+  "summary": "In-network post store and service.",
+  "obligations": {
+   "thunder-1": "The post store keeps the newest posts per author within its caps, excludes deleted and expired posts and serves each eligible post at most once.",
+   "thunder-2": "get_in_network_posts returns the newest max_results posts from followed, non-blacklisted, deduplicated authors.",
+   "thunder-3": "Event handling is correct under duplicate, late and reordered events, and under concurrent reads."
+  },
+  "needs": [
+   "Kafka delivery semantics",
+   "DashMap concurrency"
+  ]
+ },
+ {
+  "id": "model-serving",
+  "role": "request",
+  "paths": [
+   "phoenix/crates/serving/",
+   "phoenix/crates/common/",
+   "phoenix/crates/storage/",
+   "phoenix/xrex/inference/"
+  ],
+  "summary": "Phoenix ranking and retrieval servers, request batching, embedding tables and checkpoint loading.",
+  "obligations": {
+   "model-serving-1": "Request parsing, batching, padding and unpadding map each candidate's output to that candidate.",
+   "model-serving-2": "Per-dataset top-k returns the k best in-range corpus rows and resolves rows to the right posts.",
+   "model-serving-3": "Loaded parameters and embedding rows are exactly those of the selected checkpoint."
+  },
+  "needs": [
+   "checkpoints",
+   "corpus snapshots",
+   "GPU, XLA and RDMA semantics"
+  ]
+ },
+ {
+  "id": "model-definition",
+  "role": "request",
+  "paths": [
+   "phoenix/xrex/models/",
+   "phoenix/xrex/pallas/",
+   "phoenix/xrex/cutedsl/",
+   "phoenix/xrex/cuda/"
+  ],
+  "summary": "Ranker, two-tower retrieval, page models and accelerated kernels. Used for inference and training.",
+  "obligations": {
+   "model-definition-1": "Candidate isolation: a ranker output for one candidate does not depend on another candidate's features, for the attention path actually selected.",
+   "model-definition-2": "The retrieval score equals the stated similarity of normalised user and post towers.",
+   "model-definition-3": "Feature preparation, embedding lookup, output heads and calibration match the reference equations.",
+   "model-definition-4": "Every accelerated kernel refines the reference attention, normalisation or lookup it replaces."
+  },
+  "needs": [
+   "trained weights",
+   "JAX, XLA and CUDA semantics"
+  ]
+ },
+ {
+  "id": "user-debias",
+  "role": "request",
+  "paths": [
+   "phoenix/crates/x-product/"
+  ],
+  "summary": "User-debias features and inference used by the ranker.",
+  "obligations": {
+   "user-debias-1": "Feature extraction and debiased probabilities match the published formula and stay in [0,1]."
+  },
+  "needs": [
+   "debias artifact"
+  ]
+ },
+ {
+  "id": "simclusters-serving",
+  "role": "request",
+  "paths": [
+   "simclusters/simclustersann/"
+  ],
+  "summary": "SimClusters approximate nearest-neighbour service.",
+  "obligations": {
+   "simclusters-serving-1": "Each approximate cosine implementation returns the stated truncated top-k and its error relative to exact cosine is characterised."
+  },
+  "needs": [
+   "cluster indexes",
+   "deployed service configuration"
+  ]
+ },
+ {
+  "id": "simclusters-build",
+  "role": "index",
+  "paths": [
+   "simclusters/simclusters_v2/"
+  ],
+  "summary": "Cluster assignment, embeddings, stores and offline or streaming jobs.",
+  "obligations": {
+   "simclusters-build-1": "Streaming aggregation with decay equals the batch definition, and embedding norms and truncation match their use in serving."
+  },
+  "needs": [
+   "Scalding, Summingbird and Algebird semantics",
+   "production data"
+  ]
+ },
+ {
+  "id": "retrieval-index",
+  "role": "index",
+  "paths": [
+   "phoenix-rankall/",
+   "phoenix-rankall-strato/"
+  ],
+  "summary": "Admission to and maintenance of Phoenix retrieval corpora.",
+  "obligations": {
+   "retrieval-index-1": "A post enters exactly the datasets whose conditions it meets, after the visibility check, and expires or is evicted as specified.",
+   "retrieval-index-2": "Index snapshots are consistent under retries, reordering and restart."
+  },
+  "needs": [
+   "event streams",
+   "Strato semantics"
+  ]
+ },
+ {
+  "id": "content-understanding",
+  "role": "labeling",
+  "paths": [
+   "grox/"
+  ],
+  "summary": "LLM and embedding classifiers for posts, media and replies.",
+  "obligations": {
+   "content-understanding-1": "Plan and task graphs run the stated filters, rate limits and sinks, and a failed task cannot emit a label.",
+   "content-understanding-2": "Verdict parsing maps every model output to a stated label or to none."
+  },
+  "needs": [
+   "prompts omitted from the release",
+   "LLM weights and outputs"
+  ]
+ },
+ {
+  "id": "media-models",
+  "role": "labeling",
+  "paths": [
+   "media-model-proxy/",
+   "clip/",
+   "pnsfwmedia/",
+   "adult-content/"
+  ],
+  "summary": "Media model serving, embedding training and adult-media classifiers.",
+  "obligations": {
+   "media-models-1": "Score thresholds, combination and calibration map model outputs to labels as stated."
+  },
+  "needs": [
+   "trained weights",
+   "training data"
+  ]
+ },
+ {
+  "id": "account-signals",
+  "role": "labeling",
+  "paths": [
+   "agatha/",
+   "user-cred-v2/",
+   "bdsm/",
+   "safety-label-user-agg/"
+  ],
+  "summary": "Account scores from engagement, follow graph, behaviour sequences and post labels.",
+  "obligations": {
+   "account-signals-1": "Rate-based scores, quantiles and PMI match their formulas, with zero denominators handled.",
+   "account-signals-2": "PageRank conserves mass, handles dangling nodes and its iteration limit gives a stated residual.",
+   "account-signals-3": "Sequence features and score sinks attribute each score to the right account and window.",
+   "account-signals-4": "Post-to-account label rules fire exactly at their coded thresholds."
+  },
+  "needs": [
+   "graph and engagement data",
+   "trained weights"
+  ]
+ },
+ {
+  "id": "rule-engine",
+  "role": "labeling",
+  "paths": [
+   "botmaker/",
+   "scarecrow/"
+  ],
+  "summary": "Botmaker language, runtime and the Scarecrow event service.",
+  "obligations": {
+   "rule-engine-1": "The parser and evaluator implement a stated rule semantics, including missing features and exceptions.",
+   "rule-engine-2": "Each fired rule yields exactly its stated actions once per event."
+  },
+  "needs": [
+   "omitted feature providers"
+  ]
+ },
+ {
+  "id": "label-rules",
+  "role": "labeling",
+  "paths": [
+   "botmaker-rules/"
+  ],
+  "summary": "Published Scarecrow rules and derived features.",
+  "obligations": {
+   "label-rules-1": "Each published rule fires exactly on its stated condition under the Botmaker semantics."
+  },
+  "needs": [
+   "rules omitted from the release"
+  ]
+ },
+ {
+  "id": "enforcement",
+  "role": "labeling",
+  "paths": [
+   "abuse-enforcement-service/",
+   "abuse-ledger-service/",
+   "takedowns/"
+  ],
+  "summary": "Automated enforcement, its ledger and takedown handling.",
+  "obligations": {
+   "enforcement-1": "No action overturned on appeal is applied again, across retries and concurrent decisions.",
+   "enforcement-2": "Off switches, allowlists, head guards, dedup and rate limits dominate every enforcement path.",
+   "enforcement-3": "Takedown reasons are exposed or redacted for exactly the stated countries."
+  },
+  "needs": [
+   "Postgres isolation",
+   "remote action services"
+  ]
+ },
+ {
+  "id": "training",
+  "role": "training",
+  "paths": [
+   "phoenix/xrex/",
+   "phoenix/python/"
+  ],
+  "summary": "Data loading, losses, optimisers, trainer, checkpointing, evaluation and tools.",
+  "obligations": {
+   "training-1": "Losses and labels equal the stated objective, with masks excluding every padded or invalid row.",
+   "training-2": "Optimiser and embedding updates match their equations and are deterministic under the stated sharding.",
+   "training-3": "Checkpoint save and restore round-trips the training state.",
+   "training-4": "Convergence or prediction quality is an empirical claim and is not a proof target."
+  },
+  "needs": [
+   "training data",
+   "JAX, XLA and distributed runtime semantics"
+  ]
+ },
+ {
+  "id": "reference-model",
+  "role": "training",
+  "paths": [
+   "phoenix/reference/"
+  ],
+  "summary": "Runnable synthetic end-to-end reference.",
+  "obligations": {
+   "reference-model-1": "The synthetic path uses the same model code as serving. Its data is not evidence about production."
+  },
+  "needs": []
+ },
+ {
+  "id": "phoenix-project",
+  "role": "support",
+  "paths": [
+   "phoenix/"
+  ],
+  "summary": "Phoenix manifests and documentation.",
+  "obligations": {
+   "phoenix-project-1": "Build manifests select the components that the claims refer to."
+  },
+  "needs": []
+ },
+ {
+  "id": "transparency-tool",
+  "role": "support",
+  "paths": [
+   "under-the-hood/"
+  ],
+  "summary": "Under the Hood label reports. Does not affect ranking.",
+  "obligations": {
+   "transparency-tool-1": "Reported labels and counts equal the stored labels for the account and month."
+  },
+  "needs": [
+   "label stores"
+  ]
+ },
+ {
+  "id": "repository-docs",
+  "role": "support",
+  "paths": [
+   "README.md",
+   "LICENSE",
+   "CODE_OF_CONDUCT.md",
+   "docs/"
+  ],
+  "summary": "Prose and licence. Not executable.",
+  "obligations": {
+   "repository-docs-1": "Prose is not a specification. Where README and code differ, claims follow the code."
+  },
+  "needs": []
+ }
+]

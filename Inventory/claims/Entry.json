@@ -1,0 +1,366 @@
+[
+ {
+  "id": "entry-query",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.admit_error_iff",
+   "ForYou.Entry.admits_some",
+   "ForYou.Entry.applyCursor_shape",
+   "ForYou.Entry.adjust_shape",
+   "ForYou.Entry.admit_ok",
+   "ForYou.Entry.valid_request_is_admitted",
+   "ForYou.Entry.in_network_only_iff",
+   "ForYou.Entry.opt_out_honoured",
+   "ForYou.Entry.request_fields_kept",
+   "ForYou.Entry.urt_device_ids_come_from_strato",
+   "ForYou.Entry.cursor_direction",
+   "ForYou.Entry.bad_cursor_ignored"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "build",
+    "get_scored_posts",
+    "get_debug_scored_posts",
+    "get_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed",
+    "get_debug_for_you_feed_urt",
+    "get_ranked_following_feed_urt",
+    "get_debug_ranked_following_feed",
+    "get_following_feed_urt",
+    "get_debug_following_feed",
+    "get_phoenix_scores",
+    "get_debug_phoenix_scores"
+   ],
+   "home-mixer/models/query.rs": [
+    "new",
+    "RequestType"
+   ]
+  },
+  "says": "Each of the twelve handlers rejects a request only for a missing query or viewer 0, and otherwise builds the stated query. A query is in-network only exactly when the request, the feed or a viewer opt-out that arrived asks for it.",
+  "gaps": "Stand-ins replace gRPC, tokio, protobuf, Thrift, feature-switch evaluation and remote clients. Finite random inputs. The viewer default, request ID, clocks, shadow sampling, time zone, network type, Strato header and cursor codecs are inputs. Deployed switch values are unknown.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-viewer-timeouts",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.settled_settles",
+   "ForYou.Entry.polled_settles",
+   "ForYou.Entry.early_reply_is_used",
+   "ForYou.Entry.joined_calls_share_the_limit",
+   "ForYou.Entry.unlimited_await_can_block",
+   "ForYou.Entry.failure_is_an_empty_profile",
+   "ForYou.Entry.missing_resurrection_is_none",
+   "ForYou.Entry.opt_out_lost_on_failure",
+   "ForYou.Entry.slow_opt_out_may_be_lost"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "fetch_viewer_data",
+    "fetch_resurrection_time",
+    "VIEWER_ROLES_TIMEOUT_MS"
+   ]
+  },
+  "says": "Both viewer calls share a 200 ms limit, and any failure gives the default profile. A viewer's recommendation opt-out and muted keywords are then missing from the query.",
+  "gaps": "Stand-ins replace gRPC, tokio, protobuf, Thrift, feature-switch evaluation and remote clients. Finite random inputs. The clock is simulated. Real scheduling, cancellation, client-side deadlines and gRPC deadlines are not checked.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-score-narrowing",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.halfEven_mono",
+   "ForYou.Entry.halfEven_exact",
+   "ForYou.Entry.scaled_mono",
+   "ForYou.Entry.scaled_at_boundary",
+   "ForYou.Entry.narrowMagnitude_mono",
+   "ForYou.Entry.narrowMagnitude_le",
+   "ForYou.Entry.order_nonneg",
+   "ForYou.Entry.order_neg",
+   "ForYou.Entry.narrow_mono",
+   "ForYou.Entry.narrow_keeps_descending",
+   "ForYou.Entry.close_scores_collapse",
+   "ForYou.Entry.finite_score_can_overflow"
+  ],
+  "sources": {
+   "home-mixer/scored_posts_server.rs": [
+    "candidates_to_scored_posts"
+   ]
+  },
+  "says": "f64 to f32 narrowing never swaps two scores that are not NaN. It can make different scores equal and can turn a finite score into infinity.",
+  "gaps": "The bit-level definition of the Rust cast is compared on random and boundary values, not derived from a Rust semantics. NaN payloads are not modelled.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-posts",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.toPosts_order",
+   "ForYou.Entry.references_kept",
+   "ForYou.Entry.response_scores_descend",
+   "ForYou.Entry.missing_score_reads_as_zero",
+   "ForYou.Entry.dwell_can_be_infinite",
+   "ForYou.Entry.sourceItems_posts"
+  ],
+  "sources": {
+   "home-mixer/scored_posts_server.rs": [
+    "candidates_to_scored_posts",
+    "run_pipeline"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_screen_names"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "ScoredPostsSource"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "post_scores",
+    "includes_top_heads"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "eligible",
+    "shows"
+   ],
+   "home-mixer/util/candidates_util.rs": [
+    "safety_label_to_proto"
+   ]
+  },
+  "says": "Every selected candidate becomes one response post at the same place with the same IDs. All 30 response fields are defined.",
+  "gaps": "Stand-ins replace gRPC, tokio, protobuf, Thrift, feature-switch evaluation and remote clients. Finite random inputs. Absent and zero IDs are the same on the wire. Safety labels are matched by name, because the protobuf numbers are not in the release. Debug JSON, statistics and cached score records are not modelled.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-trace",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.trace_order",
+   "ForYou.Entry.component_counts",
+   "ForYou.Entry.codePath_some",
+   "ForYou.Entry.trace_needs_request"
+  ],
+  "sources": {
+   "home-mixer/util/under_the_hood.rs": [
+    "code_url",
+    "pipeline_trace",
+    "stage_trace",
+    "component_trace"
+   ]
+  },
+  "says": "The pipeline trace keeps every stage and nested pipeline in order, and is returned only to an under-the-hood request.",
+  "gaps": "Stand-ins replace gRPC, tokio, protobuf, Thrift, feature-switch evaluation and remote clients. Finite random inputs. The JSON body sent to Jetfuel is not modelled. Counts wrap at 2^32.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-feed",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.Extends.refl",
+   "ForYou.Entry.Extends.erase",
+   "ForYou.Entry.Extends.transfer",
+   "ForYou.Entry.added_bare",
+   "ForYou.Entry.bare_attach",
+   "ForYou.Entry.attachCards_extends",
+   "ForYou.Entry.insertCards_extends",
+   "ForYou.Entry.addCards_extends",
+   "ForYou.Entry.supplementary_mode_keeps_rows",
+   "ForYou.Entry.finish_extends",
+   "ForYou.Entry.finish_without_jetfuel",
+   "ForYou.Entry.trace_frame_is_first",
+   "ForYou.Entry.finishes_extends",
+   "ForYou.Entry.jetfuel_outage_keeps_the_feed",
+   "ForYou.Entry.hung_trace_blocks_the_feed"
+  ],
+  "sources": {
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "add_cards",
+    "card_frame",
+    "BUDGET"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "trace_frame",
+    "is_viewer_visible_request"
+   ],
+   "home-mixer/params/config.rs": [
+    "TEST_USER_IDS"
+   ]
+  },
+  "says": "The For You response is the pipeline's list in order, plus heads cards and at most one trace frame, which comes first. Card failures change nothing else. A trace call that never answers blocks the response.",
+  "gaps": "Stand-ins replace gRPC, tokio, protobuf, Thrift, feature-switch evaluation and remote clients. Finite random inputs. Jetfuel's own deadline is not in the release. Heads and scores in the card request body are not modelled.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-timeline",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.i64_injective",
+   "ForYou.Entry.renderPost_focal",
+   "ForYou.Entry.renderItem_focal",
+   "ForYou.Entry.renderAll_posts",
+   "ForYou.Entry.place_focal",
+   "ForYou.Entry.place_length",
+   "ForYou.Entry.place_sorts",
+   "ForYou.Entry.topCursor_facts",
+   "ForYou.Entry.bottomCursor_facts",
+   "ForYou.Entry.timeline_posts",
+   "ForYou.Entry.timeline_sorts",
+   "ForYou.Entry.timeline_strictly_descends",
+   "ForYou.Entry.positions_ignored",
+   "ForYou.Entry.following_drops_modules",
+   "ForYou.Entry.card_is_named_after_its_post",
+   "ForYou.Entry.mem_moduleIds",
+   "ForYou.Entry.moduleIds_ascending"
+  ],
+  "sources": {
+   "home-mixer/util/urt/mod.rs": [
+    "make_urt_timeline",
+    "cursor_post_ids"
+   ],
+   "home-mixer/util/urt/reverse_chron_following/mod.rs": [
+    "make_urt_timeline"
+   ],
+   "home-mixer/util/urt/reverse_chron_following/cursors.rs": [
+    "build_cursors",
+    "should_emit_gap_cursor"
+   ],
+   "home-mixer/util/urt/cursors.rs": [
+    "initial_sort_index",
+    "build_cursors"
+   ],
+   "home-mixer/util/urt/post_marshaller.rs": [
+    "marshal_post"
+   ],
+   "home-mixer/util/urt/convo_marshaller.rs": [
+    "marshal_conversation_module"
+   ],
+   "home-mixer/util/urt/push_to_home_marshaller.rs": [
+    "marshal_push_to_home"
+   ],
+   "home-mixer/util/urt/frame_marshaller.rs": [
+    "frame_entry_id"
+   ],
+   "home-mixer/util/urt/video_carousel_marshaller.rs": [
+    "marshal_video_carousel"
+   ],
+   "home-mixer/util/urt/navigation.rs": [
+    "build_navigation_instructions"
+   ],
+   "home-mixer/util/urt/new_tweets_pill.rs": [
+    "build_new_tweets_pill_instruction"
+   ]
+  },
+  "says": "Both timeline builders show each feed post exactly once in feed order, with strictly descending sort indexes between the two cursors.",
+  "gaps": "Stand-ins replace gRPC, tokio, protobuf, Thrift, feature-switch evaluation and remote clients. Finite random inputs. Entry IDs, kinds, post IDs, frames, cursors and instructions are compared. Client events, feedback actions, social context, facepiles, header text and the contents of ads, prompts and Who to Follow are not. Sort indexes are integers without i64 overflow, and frame heights are assumed to fit i16.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-serving",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.response_from_pipeline",
+   "ForYou.Entry.pipeline_property_reaches_client",
+   "ForYou.Entry.Extends.shownPosts_eq",
+   "ForYou.Entry.timeline_shows_pipeline_posts",
+   "ForYou.Entry.urt_errors",
+   "ForYou.Entry.response_exists",
+   "ForYou.Entry.following_timeline"
+  ],
+  "sources": {
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/following_feed_server.rs": [
+    "get_following_feed",
+    "get_following_feed_urt"
+   ],
+   "home-mixer/ranked_following_feed_server.rs": [
+    "get_ranked_following_feed",
+    "get_ranked_following_feed_urt"
+   ],
+   "home-mixer/server.rs": [
+    "build"
+   ]
+  },
+  "says": "A property that the pipeline guarantees for every selected item holds for every response item except the server's own frames. No remote failure at this edge becomes an error.",
+  "gaps": "Stand-ins replace gRPC, tokio, protobuf, Thrift, feature-switch evaluation and remote clients. Finite random inputs. The candidate pipeline is a relation supplied by the reader, and nothing here shows that the real one satisfies any property. Its termination is assumed. The checks run the handlers with a fixed pipeline answer.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-related-posts",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.mem_relatedIds",
+   "ForYou.Entry.root_and_quote_not_related",
+   "ForYou.Entry.vqvEligible_iff",
+   "ForYou.Entry.seen_original_blocks_repost"
+  ],
+  "sources": {
+   "home-mixer/util/candidates_util.rs": [
+    "get_related_post_ids",
+    "related_post_ids_iter",
+    "vqv_eligible",
+    "quoted_vqv_eligible"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "was_seen",
+    "is_carousel_video",
+    "is_carousel_only",
+    "allowed_source"
+   ]
+  },
+  "says": "The IDs used for seen and served checks are the post, its repost source and its direct parent. Conversation roots and quoted posts are not included.",
+  "gaps": "Stand-ins replace gRPC, tokio, protobuf, Thrift, feature-switch evaluation and remote clients. Finite random inputs. The filters that call these functions are separate. No theorem here connects them to the models in other modules.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-conversations",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.grouping_partitions",
+   "ForYou.Entry.focalOf_spec",
+   "ForYou.Entry.reply_kept_iff",
+   "ForYou.Entry.one_reply_per_root",
+   "ForYou.Entry.newest_reply_kept",
+   "ForYou.Entry.list_order_does_not_choose_reply"
+  ],
+  "sources": {
+   "home-mixer/util/conversation_grouping.rs": [
+    "select_conversation_modules",
+    "is_reply"
+   ]
+  },
+  "says": "Following keeps one reply per conversation root, the one with the highest ID, and keeps the order of what remains.",
+  "gaps": "Post IDs must be distinct for one reply per root. Finite random inputs.",
+  "check": "checks/Entry.py"
+ },
+ {
+  "id": "entry-carousel",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Entry.takeDistinct_spec",
+   "ForYou.Entry.selectVideos_contract",
+   "ForYou.Entry.carousel_authors_distinct",
+   "ForYou.Entry.topVideos_contract"
+  ],
+  "sources": {
+   "home-mixer/util/video_carousel.rs": [
+    "select_videos",
+    "take_distinct",
+    "top_videos_by_carousel_score",
+    "shows_carousel_video",
+    "cosine_similarity"
+   ],
+   "home-mixer/params/config.rs": [
+    "VIDEO_CAROUSEL_MAX_VIDEOS",
+    "VIDEO_CAROUSEL_MIN_VIDEOS"
+   ]
+  },
+  "says": "A carousel is empty or has three to five vertical videos with no repeated media, and with distinct authors when that switch is on.",
+  "gaps": "Stand-ins replace gRPC, tokio, protobuf, Thrift, feature-switch evaluation and remote clients. Finite random inputs. The ranking order is an argument. Checks use small whole scores with two of the seven weights, without the CTR model, immersive scores or value model.",
+  "check": "checks/Entry.py"
+ }
+]

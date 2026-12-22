@@ -1,0 +1,38 @@
+[
+ {
+  "id": "drop-duplicates",
+  "level": "source",
+  "theorems": [
+   "Bridge.dedup_eq",
+   "Bridge.dedup_first",
+   "Bridge.dropDuplicates_source"
+  ],
+  "sources": {
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "filter",
+    "deduplicate"
+   ]
+  },
+  "says": "Keeps the first post per ID, which is ForYou.firstOnly, and merges the retrieval sources of later copies into it.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. The link to ForYou.firstOnly ignores retrieval sources. Hash-map order does not matter here."
+ },
+ {
+  "id": "retweet-dedup",
+  "level": "source",
+  "theorems": [
+   "Bridge.dedup_eq",
+   "Bridge.dedup_first",
+   "Bridge.retweetDedup_source"
+  ],
+  "sources": {
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "deduplicate"
+   ]
+  },
+  "says": "Keeps the first post per original post, so a repost and its source count as one.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. The link to ForYou.firstOnly ignores retrieval sources."
+ }
+]

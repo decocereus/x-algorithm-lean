@@ -1,0 +1,244 @@
+[
+ {
+  "id": "runner",
+  "level": "differential",
+  "theorems": [
+   "FilterComposition.hydrate_view",
+   "FilterComposition.score_view",
+   "FilterComposition.ranked_perm",
+   "FilterComposition.phoenix_mid_selects",
+   "FilterComposition.following_mid_selects",
+   "FilterComposition.phoenix_scores_mid_selects"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "score",
+    "run_hydrators",
+    "hydrate_post_selection",
+    "select"
+   ],
+   "candidate-pipeline/hydrator.rs": [
+    "checked_len",
+    "update_all"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run",
+    "sort"
+   ]
+  },
+  "says": "Scoring, selection and late hydration only reorder, drop or annotate posts. They change no field that the earlier filters judged, whatever the services answer.",
+  "gaps": "Agreement with the Rust is tested on 510 random runs, not proved. async, timeouts, tracing and stats are removed by text. The final proof is per pipeline, for the published component lists. The order left by NaN scores is arbitrary in Lean and not run.",
+  "check": "checks/FilterComposition.py"
+ },
+ {
+  "id": "late-writes",
+  "level": "differential",
+  "theorems": [
+   "FilterComposition.put_settled",
+   "FilterComposition.phoenix_scorers_keep",
+   "FilterComposition.phoenix_late_keep",
+   "FilterComposition.following_late_keep",
+   "FilterComposition.phoenix_late_ranking"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/ads_brand_safety_vf_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/ancestor_video_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/video_media_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/following_blocked_by_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/phoenix_scores_ranking_scorer.rs": [
+    "update"
+   ]
+  },
+  "says": "Writes by these scorers and late hydrators leave alone every field the filters before scoring read. On the Phoenix path late hydration also leaves score and retrieval sources alone.",
+  "gaps": "Only the write step runs, on scripted answers. How each component computes its answer is not covered. Following's own block-by fields do change, so its guarantee leaves them out.",
+  "check": "checks/FilterComposition.py"
+ },
+ {
+  "id": "unmodelled-writes",
+  "level": "model",
+  "theorems": [
+   "FilterComposition.write_view",
+   "FilterComposition.phoenix_late_keep"
+  ],
+  "sources": {
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/tweet_type_metrics_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/video_embedding_hydrator.rs": [
+    "apply"
+   ]
+  },
+  "says": "These components are treated as writing only fields the model does not keep.",
+  "gaps": "Read from the source by a text scan of assigned fields. They are not run. Video embeddings feed carousel similarity, which is an arbitrary function in Lean."
+ },
+ {
+  "id": "top-fifty",
+  "level": "differential",
+  "theorems": [
+   "FilterComposition.top_k_selects",
+   "FilterComposition.only_the_top_fifty",
+   "FilterComposition.carousel_only_stays_out",
+   "FilterComposition.ranked_descending",
+   "FilterComposition.response_in_score_order"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "is_carousel_only",
+    "top_videos_by_carousel_score"
+   ],
+   "home-mixer/params/config.rs": [
+    "TOP_K_CANDIDATES_TO_SELECT"
+   ]
+  },
+  "says": "Every returned post ranked in the first 50 outside the carousel-only pool. With the carousel off and a real score on every post, the response is in score order.",
+  "gaps": "Carousel ranking is an arbitrary permutation in Lean and a stand-in in the run. No claim that scores are good, or that 35 posts are returned.",
+  "check": "checks/FilterComposition.py"
+ },
+ {
+  "id": "losses",
+  "level": "differential",
+  "theorems": [
+   "FilterComposition.muted_repost_lost_everywhere",
+   "FilterComposition.original_first_survives",
+   "FilterComposition.original_first_can_be_dropped",
+   "FilterComposition.following_mutes_rest_on_visibility",
+   "FilterComposition.following_loses_repost",
+   "FilterComposition.muted_author_reposted",
+   "FilterComposition.visibility_fails_open",
+   "FilterComposition.one_conversation_fills_the_cut",
+   "FilterComposition.carousel_extra_erases_conversation",
+   "FilterComposition.settled_view_fails"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/following_retweet_deduplication_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Concrete inputs, run through whole post pipelines, where a post is lost or shown in a way a reader may not expect.",
+  "gaps": "Each is an example that can happen, with no claim about how often. Service answers are scripted. The loss when a muted repost comes first is proved for every answer and all request types. The original surviving when it comes first is proved only for services that return nothing.",
+  "check": "checks/FilterComposition.py"
+ },
+ {
+  "id": "scored-posts",
+  "level": "model",
+  "theorems": [
+   "FilterComposition.scored_posts"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "PhoenixCandidatePipeline"
+   ]
+  },
+  "says": "The post list behind For You, Ranked Following and Scored Posts has at most 35 posts, no repeated post, original or conversation, and every post passes the enabled rules. Nothing is assumed about the middle stages.",
+  "gaps": "Starts from hydrated posts and a hydrated request. Retrieval, earlier hydration and the outer feeds are not covered. A failed mute, block or visibility lookup lets posts through."
+ },
+ {
+  "id": "following-posts",
+  "level": "model",
+  "theorems": [
+   "FilterComposition.following_posts"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/reverse_chron_posts_pipeline.rs": [
+    "ReverseChronPostsPipeline"
+   ],
+   "home-mixer/candidate_pipeline/following_candidate_pipeline.rs": [
+    "FollowingCandidatePipeline"
+   ]
+  },
+  "says": "The Following post list has at most 101 posts, and every post passes the reply-chain, muted-word and returned visibility verdicts. Its author does not block the viewer as far as the lookup says. With distinct input IDs nothing repeats.",
+  "gaps": "Home Mixer loads no mute or block list for this feed, read from source by text. The viewer's own mutes and blocks depend on the visibility answer. The outer feed and its blender are not covered."
+ },
+ {
+  "id": "phoenix-scores",
+  "level": "model",
+  "theorems": [
+   "FilterComposition.phoenix_scores"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/phoenix_scores_pipeline.rs": [
+    "PhoenixScoresPipeline"
+   ]
+  },
+  "says": "The list has at most the requested size, and every post has a known author.",
+  "gaps": "This pipeline has no mute, block, age, visibility or duplicate filter, so nothing is claimed about those."
+ },
+ {
+  "id": "visibility-mutes",
+  "level": "model",
+  "theorems": [
+   "FilterComposition.following_mutes_rest_on_visibility",
+   "FilterComposition.muted_author_reposted"
+  ],
+  "sources": {
+   "visibility-filtering/rules/levels.rs": [
+    "TIMELINE_HOME",
+    "TIMELINE_HOME_RECOMMENDATIONS",
+    "VIEWER_BLOCKS_OR_MUTES_AUTHOR_DROPS"
+   ],
+   "visibility-filtering/rules/author_rules.rs": [
+    "VIEWER_MUTES_AUTHOR_DROP"
+   ]
+  },
+  "says": "If visibility drops muted authors, Following hides their posts and reposts, and a repost of a muted author is hidden on the Phoenix path too.",
+  "gaps": "The rule is a hand-written stand-in for the visibility service. checks/FilterComposition.py reads these lists by text and does not run them. The rule engine and relationship lookup are not covered."
+ }
+]

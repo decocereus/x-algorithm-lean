@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""Regression tests for `source` evidence about Python and Scala. See notes/SourceEvidence.md.
+
+    python3 -B Inventory/test_source_evidence.py                 rules only, a second
+    python3 -B Inventory/test_source_evidence.py --lean          also compile and audit fixtures, minutes
+    python3 -B Inventory/test_source_evidence.py --lean --source DIR   also check the registered claims
+
+Fixtures go through the same functions as a full run: compile, kernel replay, audit, claim check.
+Everything is written to a temporary directory.
+"""
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.dont_write_bytecode = True
+sys.path[:0] = [str(ROOT), str(ROOT / "Inventory")]
+import VerifyAll  # noqa: E402
+import inventory  # noqa: E402
+
+SOURCE = None
+PY = '''import math
+
+LIMIT = 3
+
+
+def helper(x):
+    return x + LIMIT
+
+
+def score(x):
+    return helper(x) * 2
+
+
+class Box:
+    """A box."""
+
+    def __init__(self, x):
+        self.x = x
+
+    def forward(self, y):
+        return self.x + y
+
+
+class Other:
+    size = 1
+
+    def forward(self, y):
+        return y
+'''
+SCALA = '''package a
+
+trait Rule {
+  def apply(x: Int, y: Map[Int, Int] = Map.empty): Int
+}
+
+object First extends Rule {
+  val Limit = 10
+
+  // def helper(x: Int): Int = { 0 }
+  private def helper(x: Int): Int = {
+    x + Limit
+  }
+
+  override def apply(x: Int, y: Map[Int, Int]): Int = {
+    val note = "def helper(x: Int)"
+    helper(x) + Tools.twice(x)
+  }
+
+  def long(x: Int): Int = x
+    .max(3)
+}
+'''
+TOOLS = '''package a
+
+object Tools {
+  def twice(x: Int): Int = {
+    x * 2
+  }
+
+  def unused(x: Int): Int = {
+    x
+  }
+}
+'''
+
+
+def part(text, first, last):
+    """Whole lines of text from the one starting with first to the next one equal to last."""
+    lines = text.splitlines(keepends=True)
+    start = next(i for i, line in enumerate(lines) if line.startswith(first))
+    return "".join(lines[start:next(i for i in range(start, len(lines)) if lines[i] == last + "\n") + 1])
+
+
+HELPER, SCORE = part(PY, "def helper", "    return x + LIMIT"), part(PY, "def score", "    return helper(x) * 2")
+APPLY, PRIVATE = part(SCALA, "  override def apply", "  }"), part(SCALA, "  private def helper", "  }")
+TWICE, UNUSED = part(TOOLS, "  def twice", "  }"), part(TOOLS, "  def unused", "  }")
+
+
+class Rules(unittest.TestCase):
+    """The claim check on made-up audit reports and a made-up source tree."""
+
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.write("m.py", PY)
+        self.write("First.scala", SCALA)
+        self.write("Tools.scala", TOOLS)
+        self.write("rules.strato", "def f(x: Int): Int = x\n")
+
+    def write(self, name, text):
+        (self.root / name).write_bytes(text.encode())
+
+    def check(self, runs, sources, texts, language="python", passes=True, parsed=None, **claim):
+        """(problems, evidence, discharged) of one claim whose theorems have these runs."""
+        theorems = {f"t{i}": {"sources": [], "runs": [{"language": language, **r} for r in rs]} for i, rs in enumerate(runs)}
+        parsed = {n: {"language": language, "text": t} for n, t in texts.items()} if parsed is None else parsed
+        lean = {"M": {"errors": [], "local": ["M"], "theorems": theorems, "embedded": {}, "parsed": parsed}}
+        claim = {"id": "c", "level": "source", "theorems": list(theorems), "sources": sources,
+                 "says": "x", "gaps": "x", "check": "checks/M.py", "discharges": ["o"], **claim}
+        claim = {k: v for k, v in claim.items() if v is not None}
+        checks = {"checks/M.py": {"ok": passes, "opened": sorted(sources)}}
+        evidence, problems, _, done = VerifyAll.check_claims(
+            {"M": [claim]}, lean, checks, inventory.Source(self.root, []), {"o"})
+        return problems, evidence, done
+
+    def accepts(self, *args, **kw):
+        problems, evidence, done = self.check(*args, **kw)
+        self.assertEqual(problems, [])
+        self.assertEqual(set(evidence.values()), {"source"})
+        self.assertEqual(done, {"o"})
+
+    def rejects(self, message, *args, **kw):
+        problems, evidence, done = self.check(*args, **kw)
+        self.assertIn(message, " ".join(problems))
+        self.assertEqual((evidence, done), ({}, set()))
+
+    # Python.
+
+    def score(self, texts, items=("score",), call="score", **kw):
+        return [[{"call": call, "texts": list(texts)}]], {"m.py": list(items)}, texts
+
+    def test_python_accepts(self):
+        self.accepts(*self.score({"all": PY}))
+        self.accepts(*self.score({"h": HELPER, "s": SCORE}))
+
+    def test_python_reach_is_not_a_run(self):
+        self.rejects("runs the exact source of helper", *self.score({"all": PY}, ("score", "helper")))
+        self.rejects("t0 does not run", *self.score({"all": PY}, ("helper",)))
+        self.rejects("t0 does not run", [[]], {"m.py": ["score"]}, {"all": PY})
+        runs, sources, texts = self.score({"all": PY})
+        self.rejects("t1 does not run", runs + [[]], sources, texts)
+
+    def test_python_text_must_be_exact(self):
+        for text in (SCORE.replace("* 2", "* 3"), SCORE.rstrip("\n")[:-1], SCORE[1:], SCORE + "\n\nx = 1\n",
+                     "\n".join(SCORE.split("\n")[1:]), "", "\n"):
+            self.rejects("t0 does not run", *self.score({"s": text}))
+        self.rejects("t0 does not run", *self.score({"p": "class Other:\n    size = 1\n", "s": SCORE}))
+        self.rejects("t0 does not run", *self.score({"s": SCORE, "p": "    size = 1\n    return y\n"}))
+
+    def test_python_rejects_substitutes(self):
+        self.rejects("t0 does not run", *self.score({"h": "def helper(x):\n    return 0\n", "s": SCORE}))
+        self.rejects("t0 does not run", *self.score({"s": SCORE, "h": HELPER}))  # Out of order.
+        self.rejects("t0 does not run", *self.score({"s": SCORE, "again": SCORE}))
+        self.rejects("t0 does not run", *self.score({"h": HELPER}))  # The text does not define it.
+        runs, sources, texts = self.score({"s": SCORE})
+        self.rejects("t0 does not run", runs, sources, texts, parsed={})
+        self.rejects("t0 does not run", runs, sources, texts, parsed={"s": {"language": "scala", "text": SCORE}})
+
+    def test_python_stale_source(self):
+        self.write("m.py", PY.replace("* 2", "* 3"))
+        self.rejects("t0 does not run", *self.score({"all": PY}))
+        self.write("m.py", PY.replace("\n", "\r\n"))
+        self.rejects("t0 does not run", *self.score({"all": PY}))
+        self.write("m.py", PY + "score = helper\n")
+        self.rejects("t0 does not run", *self.score({"s": SCORE}))
+        self.write("m.py", PY + "\n\n" + SCORE)
+        self.rejects("t0 does not run", *self.score({"s": SCORE}))
+        self.write("m.py", PY + "x = (\n")
+        self.rejects("t0 does not run", *self.score({"s": SCORE}))
+        (self.root / "m.py").unlink()
+        self.rejects("no upstream file", *self.score({"s": SCORE}))
+
+    def test_python_classes(self):
+        init, forward = ({"call": f"Box.{m}", "texts": ["all"]} for m in ("__init__", "forward"))
+        self.accepts([[init], [forward]], {"m.py": ["Box"]}, {"all": PY})
+        self.rejects("runs the exact source of Box", [[forward]], {"m.py": ["Box"]}, {"all": PY})
+        self.rejects("t0 does not run", [[forward]], {"m.py": ["forward"]}, {"all": PY})  # Whose?
+        self.rejects("t0 does not run", [[{"call": "Other.forward", "texts": ["all"]}]], {"m.py": ["Other"]}, {"all": PY})
+        self.rejects("t0 does not run", [[{"call": "Box.missing", "texts": ["all"]}]], {"m.py": ["Box"]}, {"all": PY})
+
+    # Scala.
+
+    def apply(self, texts, sources=None, call="apply", linked=None):
+        linked = [n for n in texts if n != call] if linked is None else linked
+        return [[{"call": call, "texts": linked}]], sources or {"First.scala": ["apply"]}, texts, "scala"
+
+    def test_scala_accepts(self):
+        self.accepts(*self.apply({"apply": APPLY}))
+        self.accepts(*self.apply({"apply": APPLY, "h": PRIVATE, "l": "  val Limit = 10\n", "t": TWICE, "u": UNUSED},
+                                 {"First.scala": ["apply", "helper", "Limit"], "Tools.scala": ["twice"]}))
+
+    def test_scala_link_must_be_used(self):
+        self.rejects("runs the exact source of unused", *self.apply(
+            {"apply": APPLY, "u": UNUSED}, {"First.scala": ["apply"], "Tools.scala": ["unused"]}))
+        self.rejects("runs the exact source of twice", *self.apply(
+            {"apply": APPLY}, {"First.scala": ["apply"], "Tools.scala": ["twice"]}))
+
+    def test_scala_link_with_two_definitions(self):
+        self.write("Tools.scala", TOOLS + "object More {\n  def twice(x: Int): Int = {\n    0\n  }\n}\n")
+        texts = {"apply": APPLY, "t": TWICE}
+        self.accepts(*self.apply(texts))
+        self.rejects("runs the exact source of twice", *self.apply(texts, {"First.scala": ["apply"], "Tools.scala": ["twice"]}))
+
+    def test_scala_rejects_substitutes(self):
+        self.rejects("t0 does not run", *self.apply({"apply": APPLY, "h": PRIVATE.replace("+", "-")}))
+        self.rejects("t0 does not run", *self.apply({"apply": APPLY, "t": TWICE.replace("* 2", "* 3")}))
+        self.rejects("t0 does not run", *self.apply({"apply": APPLY.replace("+", "-")}))
+        self.rejects("t0 does not run", *self.apply({"apply": APPLY}, linked=["gone"]))
+
+    def test_scala_text_must_be_a_whole_member(self):
+        self.rejects("t0 does not run", *self.apply({"apply": "  def long(x: Int): Int = x\n"}, {"First.scala": ["long"]}))
+        self.rejects("t0 does not run", *self.apply({"apply": APPLY[2:]}))
+        self.rejects("t0 does not run", *self.apply({"apply": APPLY + PRIVATE}))
+        self.write("First.scala", SCALA.replace(PRIVATE, "").replace("  // def helper(x: Int): Int = { 0 }\n", f"/*\n{PRIVATE}*/\n"))
+        self.rejects("t0 does not run", *self.apply({"apply": PRIVATE}, {"First.scala": ["helper"]}))
+
+    def test_scala_stale_or_ambiguous_source(self):
+        self.write("First.scala", SCALA.replace("helper(x) +", "helper(x) -"))
+        self.rejects("t0 does not run", *self.apply({"apply": APPLY}))
+        self.write("First.scala", SCALA + "object Second {\n  def apply(x: Int): Int = x\n}\n")
+        self.rejects("t0 does not run", *self.apply({"apply": APPLY}))
+
+    # Any language.
+
+    def test_other_languages(self):
+        self.rejects("t0 does not run", [[{"call": "f", "texts": ["f"]}]], {"rules.strato": ["f"]},
+                     {"f": "def f(x: Int): Int = x\n"}, "strato")
+        self.rejects("one language", [[{"call": "score", "texts": ["all"]}]],
+                     {"m.py": ["score"], "First.scala": ["apply"]}, {"all": PY})
+
+    def test_claim_needs_items_and_a_check(self):
+        runs, _, texts = self.score({"all": PY})
+        self.rejects("names no item", runs, {"m.py": []}, texts)
+        self.rejects("no check None", *self.score({"all": PY}), check=None)
+        self.rejects("no check checks/Other.py", *self.score({"all": PY}), check="checks/Other.py")
+        problems, evidence, done = self.check(*self.score({"all": PY}), passes=False)
+        self.assertEqual((problems, set(evidence.values()), done), ([], {"model"}, set()))
+
+
+FIXTURE_PYTHON = r"""
+import PythonBridge
+namespace EvidencePython
+open PythonBridge MediaModels
+abbrev avg := [Src.clipGetAvg.src]
+def renamed := Calls
+variable (L : Lib)
+
+theorem good (a x : Rat) (k : Nat) : Calls avg L (.glob "get_avg") [.e (.q a), .e (.q x), .e (.q (k : Rat))]
+    fun r => r = .ok (.e (.q (getAvg a x k))) := get_avg L a x k
+theorem two (a x : Rat) (k : Nat) : (1 : Nat) = 1 ∧ Calls avg L (.glob "get_avg") [.e (.q a), .e (.q x), .e (.q (k : Rat))]
+    fun r => r = .ok (.e (.q (getAvg a x k))) := ⟨rfl, get_avg L a x k⟩
+
+theorem loaded : load avg = some Src.clipGetAvg.toList := (load_cons Src.clipGetAvg.parses rfl).trans (by rw [List.append_nil])
+theorem ignores : Calls avg L (.glob "get_avg") [] fun _ => True := ⟨_, loaded, fun _ _ => trivial⟩
+theorem same : Calls avg L (.glob "get_avg") [] fun r => r = r := ⟨_, loaded, fun _ _ => rfl⟩
+theorem something : Calls avg L (.glob "get_avg") [] fun r => ∃ v, r = v := ⟨_, loaded, fun _ _ => ⟨_, rfl⟩⟩
+theorem noAnswer : Calls avg L (.glob "missing") [] fun r => r = stuck :=
+  calls 1 (by decide) loaded fun _ => rfl
+theorem hypothesis (_ : Calls avg L (.glob "get_avg") [] fun r => r = .ok .none) : (1 : Nat) + 1 = 2 := rfl
+theorem mentions : avg.length = 1 := rfl
+theorem parsesOnly : parseModule Src.clipGetAvg.src = some Src.clipGetAvg := Src.clipGetAvg.parses
+theorem hidden (a x : Rat) (k : Nat) : renamed avg L (.glob "get_avg") [.e (.q a), .e (.q x), .e (.q (k : Rat))]
+    fun r => r = .ok (.e (.q (getAvg a x k))) := get_avg L a x k
+end EvidencePython
+"""
+FIXTURE_SCALA = r"""
+import SimClusters
+namespace EvidenceScala
+open ScalaSource SimClusters
+abbrev result := run (annCtx ratWorld 100) 60 100 annOriginal [] (annArgs rat exSource (some 7) exConfig exIndex [])
+
+theorem good : outOf (run (annCtx ratWorld 100) 60 100 annOriginal [] (annArgs rat exSource (some 7) exConfig exIndex [])) =
+    .ok (replyV [(2, 24/25)]) := identical_post_dropped
+theorem same : outOf (run (annCtx ratWorld 100) 60 100 annOriginal [] []) =
+    outOf (run (annCtx ratWorld 100) 60 100 annOriginal [] []) := rfl
+theorem something : ∃ r, outOf (run (annCtx ratWorld 100) 60 100 annOriginal [] []) = r := ⟨_, rfl⟩
+theorem noAnswer : run (annCtx ratWorld 100) 60 100 annOriginal [] [] = .stuck 12 := by rfl
+theorem hypothesis (_ : outOf (run (annCtx ratWorld 100) 60 100 annOriginal [] []) = .throw) : (1 : Nat) + 1 = 2 := rfl
+theorem parsesOnly : parseItem annOriginal.src = some annOriginal := annOriginal.parses
+theorem ownTree : outOf (run (annCtx ratWorld 100) 60 100 (.member 1 .nil .nil .unit) [] []) = .ok .unit := rfl
+end EvidenceScala
+"""
+# A tree without the real parsers. The names are right and every theorem is true.
+FAKE_PARSERS = r"""
+namespace PythonBridge
+inductive Py | any
+def parseModule (_ : String) : Option Py := some .any
+def x.src : String := "def f():\n    return 1\n"
+def x : Py := .any
+theorem x.parses : parseModule x.src = some x := rfl
+end PythonBridge
+namespace ScalaSource
+inductive Sc | any
+def parseItem (_ : String) : Option Sc := some .any
+def x.src : String := "def f: Int = 1"
+def x : Sc := .any
+theorem x.parses : parseItem x.src = some x := rfl
+end ScalaSource
+namespace Bridge
+inductive Rs | any
+def parseItem (_ : String) : Option Rs := some .any
+def x.src : String := "fn f() {}"
+def x : Rs := .any
+theorem x.parses : parseItem x.src = some x := rfl
+end Bridge
+"""
+# Real parser and evaluator, but `Calls` or `load` says less than it should.
+WEAK = r"""
+import PythonSource.Text
+import PythonSource.Semantics
+namespace PythonBridge
+def load : List String → Option (List Py)
+  | [] => some []
+  | s :: r => LOAD
+abbrev Extern := List String → List Val → Option Val
+def noExtern : Extern := fun _ _ => none
+def Calls (texts : List String) (L : Lib) (f : Val) (xs : List Val) (post : M Val → Prop) (ext : Extern := noExtern) : Prop :=
+  ∃ mod, load texts = some mod ∧ BODY post (apply { mod := mod, lib := L, extern := ext } N f xs [])
+theorem claim (L : Lib) : Calls [Src.clipGetAvg.src] L (.glob "get_avg") [] fun r => r ≠ .ok .none := PROOF
+end PythonBridge
+"""
+WEAKENED = {
+    "never applied": WEAK.replace("LOAD", "(parseModule s).bind fun m => (load r).map (m.toList ++ ·)").replace(
+        "BODY", "∀ N, N < 0 →").replace(
+        "PROOF", "⟨_, by rw [load, Src.clipGetAvg.parses]; rfl, fun _ h => absurd h (Nat.not_lt_zero _)⟩"),
+    "text dropped": WEAK.replace("| s :: r => LOAD", "| _ :: r => load r").replace("BODY", "∀ N, 200 ≤ N →").replace(
+        "PROOF", "⟨[], rfl, fun N h => by\n    obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le' h\n    intro h; cases h⟩"),
+}
+
+
+def copy_modules(folder, wanted):
+    """Copy these modules and what they import, with the audit script."""
+    paths, todo, seen = VerifyAll.lean_modules(ROOT), list(wanted), set()
+    while todo:
+        module = todo.pop()
+        if module not in seen:
+            seen.add(module)
+            target = folder / paths[module].relative_to(ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(paths[module], target)
+            todo += [m for m in VerifyAll.imports(paths[module].read_text()) if m in paths]
+    (folder / "Inventory").mkdir(exist_ok=True)
+    shutil.copy(ROOT / "Inventory/Audit.lean", folder / "Inventory")
+
+
+class Lean(unittest.TestCase):
+    """Fixtures through the real compile, replay and audit."""
+
+    def audit(self, modules, **files):
+        with TemporaryDirectory() as directory:
+            tmp = Path(directory).resolve()
+            (tmp / "repo").mkdir()
+            (tmp / "build").mkdir()
+            copy_modules(tmp / "repo", modules)
+            for name, text in files.items():
+                (tmp / "repo" / f"{name}.lean").write_text(text.lstrip())
+            result = VerifyAll.check_lean(tmp / "repo", tmp / "build", 900, 1)
+        self.assertEqual({m: r["errors"] for m, r in result.items() if r["errors"]}, {})
+        return result
+
+    def ran(self, report):
+        return {n.rsplit(".", 1)[1] for n, t in report["theorems"].items() if t["runs"]}
+
+    def test_statements(self):
+        lean = self.audit(["PythonBridge", "SimClusters", "AccountEvents", "Bridge.Dedup"],
+                          EvidencePython=FIXTURE_PYTHON, EvidenceScala=FIXTURE_SCALA)
+        self.assertEqual(self.ran(lean["EvidencePython"]), {"good", "two"})
+        self.assertEqual(self.ran(lean["EvidenceScala"]), {"good"})
+        self.assertEqual(lean["EvidencePython"]["theorems"]["EvidencePython.good"]["runs"],
+                         [{"language": "python", "call": "get_avg", "texts": ["PythonBridge.Src.clipGetAvg"]}])
+        # Strato has a parser here but is not accepted as source evidence.
+        for module in ("AccountRules", "AccountEvents"):
+            self.assertEqual((self.ran(lean[module]), lean[module]["parsed"], lean[module]["embedded"]), (set(), {}, {}))
+        # Rust evidence is reported as before.
+        self.assertIn("Bridge.Src.deduplicate", lean["Bridge.SourceFilters"]["embedded"])
+        self.assertIn("Bridge.Src.deduplicate", lean["Bridge.Dedup"]["theorems"]["Bridge.dedup_eq"]["sources"])
+        if SOURCE:
+            self.registered(lean)
+
+    def test_fake_parsers(self):
+        lean = self.audit([], Fake=FAKE_PARSERS)["Fake"]
+        self.assertEqual((lean["parsed"], lean["embedded"]), ({}, {}))
+
+    def test_weakened_calls(self):
+        for name, text in WEAKENED.items():
+            with self.subTest(name):
+                self.assertEqual(self.ran(self.audit(["PythonSource.Text", "PythonSource.Semantics"], PythonBridge=text)["PythonBridge"]), set())
+
+    def registered(self, lean):
+        """The registered claims hold for the real source, and fail for changed source, text or claims."""
+        source = inventory.Source(SOURCE, [])
+        modules = ["PythonBridge", "SimClusters", "AccountRules", "AccountEvents", "Bridge.Dedup"]
+        claims = {m: json.loads((ROOT / f"Inventory/claims/{m}.json").read_text()) for m in modules}
+        checks = {f"checks/{m}.py": {"ok": True, "opened": source.paths} for m in modules}
+
+        def problems(claims=claims, lean=lean, source=source):
+            return VerifyAll.check_claims(claims, lean, checks, source, set())
+        evidence, bad, notes, done = problems()
+        self.assertEqual((bad, notes, done), ([], [], set()))
+        levels = {n: {e for (p, _), e in evidence.items() if p.endswith(n)} for n in (".py", ".scala", ".strato", ".rs")}
+        self.assertEqual(levels, {".py": {"source", "differential"}, ".scala": {"source", "model"}, ".strato": {"model"}, ".rs": {"source"}})
+
+        # Every source claim depends on every file that it names.
+        for module in ("PythonBridge", "SimClusters"):
+            for claim in (c for c in claims[module] if c["level"] == "source"):
+                for path in claim["sources"]:
+                    with self.subTest(claim["id"], path=path), TemporaryDirectory() as directory:
+                        # Linked Scala members can live in files that the claim does not name.
+                        for p in [*claim["sources"], *(p for p in source.paths if p.endswith(".scala")
+                                                       and p.startswith("simclusters/") and module == "SimClusters")]:
+                            (Path(directory) / p).parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copy(source.root / p, Path(directory) / p)
+                        self.assertEqual(problems({module: [claim]}, source=inventory.Source(directory, []))[1], [])
+                        item = claim["sources"][path][0]
+                        text = (Path(directory) / path).read_text()
+                        # The last one, because an abstract member can come before the definition.
+                        *_, found = re.finditer(rf"\b(?:def|val|class)\s+{item}\b", text)
+                        at = text.index("\n", found.start())
+                        (Path(directory) / path).write_text(text[:at] + " " + text[at:])
+                        self.assertNotEqual(problems({module: [claim]}, source=inventory.Source(directory, []))[1], [])
+        # Promoting any claim that is not registered as source fails.
+        for module in ("PythonBridge", "SimClusters", "AccountRules", "AccountEvents"):
+            for claim in (c for c in claims[module] if c["level"] != "source"):
+                with self.subTest(claim["id"]):
+                    changed = {**deepcopy(claim), "level": "source", "check": f"checks/{module}.py"}
+                    self.assertNotEqual(problems({module: [changed]})[1], [])
+
+
+if __name__ == "__main__":
+    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument("--lean", action="store_true", help="compile and audit Lean fixtures")
+    options.add_argument("--source", type=Path, help="unpacked copy of the pinned commit")
+    args, rest = options.parse_known_args()
+    if args.source and not args.lean:
+        options.error("--source needs --lean")
+    if args.source:
+        SOURCE = args.source.resolve()
+        VerifyAll.require_tree(SOURCE)
+    for limit in ("LEAN_NUM_THREADS", "PYTHON_CPU_COUNT"):
+        os.environ.setdefault(limit, "2")
+    if not args.lean:
+        del Lean
+    unittest.main(argv=[sys.argv[0], *rest])

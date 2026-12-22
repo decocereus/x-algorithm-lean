@@ -1,0 +1,172 @@
+[
+ {
+  "id": "vf",
+  "level": "source",
+  "theorems": [
+   "Bridge.shouldDrop_eq",
+   "Bridge.vf_source"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ]
+  },
+  "says": "Drops posts whose visibility action is one that should_drop_action drops. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. Assumes Drop carries one field and the other listed actions none."
+ },
+ {
+  "id": "oon-nsfw",
+  "level": "source",
+  "theorems": [
+   "Bridge.oonNsfw_source"
+  ],
+  "sources": {
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Drops SimClusters posts known to be out of network by an author flagged NSFW. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "soft-nsfw",
+  "level": "source",
+  "theorems": [
+   "Bridge.softNsfw_source"
+  ],
+  "sources": {
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Drops posts known to be out of network and labeled soft NSFW. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "new-user-soft-nsfw",
+  "level": "source",
+  "theorems": [
+   "Bridge.labeled_eq",
+   "Bridge.newUserSoftNsfw_source"
+  ],
+  "sources": {
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "filter",
+    "is_labeled_soft_nsfw_out_of_network"
+   ]
+  },
+  "says": "Same rule as the soft NSFW filter. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "oon-retweet-reply",
+  "level": "source",
+  "theorems": [
+   "Bridge.phoenix_eq",
+   "Bridge.oonRetweetReply_source"
+  ],
+  "sources": {
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "is_phoenix_home_retrieval"
+   ]
+  },
+  "says": "Keeps a post exactly when ForYou.passesKind does, for either value of both parameters. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. Unknown network membership counts as followed, as in the source."
+ },
+ {
+  "id": "subscription",
+  "level": "source",
+  "theorems": [
+   "Bridge.subscription_source"
+  ],
+  "sources": {
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Keeps posts that need no subscription or whose author the viewer subscribes to. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "socialgraph",
+  "level": "source",
+  "theorems": [
+   "Bridge.socialgraph_source"
+  ],
+  "sources": {
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Drops posts by muted or blocked authors, by authors who block the viewer, and posts that quote or repost blocked users. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. IDs are compared after the source's cast to i64."
+ },
+ {
+  "id": "served",
+  "level": "source",
+  "theorems": [
+   "Bridge.related_eq",
+   "Bridge.served_source"
+  ],
+  "sources": {
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/util/candidates_util.rs": [
+    "related_post_ids_iter"
+   ]
+  },
+  "says": "Drops a post if it, its repost source or its parent was already served. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "seen-backup",
+  "level": "source",
+  "theorems": [
+   "Bridge.related_eq",
+   "Bridge.seenBackup_source"
+  ],
+  "sources": {
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/util/candidates_util.rs": [
+    "related_post_ids_iter"
+   ]
+  },
+  "says": "Drops a post if it, its repost source or its parent has an impression. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "result-size",
+  "level": "source",
+  "theorems": [
+   "Bridge.resultSize_source"
+  ],
+  "sources": {
+   "home-mixer/filters/result_size_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Keeps the first n posts and removes the rest, where n is the PhoenixScoresResultSize parameter.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. The parameter must be present as a u32."
+ },
+ {
+  "id": "age",
+  "level": "source",
+  "theorems": [
+   "Bridge.age_source"
+  ],
+  "sources": {
+   "home-mixer/filters/age_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Keeps posts whose creation time is known, not in the future and at most max_age old. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. The clock, decoding a creation time from an ID and duration_since are assumptions."
+ }
+]

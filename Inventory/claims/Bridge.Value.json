@@ -1,0 +1,65 @@
+[
+ {
+  "id": "sums-and-offset",
+  "level": "source",
+  "theorems": [
+   "Bridge.positive_eq",
+   "Bridge.negative_eq",
+   "Bridge.multNegative_eq",
+   "Bridge.total_eq",
+   "Bridge.multTotal_eq",
+   "Bridge.offNegative_eq",
+   "Bridge.offTotal_eq",
+   "Bridge.vmConsts_source",
+   "Bridge.offset_eq",
+   "Bridge.unoffset_eq"
+  ],
+  "sources": {
+   "xai-value-model/weights.rs": [
+    "positive_sum",
+    "negative_sum",
+    "multiplicative_negative_sum",
+    "total_sum",
+    "multiplicative_total_sum",
+    "offset_negative_sum",
+    "offset_total_sum",
+    "NEGATIVE_SCORES_OFFSET",
+    "MIN_NOT_DWELLED_POWER_OFFSET",
+    "VALUE_MODEL_MULTIPLICATIVE"
+   ],
+   "xai-value-model/scoring.rs": [
+    "offset_score",
+    "unoffset_score",
+    "MIN_SKIP_BASE"
+   ]
+  },
+  "says": "Each weight sum, offset_score and unoffset_score equal the Lean definitions, in both modes and in source operation order.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Record fields are checked against the parsed struct declarations in Bridge/ValueTypes.lean. Holds for any meaning of the f64 operations, so it says nothing about their values."
+ },
+ {
+  "id": "head-weights",
+  "level": "source",
+  "theorems": [
+   "Bridge.apply_eq",
+   "Bridge.product_eq",
+   "Bridge.boost_eq",
+   "Bridge.replyWeight_eq",
+   "Bridge.dwellWeight_eq"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "apply",
+    "product"
+   ],
+   "xai-value-model/inputs.rs": [
+    "bidirectional_boost_eligible"
+   ],
+   "xai-value-model/weights.rs": [
+    "reply_weight_for",
+    "dwell_weight_for"
+   ]
+  },
+  "says": "The helpers that turn one prediction and one weight into a term equal the Lean definitions.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Record fields are checked against the parsed struct declarations in Bridge/ValueTypes.lean. Holds for any meaning of the f64 operations."
+ }
+]

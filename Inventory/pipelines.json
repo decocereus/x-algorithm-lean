@@ -1,0 +1,2636 @@
+{
+ "commit": "706805eb64838b32149655d53aad106794f71122",
+ "stage_order": [
+  "query_hydrators",
+  "dependent_query_hydrators",
+  "sources",
+  "hydrators",
+  "filters",
+  "scorers",
+  "selector",
+  "post_selection_hydrators",
+  "post_selection_filters",
+  "side_effects"
+ ],
+ "pipelines": {
+  "ForYouCandidatePipeline": {
+   "file": "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs",
+   "result_size": "params::FOR_YOU_MAX_RESULT_SIZE = RESULT_SIZE + FEED_MODULE_SLOTS + MAX_JETFUEL_FRAMES_PER_RESPONSE",
+   "stages": {
+    "query_hydrators": [
+     {
+      "name": "ServedHistoryQueryHydrator",
+      "wired_at": 248,
+      "file": "home-mixer/query_hydrators/served_history_query_hydrator.rs",
+      "line": 72,
+      "enable": "query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "PastRequestTimestampsQueryHydrator",
+      "wired_at": 251,
+      "file": "home-mixer/query_hydrators/past_request_timestamps_query_hydrator.rs",
+      "line": 20,
+      "enable": "query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "FrameDismissalQueryHydrator",
+      "wired_at": 254,
+      "file": "home-mixer/query_hydrators/frame_dismissal_query_hydrator.rs",
+      "line": 16,
+      "enable": "!frames::fatigue_keys(query).is_empty()",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableJetfuelFrames": "false"
+      },
+      "helpers": {
+       "home-mixer/frames/catalog.rs::candidates_in": "let jetfuel_enabled = query.params.get(EnableJetfuelFrames); timelines .iter() .filter(move |timeline| { jetfuel_enabled && timeline.surface.matches(query) && (timeline.enabled)(query) }) .flat_map(|timeline| timeline.frames.iter()) .filter(move |frame| frame.cadence.should_emit(query) && (frame.enabled)(query))",
+       "home-mixer/frames/catalog.rs::fatigue_keys": "let mut keys: Vec<&'static str> = candidates_in(TIMELINES, query) .filter_map(|frame| frame.fatigue) .flat_map(|fatigue| { if fatigue.window_ms(query).is_some() { vec![fatigue.served_key, fatigue.dismissal_key] } else { vec![fatigue.dismissal_key] } }) .collect(); keys.sort_unstable(); keys.dedup(); keys",
+       "home-mixer/frames/catalog.rs::matches": "match self { Surface::Topic(topic_id) => query.topic_ids.contains(&topic_id), Surface::ForYouHome => !query.is_topic_request() && !query.in_network_only, }",
+       "home-mixer/frames/catalog.rs::should_emit": "match self { Cadence::FirstResponseOnly => !query.is_bottom_request, Cadence::FirstResponseExceptPolling => !query.is_bottom_request && !query.is_polling, Cadence::EveryResponse => true, }"
+      }
+     },
+     {
+      "name": "UnderTheHoodSettingQueryHydrator",
+      "wired_at": 257,
+      "file": "home-mixer/query_hydrators/under_the_hood_setting_query_hydrator.rs",
+      "line": 21,
+      "enable": "query.params.get(EnableUnderTheHood) && query.params.get(EnableUnderTheHoodSetting) && (may_show_trace_frame(query) || heads_card::eligible(query))",
+      "at_defaults": "off",
+      "defaults": {
+       "EnablePostHeadsCard": "false",
+       "EnableRanking": "true",
+       "EnableUnderTheHood": "false",
+       "EnableUnderTheHoodFrame": "false",
+       "EnableUnderTheHoodSetting": "false"
+      },
+      "helpers": {
+       "home-mixer/query_hydrators/under_the_hood_setting_query_hydrator.rs::may_show_trace_frame": "query.params.get(EnableUnderTheHoodFrame) && under_the_hood::is_viewer_visible_request(query)",
+       "home-mixer/util/heads_card.rs::eligible": "query.request_type == RequestType::ForYou && !query.is_under_the_hood_request && query.user_id != 0 && query.params.get(EnableUnderTheHood) && query.params.get(EnableUnderTheHoodFrame) && query.params.get(EnablePostHeadsCard) && query.params.get(EnableRanking)",
+       "home-mixer/util/under_the_hood.rs::is_viewer_visible_request": "!query.is_polling && RequestContext::parse(&query.request_context) != RequestContext::BackgroundFetch"
+      }
+     },
+     {
+      "name": "AdsUserStateQueryHydrator",
+      "wired_at": 260,
+      "file": "home-mixer/query_hydrators/ads_user_state_query_hydrator.rs",
+      "line": 13,
+      "enable": "user_load::is_enabled(query)",
+      "at_defaults": "off",
+      "defaults": {
+       "AdsUserStateFirstAdAfterPosts": "vec![]",
+       "AdsUserStateKeepPct": "vec![]",
+       "AdsUserStateSpacing": "vec![]"
+      },
+      "helpers": {
+       "home-mixer/ads/user_load.rs::is_enabled": "query.request_type == RequestType::ForYou && (!query.params.get(AdsUserStateKeepPct).is_empty() || !query.params.get(AdsUserStateSpacing).is_empty() || !query.params.get(AdsUserStateFirstAdAfterPosts).is_empty())"
+      }
+     }
+    ],
+    "dependent_query_hydrators": [
+     {
+      "name": "VideoCarouselTapperQueryHydrator",
+      "wired_at": 320,
+      "file": "home-mixer/query_hydrators/video_carousel_tapper_query_hydrator.rs",
+      "line": 23,
+      "enable": "video_carousel::is_wanted(query) && !query.video_carousel_eligible && query.params.get(VideoCarouselTapperFatigueMinutes) > 0",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false",
+       "VideoCarouselTapperFatigueMinutes": "0"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     }
+    ],
+    "sources": [
+     {
+      "name": "ScoredPostsSource",
+      "wired_at": 268,
+      "file": "home-mixer/sources/scored_posts_source.rs",
+      "line": 14,
+      "enable": "!query.is_ads_only_timeline()",
+      "at_defaults": "on",
+      "defaults": {
+       "AdsOnlyTimelineViewerIds": "vec![]",
+       "EnableAdsOnlyTimeline": "false"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::is_ads_only_timeline": "self.params.get(EnableAdsOnlyTimeline) && self .params .get(AdsOnlyTimelineViewerIds) .contains(&self.user_id)"
+      }
+     },
+     {
+      "name": "AdsSource",
+      "wired_at": 271,
+      "file": "home-mixer/sources/ads_source.rs",
+      "line": 19,
+      "enable": "query.params.get(EnableAdsSource) && !query.is_preview",
+      "at_defaults": "request",
+      "when": "!query.is_preview",
+      "defaults": {
+       "EnableAdsSource": "true"
+      }
+     },
+     {
+      "name": "WhoToFollowSource",
+      "wired_at": 272,
+      "file": "home-mixer/sources/who_to_follow_source.rs",
+      "line": 24,
+      "enable": "query.params.get(EnableWhoToFollowModule) && query.who_to_follow_eligible",
+      "at_defaults": "request",
+      "when": "query.who_to_follow_eligible",
+      "defaults": {
+       "EnableWhoToFollowModule": "true"
+      }
+     },
+     {
+      "name": "PromptsSource",
+      "wired_at": 275,
+      "file": "home-mixer/sources/prompts_source.rs",
+      "line": 20,
+      "enable": "query.params.get(EnablePrompts)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnablePrompts": "true"
+      }
+     },
+     {
+      "name": "PushToHomeSource",
+      "wired_at": 276,
+      "file": "home-mixer/sources/push_to_home_source.rs",
+      "line": 19,
+      "enable": "query.push_to_home_post_id.is_some()",
+      "at_defaults": "request",
+      "when": "query.push_to_home_post_id.is_some()"
+     },
+     {
+      "name": "JetfuelFrameSource",
+      "wired_at": 280,
+      "file": "home-mixer/sources/jetfuel_frame_source.rs",
+      "line": 23,
+      "enable": "frames::eligible(query).any(via_strato)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableJetfuelFrames": "false"
+      },
+      "helpers": {
+       "home-mixer/frames/catalog.rs::candidates_in": "let jetfuel_enabled = query.params.get(EnableJetfuelFrames); timelines .iter() .filter(move |timeline| { jetfuel_enabled && timeline.surface.matches(query) && (timeline.enabled)(query) }) .flat_map(|timeline| timeline.frames.iter()) .filter(move |frame| frame.cadence.should_emit(query) && (frame.enabled)(query))",
+       "home-mixer/frames/catalog.rs::eligible": "eligible_in(TIMELINES, query)",
+       "home-mixer/frames/catalog.rs::eligible_in": "candidates_in(timelines, query).filter(move |frame| !fatigued(frame, query))",
+       "home-mixer/frames/catalog.rs::matches": "match self { Surface::Topic(topic_id) => query.topic_ids.contains(&topic_id), Surface::ForYouHome => !query.is_topic_request() && !query.in_network_only, }",
+       "home-mixer/frames/catalog.rs::should_emit": "match self { Cadence::FirstResponseOnly => !query.is_bottom_request, Cadence::FirstResponseExceptPolling => !query.is_bottom_request && !query.is_polling, Cadence::EveryResponse => true, }"
+      }
+     },
+     {
+      "name": "JetfuelDirectFrameSource",
+      "wired_at": 283,
+      "file": "home-mixer/sources/jetfuel_direct_frame_source.rs",
+      "line": 34,
+      "enable": "frames::eligible(query).any(via_jetfuel)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableJetfuelFrames": "false"
+      },
+      "helpers": {
+       "home-mixer/frames/catalog.rs::candidates_in": "let jetfuel_enabled = query.params.get(EnableJetfuelFrames); timelines .iter() .filter(move |timeline| { jetfuel_enabled && timeline.surface.matches(query) && (timeline.enabled)(query) }) .flat_map(|timeline| timeline.frames.iter()) .filter(move |frame| frame.cadence.should_emit(query) && (frame.enabled)(query))",
+       "home-mixer/frames/catalog.rs::eligible": "eligible_in(TIMELINES, query)",
+       "home-mixer/frames/catalog.rs::eligible_in": "candidates_in(timelines, query).filter(move |frame| !fatigued(frame, query))",
+       "home-mixer/frames/catalog.rs::matches": "match self { Surface::Topic(topic_id) => query.topic_ids.contains(&topic_id), Surface::ForYouHome => !query.is_topic_request() && !query.in_network_only, }",
+       "home-mixer/frames/catalog.rs::should_emit": "match self { Cadence::FirstResponseOnly => !query.is_bottom_request, Cadence::FirstResponseExceptPolling => !query.is_bottom_request && !query.is_polling, Cadence::EveryResponse => true, }"
+      }
+     },
+     {
+      "name": "FeedSurveySource",
+      "wired_at": 284,
+      "file": "home-mixer/sources/feed_survey_source.rs",
+      "line": 11,
+      "enable": "query.params.get(EnableFeedSurvey) && query.feed_survey_eligible",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableFeedSurvey": "false"
+      }
+     }
+    ],
+    "hydrators": [],
+    "filters": [
+     {
+      "name": "OrganicSameAuthorAdFilter",
+      "wired_at": 288,
+      "file": "home-mixer/filters/organic_same_author_ad_filter.rs",
+      "line": 10,
+      "enable": "query.params.get(EnableOrganicSameAuthorAdFilter)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableOrganicSameAuthorAdFilter": "true"
+      }
+     },
+     {
+      "name": "PushToHomeDedupFilter",
+      "wired_at": 289,
+      "file": "home-mixer/filters/push_to_home_dedup_filter.rs",
+      "line": 8,
+      "enable": "query.push_to_home_post_id.is_some()",
+      "at_defaults": "request",
+      "when": "query.push_to_home_post_id.is_some()"
+     }
+    ],
+    "scorers": [],
+    "selector": [
+     {
+      "name": "BlenderSelector",
+      "wired_at": 418,
+      "file": "home-mixer/selectors/blender_selector.rs",
+      "line": 38,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "post_selection_hydrators": [],
+    "post_selection_filters": [
+     {
+      "name": "AdAdjacentServedFilter",
+      "wired_at": 317,
+      "file": "home-mixer/filters/ad_adjacent_served_filter.rs",
+      "line": 30,
+      "enable": "if !query.params.get(EnableAdAdjacentServedFilter) { return false; } if query.is_bottom_request { return false; } let ctx = RequestContext::parse(&query.request_context); !matches!( ctx, RequestContext::PullToRefresh | RequestContext::Launch | RequestContext::Signup | RequestContext::ForegroundTruncate | RequestContext::Gap )",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableAdAdjacentServedFilter": "false"
+      }
+     }
+    ],
+    "side_effects": [
+     {
+      "name": "AdsInjectionLoggingSideEffect",
+      "wired_at": 296,
+      "file": "home-mixer/side_effects/ads_injection_logging_side_effect.rs",
+      "line": 39,
+      "enable": "is_prod() && query.params.get(EnableAdsInjectionLogging)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableAdsInjectionLogging": "true"
+      }
+     },
+     {
+      "name": "FunnelTraceSideEffect",
+      "wired_at": 297,
+      "file": "home-mixer/side_effects/funnel_trace_side_effect.rs",
+      "line": 48,
+      "enable": "is_prod() && query.params.get(EnableAdsFunnelTrace)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableAdsFunnelTrace": "true"
+      }
+     },
+     {
+      "name": "ServedAdHistoryCacheSideEffect",
+      "wired_at": 298,
+      "file": "home-mixer/side_effects/served_ad_history_cache_side_effect.rs",
+      "line": 42,
+      "enable": "is_prod() && !query.is_preview",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.is_preview"
+     },
+     {
+      "name": "PublishSeenIdsToKafkaSideEffect",
+      "wired_at": 299,
+      "file": "home-mixer/side_effects/publish_seen_ids_to_kafka_side_effect.rs",
+      "line": 36,
+      "enable": "is_prod() && !query.seen_ids.is_empty() && query.params.get(EnablePublishSeenIdsToKafka)",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.seen_ids.is_empty()",
+      "defaults": {
+       "EnablePublishSeenIdsToKafka": "true"
+      }
+     },
+     {
+      "name": "ServedCandidatesKafkaSideEffect",
+      "wired_at": 300,
+      "file": "home-mixer/side_effects/served_candidates_kafka_side_effect.rs",
+      "line": 37,
+      "enable": "is_prod() && query.is_shadow_traffic && query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "request",
+      "when": "is_prod() && query.is_shadow_traffic",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ClientEventsKafkaSideEffect",
+      "wired_at": 301,
+      "file": "home-mixer/side_effects/client_events_kafka_side_effect.rs",
+      "line": 38,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ServedEventKafkaSideEffect",
+      "wired_at": 302,
+      "file": "home-mixer/side_effects/served_event_kafka_side_effect.rs",
+      "line": 35,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents) && query .decider .as_ref() .is_some_and(|d| d.enabled(ENABLE_HOME_SERVED_EVENT_KAFKA))",
+      "at_defaults": "request",
+      "when": "is_prod() && query.decider.as_ref().is_some_and(|d| d.enabled(ENABLE_HOME_SERVED_EVENT_KAFKA))",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "VideoCarouselCandidatesKafkaSideEffect",
+      "wired_at": 303,
+      "file": "home-mixer/side_effects/video_carousel_candidates_kafka_side_effect.rs",
+      "line": 45,
+      "enable": "is_prod() && query.params.get(EnableVideoCarouselCandidatesLogging)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableVideoCarouselCandidatesLogging": "true"
+      }
+     },
+     {
+      "name": "ResponseStatsSideEffect",
+      "wired_at": 304,
+      "file": "home-mixer/side_effects/response_stats_side_effect.rs",
+      "line": 29,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "UpdatePastRequestTimestampsSideEffect",
+      "wired_at": 305,
+      "file": "home-mixer/side_effects/update_past_request_timestamps_side_effect.rs",
+      "line": 26,
+      "enable": "let is_background_fetch = RequestContext::parse(&query.request_context) == RequestContext::BackgroundFetch; is_prod() && query.params.get(EnableUrtMigrationComponents) && !query.is_polling && !is_background_fetch",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.is_polling && !(RequestContext::parse(&query.request_context) == RequestContext::BackgroundFetch)",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "UpdateServedHistorySideEffect",
+      "wired_at": 308,
+      "file": "home-mixer/side_effects/update_served_history_side_effect.rs",
+      "line": 33,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "TruncateServedHistorySideEffect",
+      "wired_at": 311,
+      "file": "home-mixer/side_effects/truncate_served_history_side_effect.rs",
+      "line": 25,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents) && query.served_history.len() > MAX_RESPONSES",
+      "at_defaults": "request",
+      "when": "is_prod() && query.served_history.len() > MAX_RESPONSES",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ServedSlateCacheSideEffect",
+      "wired_at": 312,
+      "file": "home-mixer/side_effects/phoenix_request_cache_side_effect.rs",
+      "line": 412,
+      "enable": "is_prod() && query.params.get(EnablePageLogging)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnablePageLogging": "true"
+      }
+     },
+     {
+      "name": "FrameDismissalSideEffect",
+      "wired_at": 313,
+      "file": "home-mixer/side_effects/frame_dismissal_side_effect.rs",
+      "line": 37,
+      "enable": "is_prod() && !frames::fatigue_keys(&query).is_empty()",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableJetfuelFrames": "false"
+      },
+      "helpers": {
+       "home-mixer/frames/catalog.rs::candidates_in": "let jetfuel_enabled = query.params.get(EnableJetfuelFrames); timelines .iter() .filter(move |timeline| { jetfuel_enabled && timeline.surface.matches(query) && (timeline.enabled)(query) }) .flat_map(|timeline| timeline.frames.iter()) .filter(move |frame| frame.cadence.should_emit(query) && (frame.enabled)(query))",
+       "home-mixer/frames/catalog.rs::fatigue_keys": "let mut keys: Vec<&'static str> = candidates_in(TIMELINES, query) .filter_map(|frame| frame.fatigue) .flat_map(|fatigue| { if fatigue.window_ms(query).is_some() { vec![fatigue.served_key, fatigue.dismissal_key] } else { vec![fatigue.dismissal_key] } }) .collect(); keys.sort_unstable(); keys.dedup(); keys",
+       "home-mixer/frames/catalog.rs::matches": "match self { Surface::Topic(topic_id) => query.topic_ids.contains(&topic_id), Surface::ForYouHome => !query.is_topic_request() && !query.in_network_only, }",
+       "home-mixer/frames/catalog.rs::should_emit": "match self { Cadence::FirstResponseOnly => !query.is_bottom_request, Cadence::FirstResponseExceptPolling => !query.is_bottom_request && !query.is_polling, Cadence::EveryResponse => true, }"
+      }
+     }
+    ]
+   }
+  },
+  "PhoenixCandidatePipeline": {
+   "file": "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs",
+   "result_size": "params::RESULT_SIZE = 35",
+   "stages": {
+    "query_hydrators": [
+     {
+      "name": "ScoringSequenceQueryHydrator",
+      "wired_at": 310,
+      "file": "home-mixer/query_hydrators/scoring_sequence_query_hydrator.rs",
+      "line": 39,
+      "enable": "query.params.get(EnableScoringSequenceHydration)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableScoringSequenceHydration": "true"
+      }
+     },
+     {
+      "name": "ImmersiveScoringSequenceQueryHydrator",
+      "wired_at": 313,
+      "file": "home-mixer/query_hydrators/immersive_scoring_sequence_query_hydrator.rs",
+      "line": 33,
+      "enable": "video_carousel::ranks_by_immersive_scores(query)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::ranks_by_immersive_scores": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && CarouselScoring::from_query(query).needs_immersive_scores() && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "RetrievalSequenceQueryHydrator",
+      "wired_at": 316,
+      "file": "home-mixer/query_hydrators/retrieval_sequence_query_hydrator.rs",
+      "line": 32,
+      "enable": "query.params.get(EnableRetrievalSequenceHydration)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableRetrievalSequenceHydration": "true"
+      }
+     },
+     {
+      "name": "RecentViewsQueryHydrator",
+      "wired_at": 319,
+      "file": "home-mixer/query_hydrators/recent_views_query_hydrator.rs",
+      "line": 84,
+      "enable": "query.params.get(VMRankerSendPostTopics) && !query.in_network_only && !query.is_topic_request()",
+      "at_defaults": "off",
+      "defaults": {
+       "VMRankerSendPostTopics": "false"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "BlockedUserIdsQueryHydrator",
+      "wired_at": 323,
+      "file": "home-mixer/query_hydrators/blocked_user_ids_query_hydrator.rs",
+      "line": 13,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "MutedUserIdsQueryHydrator",
+      "wired_at": 326,
+      "file": "home-mixer/query_hydrators/muted_user_ids_query_hydrator.rs",
+      "line": 13,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "FollowedUserIdsQueryHydrator",
+      "wired_at": 329,
+      "file": "home-mixer/query_hydrators/followed_user_ids_query_hydrator.rs",
+      "line": 14,
+      "enable": "query.user_features.followed_user_ids.is_empty()",
+      "at_defaults": "request",
+      "when": "query.user_features.followed_user_ids.is_empty()"
+     },
+     {
+      "name": "SubscribedUserIdsQueryHydrator",
+      "wired_at": 332,
+      "file": "home-mixer/query_hydrators/subscribed_user_ids_query_hydrator.rs",
+      "line": 13,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "CachedPostsQueryHydrator",
+      "wired_at": 335,
+      "file": "home-mixer/query_hydrators/cached_posts_query_hydrator.rs",
+      "line": 35,
+      "enable": "query.params.get(EnableCachedPosts) && !(query.params.get(SkipCachedPostsOnExplicitRefresh) && is_explicit_refresh(query))",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableCachedPosts": "true",
+       "SkipCachedPostsOnExplicitRefresh": "false"
+      },
+      "helpers": {
+       "home-mixer/query_hydrators/cached_posts_query_hydrator.rs::is_explicit_refresh": "matches!( RequestContext::parse(&query.request_context), RequestContext::PullToRefresh | RequestContext::ManualRefresh )"
+      }
+     },
+     {
+      "name": "MutualFollowQueryHydrator",
+      "wired_at": 338,
+      "file": "home-mixer/query_hydrators/mutual_follow_query_hydrator.rs",
+      "line": 14,
+      "enable": "query.params.get(EnableMutualFollowJaccardHydration)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableMutualFollowJaccardHydration": "false"
+      }
+     },
+     {
+      "name": "UnderstoodLanguagesQueryHydrator",
+      "wired_at": 341,
+      "file": "home-mixer/query_hydrators/understood_languages_query_hydrator.rs",
+      "line": 16,
+      "enable": "query.params.get(EnableViewerColdStart)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableViewerColdStart": "true"
+      }
+     },
+     {
+      "name": "UserDemographicsQueryHydrator",
+      "wired_at": 344,
+      "file": "home-mixer/query_hydrators/user_demographics_query_hydrator.rs",
+      "line": 14,
+      "enable": "query.params.get(EnableContextFeatures) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableContextFeatures": "true"
+      }
+     },
+     {
+      "name": "FollowedGrokTopicsQueryHydrator",
+      "wired_at": 347,
+      "file": "home-mixer/query_hydrators/followed_grok_topics_query_hydrator.rs",
+      "line": 24,
+      "enable": "query.params.get(EnableContextFeatures) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableContextFeatures": "true"
+      }
+     },
+     {
+      "name": "FollowedStarterPacksQueryHydrator",
+      "wired_at": 350,
+      "file": "home-mixer/query_hydrators/followed_starter_packs_query_hydrator.rs",
+      "line": 24,
+      "enable": "query.params.get(EnableContextFeatures) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableContextFeatures": "true"
+      }
+     },
+     {
+      "name": "UserInstalledAppsQueryHydrator",
+      "wired_at": 353,
+      "file": "home-mixer/query_hydrators/user_installed_apps_query_hydrator.rs",
+      "line": 24,
+      "enable": "query.params.get(EnableUserInstalledAppsHydration) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableUserInstalledAppsHydration": "true"
+      }
+     },
+     {
+      "name": "VideoCarouselCtrModelQueryHydrator",
+      "wired_at": 356,
+      "file": "home-mixer/query_hydrators/video_carousel_ctr_model_query_hydrator.rs",
+      "line": 69,
+      "enable": "video_carousel::is_enabled(query) && query.params.get(EnableVideoCarouselCtrModel)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false",
+       "EnableVideoCarouselCtrModel": "false"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "RecentSearchQueriesQueryHydrator",
+      "wired_at": 359,
+      "file": "home-mixer/query_hydrators/recent_search_queries_query_hydrator.rs",
+      "line": 26,
+      "enable": "(query.params.get(EnableRecentSearchQueriesHydration) || query.is_shadow_traffic) && query.user_id != 0",
+      "at_defaults": "request",
+      "when": "query.is_shadow_traffic && query.user_id != 0",
+      "defaults": {
+       "EnableRecentSearchQueriesHydration": "false"
+      }
+     },
+     {
+      "name": "ExplicitEngagementSignalsQueryHydrator",
+      "wired_at": 362,
+      "file": "home-mixer/query_hydrators/explicit_engagement_signals_query_hydrator.rs",
+      "line": 31,
+      "enable": "query.params.get(EnableExplicitEngagementSignals)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableExplicitEngagementSignals": "true"
+      }
+     },
+     {
+      "name": "ImplicitEngagementSignalsQueryHydrator",
+      "wired_at": 365,
+      "file": "home-mixer/query_hydrators/implicit_engagement_signals_query_hydrator.rs",
+      "line": 35,
+      "enable": "query.params.get(EnableImplicitEngagementSignals)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableImplicitEngagementSignals": "true"
+      }
+     },
+     {
+      "name": "ImpressionBloomFilterQueryHydrator",
+      "wired_at": 368,
+      "file": "home-mixer/query_hydrators/impression_bloom_filter_query_hydrator.rs",
+      "line": 15,
+      "enable": "query.bloom_filter_entries.is_empty()",
+      "at_defaults": "request",
+      "when": "query.bloom_filter_entries.is_empty()"
+     },
+     {
+      "name": "CrossAccountSeenQueryHydrator",
+      "wired_at": 371,
+      "file": "home-mixer/query_hydrators/cross_account_seen_query_hydrator.rs",
+      "line": 27,
+      "enable": "query.cross_account_bloom_filter_entries.is_empty() && device_accounts_key(query).is_some()",
+      "at_defaults": "request",
+      "when": "query.cross_account_bloom_filter_entries.is_empty() && device_accounts_key(query).is_some()",
+      "helpers": {
+       "home-mixer/query_hydrators/cross_account_seen_query_hydrator.rs::device_accounts_key": "(!query.device_id.is_empty()).then(|| format!(\"hda:1:{}\", query.device_id))"
+      }
+     },
+     {
+      "name": "IpQueryHydrator",
+      "wired_at": 375,
+      "file": "home-mixer/query_hydrators/ip_query_hydrator.rs",
+      "line": 14,
+      "enable": "query.params.get(EnableIpFeature) && !query.ip_address.is_empty()",
+      "at_defaults": "request",
+      "when": "!query.ip_address.is_empty()",
+      "defaults": {
+       "EnableIpFeature": "true"
+      }
+     },
+     {
+      "name": "VideoCarouselSeeLessOftenQueryHydrator",
+      "wired_at": 376,
+      "file": "home-mixer/query_hydrators/video_carousel_see_less_often_query_hydrator.rs",
+      "line": 17,
+      "enable": "video_carousel::is_enabled(query) && query.params.get(EnableVideoCarouselSeeLessOften)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false",
+       "EnableVideoCarouselSeeLessOften": "false"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "VideoCarouselBackoffQueryHydrator",
+      "wired_at": 379,
+      "file": "home-mixer/query_hydrators/video_carousel_backoff_query_hydrator.rs",
+      "line": 23,
+      "enable": "video_carousel::is_enabled(query) && query.params.get(VideoCarouselBackoffIgnoredCount) > 0",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false",
+       "VideoCarouselBackoffIgnoredCount": "0"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "VideoCarouselBackoffScheduleQueryHydrator",
+      "wired_at": 382,
+      "file": "home-mixer/query_hydrators/video_carousel_backoff_schedule_query_hydrator.rs",
+      "line": 19,
+      "enable": "video_carousel::is_enabled(query) && !query .params .get(VideoCarouselBackoffScheduleMinutes) .is_empty()",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false",
+       "VideoCarouselBackoffScheduleMinutes": "vec![]"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "VideoCarouselSeenQueryHydrator",
+      "wired_at": 385,
+      "file": "home-mixer/query_hydrators/video_carousel_seen_query_hydrator.rs",
+      "line": 19,
+      "enable": "video_carousel::is_enabled(query) && query.params.get(EnableVideoCarouselSeenFilter)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false",
+       "EnableVideoCarouselSeenFilter": "true"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "UserInferredGenderQueryHydrator",
+      "wired_at": 388,
+      "file": "home-mixer/query_hydrators/user_inferred_gender_query_hydrator.rs",
+      "line": 33,
+      "enable": "query.params.get(EnableInferredGenderHydration) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableInferredGenderHydration": "true"
+      }
+     },
+     {
+      "name": "UserNsfwConsumptionQueryHydrator",
+      "wired_at": 392,
+      "file": "home-mixer/query_hydrators/user_nsfw_consumption_query_hydrator.rs",
+      "line": 16,
+      "enable": "non_nsfw_consumer_soft_nsfw_filter_requested(query)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableNonNsfwConsumerSoftNsfwFilter": "false"
+      },
+      "helpers": {
+       "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs::non_nsfw_consumer_soft_nsfw_filter_requested": "query.params.get(EnableNonNsfwConsumerSoftNsfwFilter) && query.request_type == RequestType::ForYou && !query.is_topic_request()",
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     }
+    ],
+    "dependent_query_hydrators": [],
+    "sources": [
+     {
+      "name": "ThunderSource",
+      "wired_at": 431,
+      "file": "home-mixer/sources/thunder_source.rs",
+      "line": 23,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "PopularPostsSource",
+      "wired_at": 432,
+      "file": "home-mixer/sources/popular_posts_source.rs",
+      "line": 27,
+      "enable": "!query.has_cached_posts && !query.in_network_only && query.params.get(EnablePopularPostsSource)",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts && !query.in_network_only",
+      "defaults": {
+       "EnablePopularPostsSource": "true"
+      }
+     },
+     {
+      "name": "TweetMixerSource",
+      "wired_at": 433,
+      "file": "home-mixer/sources/tweet_mixer_source.rs",
+      "line": 25,
+      "enable": "query.params.get(EnableTweetMixerSource) && !query.in_network_only && !query.has_cached_posts",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableTweetMixerSource": "false"
+      }
+     },
+     {
+      "name": "SimclustersSource",
+      "wired_at": 434,
+      "file": "home-mixer/sources/simclusters_source.rs",
+      "line": 216,
+      "enable": "query.params.get(EnableSimclustersSource) && !query.in_network_only && !query.has_cached_posts && has_post_signals(query)",
+      "at_defaults": "request",
+      "when": "!query.in_network_only && !query.has_cached_posts && [ query.explicit_engagement_signals.as_ref(), query.implicit_engagement_signals.as_ref(), ].into_iter().flatten().any(|by_type| by_type.values().any(|list| !list.is_empty()))",
+      "defaults": {
+       "EnableSimclustersSource": "true"
+      },
+      "helpers": {
+       "home-mixer/sources/simclusters_source.rs::has_post_signals": "[ query.explicit_engagement_signals.as_ref(), query.implicit_engagement_signals.as_ref(), ] .into_iter() .flatten() .any(|by_type| by_type.values().any(|list| !list.is_empty()))"
+      }
+     },
+     {
+      "name": "PhoenixSource",
+      "wired_at": 435,
+      "file": "home-mixer/sources/phoenix_source.rs",
+      "line": 106,
+      "enable": "query.params.get(EnablePhoenixSource) && (!query.is_topic_request() || query.is_bulk_topic_request()) && !query.in_network_only && !query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "(query.topic_ids.is_empty() || query.topic_ids.len() > 6) && !query.in_network_only && !query.has_cached_posts",
+      "defaults": {
+       "EnablePhoenixSource": "true"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::is_bulk_topic_request": "self.topic_ids.len() > 6",
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "PhoenixTopicsSource",
+      "wired_at": 436,
+      "file": "home-mixer/sources/phoenix_topics_source.rs",
+      "line": 28,
+      "enable": "query.is_topic_request() && !query.is_bulk_topic_request() && !query.in_network_only && !query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.topic_ids.is_empty() && !(query.topic_ids.len() > 6) && !query.in_network_only && !query.has_cached_posts",
+      "helpers": {
+       "home-mixer/models/query.rs::is_bulk_topic_request": "self.topic_ids.len() > 6",
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "PhoenixMOESource",
+      "wired_at": 437,
+      "file": "home-mixer/sources/phoenix_moe_source.rs",
+      "line": 28,
+      "enable": "(query.params.get(EnablePhoenixMOESource) || (query.params.get(EnableVideoCarouselMoeSource) && video_carousel::is_enabled(query))) && !sid_source_enabled(query) && (!query.is_topic_request() || query.is_bulk_topic_request()) && !query.in_network_only && !query.has_cached_posts && !query .decider .as_ref() .is_some_and(|d| d.enabled(PHOENIX_MOE_SOURCE_KILL_SWITCH_DECIDER))",
+      "at_defaults": "off",
+      "defaults": {
+       "EnablePhoenixMOESource": "false",
+       "EnableSidSource": "false",
+       "EnableVideoCarousel": "false",
+       "EnableVideoCarouselMoeSource": "false"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::is_bulk_topic_request": "self.topic_ids.len() > 6",
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()",
+       "home-mixer/sources/sid_source.rs::sid_source_enabled": "query.params.get(EnableSidSource)",
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "PopularVideoSource",
+      "wired_at": 438,
+      "file": "home-mixer/sources/popular_video_source.rs",
+      "line": 25,
+      "enable": "query.params.get(EnableVideoCarouselPopularVideoSource) && video_carousel::is_enabled(query) && !query.in_network_only && !query.has_cached_posts",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false",
+       "EnableVideoCarouselPopularVideoSource": "false"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "SidSource",
+      "wired_at": 439,
+      "file": "home-mixer/sources/sid_source.rs",
+      "line": 58,
+      "enable": "sid_source_enabled(query) && !query.is_topic_request() && !query.in_network_only && !query.has_cached_posts && has_post_signals(query)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableSidSource": "false"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()",
+       "home-mixer/sources/sid_source.rs::sid_source_enabled": "query.params.get(EnableSidSource)",
+       "home-mixer/sources/simclusters_source.rs::has_post_signals": "[ query.explicit_engagement_signals.as_ref(), query.implicit_engagement_signals.as_ref(), ] .into_iter() .flatten() .any(|by_type| by_type.values().any(|list| !list.is_empty()))"
+      }
+     },
+     {
+      "name": "CachedPostsSource",
+      "wired_at": 440,
+      "file": "home-mixer/sources/cached_posts_source.rs",
+      "line": 10,
+      "enable": "query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "query.has_cached_posts"
+     }
+    ],
+    "hydrators": [
+     {
+      "name": "QuoteHydrator",
+      "wired_at": 444,
+      "file": "home-mixer/candidate_hydrators/quote_hydrator.rs",
+      "line": 178,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "CoreDataCandidateHydrator",
+      "wired_at": 452,
+      "file": "home-mixer/candidate_hydrators/core_data_candidate_hydrator.rs",
+      "line": 35,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "PhoenixReplyAncestorsHydrator",
+      "wired_at": 453,
+      "file": "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs",
+      "line": 30,
+      "enable": "!query.has_cached_posts && query.params.get(EnablePhoenixOonReplies)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnablePhoenixOonReplies": "false"
+      }
+     },
+     {
+      "name": "BidirectionalFollowHydrator",
+      "wired_at": 456,
+      "file": "home-mixer/candidate_hydrators/bidirectional_follow_hydrator.rs",
+      "line": 18,
+      "enable": "query.params.get(EnableBidirectionalFollowHydration) && !query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts",
+      "defaults": {
+       "EnableBidirectionalFollowHydration": "true"
+      }
+     },
+     {
+      "name": "SubscriptionHydrator",
+      "wired_at": 459,
+      "file": "home-mixer/candidate_hydrators/subscription_hydrator.rs",
+      "line": 26,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "MediaInfoHydrator",
+      "wired_at": 460,
+      "file": "home-mixer/candidate_hydrators/media_info_hydrator.rs",
+      "line": 88,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "BlockedByHydrator",
+      "wired_at": 461,
+      "file": "home-mixer/candidate_hydrators/blocked_by_hydrator.rs",
+      "line": 22,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "FilteredTopicsHydrator",
+      "wired_at": 462,
+      "file": "home-mixer/candidate_hydrators/filtered_topics_hydrator.rs",
+      "line": 75,
+      "enable": "query.is_topic_request() || query.has_excluded_topics()",
+      "at_defaults": "request",
+      "when": "!query.topic_ids.is_empty() || !query.excluded_topic_ids.is_empty()",
+      "helpers": {
+       "home-mixer/models/query.rs::has_excluded_topics": "!self.excluded_topic_ids.is_empty()",
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "GizmoduckCandidateHydrator",
+      "wired_at": 463,
+      "file": "home-mixer/candidate_hydrators/gizmoduck_hydrator.rs",
+      "line": 31,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "LanguageCodeHydrator",
+      "wired_at": 464,
+      "file": "home-mixer/candidate_hydrators/language_code_hydrator.rs",
+      "line": 26,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "EngagementCountsHydrator",
+      "wired_at": 465,
+      "file": "home-mixer/candidate_hydrators/engagement_counts_hydrator.rs",
+      "line": 78,
+      "enable": "query.params.get(EnableEngagementCountsHydration) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableEngagementCountsHydration": "true"
+      }
+     },
+     {
+      "name": "AuthorEngagementCountsHydrator",
+      "wired_at": 466,
+      "file": "home-mixer/candidate_hydrators/author_engagement_counts_hydrator.rs",
+      "line": 48,
+      "enable": "query.params.get(EnableAuthorEngagementCountsHydration)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableAuthorEngagementCountsHydration": "true"
+      }
+     },
+     {
+      "name": "SemanticIdHydrator",
+      "wired_at": 469,
+      "file": "home-mixer/candidate_hydrators/semantic_id_hydrator.rs",
+      "line": 45,
+      "enable": "!query.has_cached_posts && query.params.get(EnableSemanticIdHydration) && !query.params.get(SidServerEndpoint).is_empty()",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts",
+      "defaults": {
+       "EnableSemanticIdHydration": "true",
+       "SidServerEndpoint": "\"xds://xai-recsys-sid-v8-search-root.prod.recsys-infra:grpc\""
+      }
+     },
+     {
+      "name": "PostEngagersHydrator",
+      "wired_at": 470,
+      "file": "home-mixer/candidate_hydrators/post_engagers_hydrator.rs",
+      "line": 42,
+      "enable": "(query.params.get(EnablePostEngagers) || query.is_shadow_traffic) && !query.reuses_cached_scores()",
+      "at_defaults": "request",
+      "when": "query.is_shadow_traffic && !(query.has_cached_posts && !query.rescore_cached_posts)",
+      "defaults": {
+       "EnablePostEngagers": "false"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::reuses_cached_scores": "self.has_cached_posts && !self.rescore_cached_posts"
+      }
+     },
+     {
+      "name": "SoftNsfwLabelHydrator",
+      "wired_at": 471,
+      "file": "home-mixer/candidate_hydrators/soft_nsfw_label_hydrator.rs",
+      "line": 129,
+      "enable": "new_user_soft_nsfw_filter_enabled(query) || non_nsfw_consumer_soft_nsfw_filter_enabled(query)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableNewUserSoftNsfwFilter": "false",
+       "EnableNonNsfwConsumerSoftNsfwFilter": "false",
+       "NewUserSoftNsfwFilterMaxAccountAgeSecs": "604800",
+       "NewUserSoftNsfwFilterMaxScoringSeqLength": "100"
+      },
+      "helpers": {
+       "home-mixer/filters/new_user_soft_nsfw_filter.rs::below_max_scoring_seq_length": "let max_length = query.params.get(NewUserSoftNsfwFilterMaxScoringSeqLength); max_length == 0 || scoring_sequence_length(query).is_none_or(|length| length < max_length)",
+       "home-mixer/filters/new_user_soft_nsfw_filter.rs::new_user_soft_nsfw_filter_enabled": "let for_you_without_topics = query.request_type == RequestType::ForYou && !query.is_topic_request(); if !for_you_without_topics || !query.params.get(EnableNewUserSoftNsfwFilter) { return false; } let max_age = Duration::from_secs(query.params.get(NewUserSoftNsfwFilterMaxAccountAgeSecs)); duration_since_creation_opt(query.user_id).is_some_and(|age| age < max_age) && below_max_scoring_seq_length(query)",
+       "home-mixer/filters/new_user_soft_nsfw_filter.rs::scoring_sequence_length": "query .scoring_sequence .as_ref()? .metadata .as_ref() .map(|metadata| metadata.length)",
+       "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs::non_nsfw_consumer_soft_nsfw_filter_enabled": "non_nsfw_consumer_soft_nsfw_filter_requested(query) && !matches!( query.viewer_nsfw_consumption, Some(NsfwConsumptionLevel::SOME_CONSUMER | NsfwConsumptionLevel::HEAVY_CONSUMER) )",
+       "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs::non_nsfw_consumer_soft_nsfw_filter_requested": "query.params.get(EnableNonNsfwConsumerSoftNsfwFilter) && query.request_type == RequestType::ForYou && !query.is_topic_request()",
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "InNetworkCandidateHydrator",
+      "wired_at": 472,
+      "file": "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs",
+      "line": 13,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     }
+    ],
+    "filters": [
+     {
+      "name": "DropDuplicatesFilter",
+      "wired_at": 480,
+      "file": "home-mixer/filters/drop_duplicates_filter.rs",
+      "line": 9,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "ZeroFavCodivertFilter",
+      "wired_at": 481,
+      "file": "home-mixer/filters/zero_fav_codivert_filter.rs",
+      "line": 60,
+      "enable": "query.params.get(ViewerZeroFavCodivertIsTreatment)",
+      "at_defaults": "off",
+      "defaults": {
+       "ViewerZeroFavCodivertIsTreatment": "false"
+      }
+     },
+     {
+      "name": "CoreDataHydrationFilter",
+      "wired_at": 484,
+      "file": "home-mixer/filters/core_data_hydration_filter.rs",
+      "line": 7,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "NewUserSoftNsfwFilter",
+      "wired_at": 485,
+      "file": "home-mixer/filters/new_user_soft_nsfw_filter.rs",
+      "line": 43,
+      "enable": "new_user_soft_nsfw_filter_enabled(query)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableNewUserSoftNsfwFilter": "false",
+       "NewUserSoftNsfwFilterMaxAccountAgeSecs": "604800",
+       "NewUserSoftNsfwFilterMaxScoringSeqLength": "100"
+      },
+      "helpers": {
+       "home-mixer/filters/new_user_soft_nsfw_filter.rs::below_max_scoring_seq_length": "let max_length = query.params.get(NewUserSoftNsfwFilterMaxScoringSeqLength); max_length == 0 || scoring_sequence_length(query).is_none_or(|length| length < max_length)",
+       "home-mixer/filters/new_user_soft_nsfw_filter.rs::new_user_soft_nsfw_filter_enabled": "let for_you_without_topics = query.request_type == RequestType::ForYou && !query.is_topic_request(); if !for_you_without_topics || !query.params.get(EnableNewUserSoftNsfwFilter) { return false; } let max_age = Duration::from_secs(query.params.get(NewUserSoftNsfwFilterMaxAccountAgeSecs)); duration_since_creation_opt(query.user_id).is_some_and(|age| age < max_age) && below_max_scoring_seq_length(query)",
+       "home-mixer/filters/new_user_soft_nsfw_filter.rs::scoring_sequence_length": "query .scoring_sequence .as_ref()? .metadata .as_ref() .map(|metadata| metadata.length)",
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "NonNsfwConsumerSoftNsfwFilter",
+      "wired_at": 486,
+      "file": "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs",
+      "line": 24,
+      "enable": "non_nsfw_consumer_soft_nsfw_filter_enabled(query)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableNonNsfwConsumerSoftNsfwFilter": "false"
+      },
+      "helpers": {
+       "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs::non_nsfw_consumer_soft_nsfw_filter_enabled": "non_nsfw_consumer_soft_nsfw_filter_requested(query) && !matches!( query.viewer_nsfw_consumption, Some(NsfwConsumptionLevel::SOME_CONSUMER | NsfwConsumptionLevel::HEAVY_CONSUMER) )",
+       "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs::non_nsfw_consumer_soft_nsfw_filter_requested": "query.params.get(EnableNonNsfwConsumerSoftNsfwFilter) && query.request_type == RequestType::ForYou && !query.is_topic_request()",
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "AgeFilter",
+      "wired_at": 487,
+      "file": "home-mixer/filters/age_filter.rs",
+      "line": 17,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "SelfTweetFilter",
+      "wired_at": 488,
+      "file": "home-mixer/filters/self_tweet_filter.rs",
+      "line": 7,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "OONRetweetReplyFilter",
+      "wired_at": 489,
+      "file": "home-mixer/filters/oon_retweet_reply_filter.rs",
+      "line": 9,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "OONNsfwSimclustersFilter",
+      "wired_at": 490,
+      "file": "home-mixer/filters/oon_nsfw_simclusters_filter.rs",
+      "line": 10,
+      "enable": "query.params.get(EnableSimclustersSource)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableSimclustersSource": "true"
+      }
+     },
+     {
+      "name": "RetweetDeduplicationFilter",
+      "wired_at": 491,
+      "file": "home-mixer/filters/retweet_deduplication_filter.rs",
+      "line": 8,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "IneligibleSubscriptionFilter",
+      "wired_at": 492,
+      "file": "home-mixer/filters/ineligible_subscription_filter.rs",
+      "line": 8,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "PreviouslySeenPostsFilter",
+      "wired_at": 493,
+      "file": "home-mixer/filters/previously_seen_posts_filter.rs",
+      "line": 27,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "PreviouslySeenPostsBackupFilter",
+      "wired_at": 494,
+      "file": "home-mixer/filters/previously_seen_posts_backup_filter.rs",
+      "line": 9,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "PreviouslyServedPostsFilter",
+      "wired_at": 495,
+      "file": "home-mixer/filters/previously_served_posts_filter.rs",
+      "line": 14,
+      "enable": "let req_context = RequestContext::parse(&query.request_context); let enable_all = query.params.get(EnableServedFilterAllRequests); enable_all || (query.is_bottom_request && req_context != ForegroundTruncate)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableServedFilterAllRequests": "true"
+      }
+     },
+     {
+      "name": "ViewerMutedKeywordFilter",
+      "wired_at": 496,
+      "file": "home-mixer/filters/viewer_muted_keyword_filter.rs",
+      "line": 20,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "AuthorSocialgraphFilter",
+      "wired_at": 497,
+      "file": "home-mixer/filters/author_socialgraph_filter.rs",
+      "line": 9,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "VideoFilter",
+      "wired_at": 498,
+      "file": "home-mixer/filters/video_filter.rs",
+      "line": 8,
+      "enable": "query.exclude_videos",
+      "at_defaults": "request",
+      "when": "query.exclude_videos"
+     },
+     {
+      "name": "TopicIdsFilter",
+      "wired_at": 499,
+      "file": "home-mixer/filters/topic_ids_filter.rs",
+      "line": 15,
+      "enable": "query.is_topic_request() || query.has_excluded_topics()",
+      "at_defaults": "request",
+      "when": "!query.topic_ids.is_empty() || !query.excluded_topic_ids.is_empty()",
+      "helpers": {
+       "home-mixer/models/query.rs::has_excluded_topics": "!self.excluded_topic_ids.is_empty()",
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "NewUserMinEngagementFilter",
+      "wired_at": 500,
+      "file": "home-mixer/filters/new_user_min_engagement_filter.rs",
+      "line": 155,
+      "enable": "query.params.get(EnableNewUserMinEngagementFilter) && (within_account_age(query) || within_resurrection_window(query))",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableNewUserMinEngagementFilter": "false",
+       "NewUserMinEngagementFilterMaxAccountAgeSecs": "1800",
+       "NewUserMinEngagementFilterMaxResurrectionAgeSecs": "1800"
+      },
+      "helpers": {
+       "home-mixer/filters/new_user_min_engagement_filter.rs::within_account_age": "let max_age_secs = query .params .get(NewUserMinEngagementFilterMaxAccountAgeSecs); duration_since_creation_opt(query.user_id) .map(|age| age < Duration::from_secs(max_age_secs)) .unwrap_or(false)",
+       "home-mixer/filters/new_user_min_engagement_filter.rs::within_resurrection_window": "let max_age_secs = query .params .get(NewUserMinEngagementFilterMaxResurrectionAgeSecs); match query.resurrection_time_ms { Some(ts_ms) => { let age_ms = query.request_time_ms - ts_ms; age_ms >= 0 && age_ms < (max_age_secs as i64) * 1000 } None => false, }"
+      }
+     },
+     {
+      "name": "InventoryHoldoutFilter",
+      "wired_at": 501,
+      "file": "home-mixer/filters/inventory_holdout_filter.rs",
+      "line": 52,
+      "enable": "query.params.get(EnableInventoryHoldout) && (query.params.get(InventoryHoldoutOriginalsPercent) > 0 || query.params.get(InventoryHoldoutRepliesPercent) > 0 || query.params.get(InventoryHoldoutRetweetsPercent) > 0)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableInventoryHoldout": "false",
+       "InventoryHoldoutOriginalsPercent": "0",
+       "InventoryHoldoutRepliesPercent": "0",
+       "InventoryHoldoutRetweetsPercent": "0"
+      }
+     },
+     {
+      "name": "FavHoldoutFilter",
+      "wired_at": 502,
+      "file": "home-mixer/filters/fav_holdout_filter.rs",
+      "line": 51,
+      "enable": "query.params.get(EnableFavHoldout)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableFavHoldout": "false"
+      }
+     },
+     {
+      "name": "FairShareRankingFilter",
+      "wired_at": 503,
+      "file": "home-mixer/filters/fair_share_ranking_filter.rs",
+      "line": 11,
+      "enable": "if !query.params.get(EnableFairShareRanking) || query.has_cached_posts || query.scoring_sequence.is_none() { return false; } !query .decider .as_ref() .is_some_and(|decider| decider.enabled(PHOENIX_RANKER_KILL_SWITCH_DECIDER))",
+      "at_defaults": "request",
+      "when": "!(query.has_cached_posts || query.scoring_sequence.is_none()) && !query.decider.as_ref().is_some_and(|decider| decider.enabled(PHOENIX_RANKER_KILL_SWITCH_DECIDER))",
+      "defaults": {
+       "EnableFairShareRanking": "true"
+      }
+     }
+    ],
+    "scorers": [
+     {
+      "name": "PhoenixScorer",
+      "wired_at": 536,
+      "file": "home-mixer/scorers/phoenix_scorer.rs",
+      "line": 91,
+      "enable": "if query.reuses_cached_scores() { return false; } let killed = query .decider .as_ref() .is_some_and(|d| d.enabled(PHOENIX_RANKER_KILL_SWITCH_DECIDER)); !killed",
+      "at_defaults": "request",
+      "when": "!(query.has_cached_posts && !query.rescore_cached_posts) && !query.decider.as_ref().is_some_and(|d| d.enabled(PHOENIX_RANKER_KILL_SWITCH_DECIDER))",
+      "helpers": {
+       "home-mixer/models/query.rs::reuses_cached_scores": "self.has_cached_posts && !self.rescore_cached_posts"
+      }
+     },
+     {
+      "name": "ImmersiveVideoScorer",
+      "wired_at": 537,
+      "file": "home-mixer/scorers/immersive_video_scorer.rs",
+      "line": 17,
+      "enable": "video_carousel::is_enabled(query) && video_carousel::ranks_by_immersive_scores(query) && query.immersive_columnar_scoring_sequence.is_some()",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request",
+       "home-mixer/util/video_carousel.rs::ranks_by_immersive_scores": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && CarouselScoring::from_query(query).needs_immersive_scores() && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "VMRanker",
+      "wired_at": 538,
+      "file": "home-mixer/scorers/vm_ranker.rs",
+      "line": 237,
+      "enable": "query.params.get(EnableRanking)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableRanking": "true"
+      }
+     },
+     {
+      "name": "PageDecodeRerankScorer",
+      "wired_at": 539,
+      "file": "home-mixer/scorers/page_decode_rerank_scorer.rs",
+      "line": 133,
+      "enable": "query.params.get(EnablePageDecodeRerank)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnablePageDecodeRerank": "false"
+      }
+     },
+     {
+      "name": "PageRlExplorationScorer",
+      "wired_at": 540,
+      "file": "home-mixer/scorers/page_rl_exploration_scorer.rs",
+      "line": 119,
+      "enable": "query.params.get(EnablePageRlExploration)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnablePageRlExploration": "false"
+      }
+     }
+    ],
+    "selector": [
+     {
+      "name": "TopKScoreSelector",
+      "wired_at": 1238,
+      "file": "home-mixer/selectors/top_k_score_selector.rs",
+      "line": 9,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "post_selection_hydrators": [
+     {
+      "name": "VFCandidateHydrator",
+      "wired_at": 546,
+      "file": "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs",
+      "line": 52,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "AdsBrandSafetyVfHydrator",
+      "wired_at": 549,
+      "file": "home-mixer/candidate_hydrators/ads_brand_safety_vf_hydrator.rs",
+      "line": 83,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "TweetTypeMetricsHydrator",
+      "wired_at": 553,
+      "file": "home-mixer/candidate_hydrators/tweet_type_metrics_hydrator.rs",
+      "line": 244,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "FollowingRepliedUsersHydrator",
+      "wired_at": 554,
+      "file": "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs",
+      "line": 42,
+      "enable": "let has_enough_followers = query .user_features .follower_count .is_some_and(|c| c >= VIEWER_FOLLOWERS_THRESHOLD); has_enough_followers && query.params.get(EnableFollowingRepliedUsersFacepile)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableFollowingRepliedUsersFacepile": "false"
+      }
+     },
+     {
+      "name": "MutualFollowJaccardHydrator",
+      "wired_at": 555,
+      "file": "home-mixer/candidate_hydrators/mutual_follow_jaccard_hydrator.rs",
+      "line": 29,
+      "enable": "query.params.get(EnableMutualFollowJaccardHydration) && query.viewer_minhash.is_some()",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableMutualFollowJaccardHydration": "false"
+      }
+     },
+     {
+      "name": "TopicFeedbackContextHydrator",
+      "wired_at": 558,
+      "file": "home-mixer/candidate_hydrators/topic_feedback_context_hydrator.rs",
+      "line": 116,
+      "enable": "query.params.get(EnableTopicFeedbackContext) && !query.is_topic_request() && !query.in_network_only",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableTopicFeedbackContext": "false"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "AiTrendFeedbackContextHydrator",
+      "wired_at": 561,
+      "file": "home-mixer/candidate_hydrators/ai_trend_feedback_context_hydrator.rs",
+      "line": 162,
+      "enable": "query.params.get(EnableAiTrendFeedbackContext) && !query.is_topic_request() && !query.in_network_only",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableAiTrendFeedbackContext": "false"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::is_topic_request": "!self.topic_ids.is_empty()"
+      }
+     },
+     {
+      "name": "VideoMediaHydrator",
+      "wired_at": 562,
+      "file": "home-mixer/candidate_hydrators/video_media_hydrator.rs",
+      "line": 38,
+      "enable": "video_carousel::is_enabled(query)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "VideoEmbeddingHydrator",
+      "wired_at": 563,
+      "file": "home-mixer/candidate_hydrators/video_embedding_hydrator.rs",
+      "line": 26,
+      "enable": "video_carousel::is_enabled(query) && (query.params.get(EnableVideoCarouselEmbeddingDedupe) || query.params.get(EnableVideoCarouselCtrModel))",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false",
+       "EnableVideoCarouselCtrModel": "false",
+       "EnableVideoCarouselEmbeddingDedupe": "true"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     },
+     {
+      "name": "AncestorVideoHydrator",
+      "wired_at": 564,
+      "file": "home-mixer/candidate_hydrators/ancestor_video_hydrator.rs",
+      "line": 15,
+      "enable": "query.exclude_videos",
+      "at_defaults": "request",
+      "when": "query.exclude_videos"
+     },
+     {
+      "name": "ImmersiveAuthorEngagementCountsHydrator",
+      "wired_at": 567,
+      "file": "home-mixer/candidate_hydrators/immersive_author_engagement_counts_hydrator.rs",
+      "line": 54,
+      "enable": "query.params.get(EnableImmersiveEngagementCounts)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableImmersiveEngagementCounts": "true"
+      }
+     },
+     {
+      "name": "ImmersivePostEngagementCountsHydrator",
+      "wired_at": 570,
+      "file": "home-mixer/candidate_hydrators/immersive_post_engagement_counts_hydrator.rs",
+      "line": 79,
+      "enable": "query.params.get(EnableImmersiveEngagementCounts)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableImmersiveEngagementCounts": "true"
+      }
+     }
+    ],
+    "post_selection_filters": [
+     {
+      "name": "VFFilter",
+      "wired_at": 576,
+      "file": "home-mixer/filters/vf_filter.rs",
+      "line": 8,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "AncillaryVFFilter",
+      "wired_at": 577,
+      "file": "home-mixer/filters/ancillary_vf_filter.rs",
+      "line": 7,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "AncestorVideoFilter",
+      "wired_at": 578,
+      "file": "home-mixer/filters/ancestor_video_filter.rs",
+      "line": 8,
+      "enable": "query.exclude_videos",
+      "at_defaults": "request",
+      "when": "query.exclude_videos"
+     },
+     {
+      "name": "DedupConversationFilter",
+      "wired_at": 579,
+      "file": "home-mixer/filters/dedup_conversation_filter.rs",
+      "line": 8,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "VideoCarouselFilter",
+      "wired_at": 580,
+      "file": "home-mixer/filters/video_carousel_filter.rs",
+      "line": 19,
+      "enable": "video_carousel::is_enabled(query)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableVideoCarousel": "false"
+      },
+      "helpers": {
+       "home-mixer/util/video_carousel.rs::is_enabled": "is_wanted(query) && query.video_carousel_eligible",
+       "home-mixer/util/video_carousel.rs::is_wanted": "query.request_type == RequestType::ForYou && query.params.get(EnableVideoCarousel) && !query.video_carousel_hidden && !query.is_bottom_request"
+      }
+     }
+    ],
+    "side_effects": [
+     {
+      "name": "PhoenixExperimentsSideEffect",
+      "wired_at": 585,
+      "file": "home-mixer/side_effects/phoenix_experiments_side_effect.rs",
+      "line": 400,
+      "enable": "query.is_shadow_traffic || query.reuses_cached_scores()",
+      "at_defaults": "request",
+      "when": "query.is_shadow_traffic || (query.has_cached_posts && !query.rescore_cached_posts)",
+      "helpers": {
+       "home-mixer/models/query.rs::reuses_cached_scores": "self.has_cached_posts && !self.rescore_cached_posts"
+      }
+     },
+     {
+      "name": "RerankingKafkaSideEffect",
+      "wired_at": 592,
+      "file": "home-mixer/side_effects/reranking_kafka_side_effect.rs",
+      "line": 30,
+      "enable": "is_prod() && random::<f64>() < 0.05",
+      "at_defaults": "request",
+      "when": "is_prod() && random::<f64>() < 0.05"
+     },
+     {
+      "name": "RetrievalCandidatesKafkaSideEffect",
+      "wired_at": 593,
+      "file": "home-mixer/side_effects/retrieval_candidates_kafka_side_effect.rs",
+      "line": 108,
+      "enable": "is_prod() && !query.in_network_only && !query.has_cached_posts && is_sampled( query.request_id, query.params.get(RetrievalCandidatesKafkaSamplePercent), )",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.in_network_only && !query.has_cached_posts && is_sampled( query.request_id, query.params.get(RetrievalCandidatesKafkaSamplePercent), )",
+      "defaults": {
+       "RetrievalCandidatesKafkaSamplePercent": "5.0"
+      }
+     },
+     {
+      "name": "RedisPostCandidateCacheSideEffect",
+      "wired_at": 596,
+      "file": "home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs",
+      "line": 71,
+      "enable": "is_prod() && !query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.has_cached_posts"
+     },
+     {
+      "name": "ScoredStatsSideEffect",
+      "wired_at": 597,
+      "file": "home-mixer/side_effects/scored_stats_side_effect.rs",
+      "line": 37,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "ResponseDiversityStatsSideEffect",
+      "wired_at": 598,
+      "file": "home-mixer/side_effects/response_diversity_stats_side_effect.rs",
+      "line": 43,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "SerendipityStatsSideEffect",
+      "wired_at": 599,
+      "file": "home-mixer/side_effects/serendipity_stats_side_effect.rs",
+      "line": 34,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "AuthorServedMetricsSideEffect",
+      "wired_at": 600,
+      "file": "home-mixer/side_effects/author_served_metrics_side_effect.rs",
+      "line": 95,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "MutualFollowStatsSideEffect",
+      "wired_at": 601,
+      "file": "home-mixer/side_effects/mutual_follow_stats_side_effect.rs",
+      "line": 18,
+      "enable": "query.params.get(EnableMutualFollowJaccardHydration)",
+      "at_defaults": "off",
+      "defaults": {
+       "EnableMutualFollowJaccardHydration": "false"
+      }
+     },
+     {
+      "name": "DebugSideEffect",
+      "wired_at": 602,
+      "file": "home-mixer/side_effects/debug_side_effect.rs",
+      "line": 15,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "PhoenixRequestCacheSideEffect",
+      "wired_at": 603,
+      "file": "home-mixer/side_effects/phoenix_request_cache_side_effect.rs",
+      "line": 144,
+      "enable": "is_prod() && query.params.get(EnablePhoenixRequestCacheSideEffect)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnablePhoenixRequestCacheSideEffect": "true"
+      }
+     },
+     {
+      "name": "TeacherScoreSideEffect",
+      "wired_at": 607,
+      "file": "home-mixer/side_effects/teacher_score_side_effect.rs",
+      "line": 163,
+      "enable": "let params = &query.params; is_prod() && params.get(EnableTeacherScoreSideEffect) && params.get(EnablePhoenixRequestCacheSideEffect) && !teacher_action_indices(params).is_empty() && (query.reuses_cached_scores() || (query.scoring_sequence.is_some() && is_prod_cluster(&PhoenixScorer::resolve_cluster(&query))))",
+      "at_defaults": "request",
+      "when": "is_prod() && !teacher_action_indices(&query.params).is_empty() && ((query.has_cached_posts && !query.rescore_cached_posts) || (query.scoring_sequence.is_some() && is_prod_cluster(&PhoenixScorer::resolve_cluster(&query))))",
+      "defaults": {
+       "EnablePhoenixRequestCacheSideEffect": "true",
+       "EnableTeacherScoreSideEffect": "true"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::reuses_cached_scores": "self.has_cached_posts && !self.rescore_cached_posts",
+       "home-mixer/side_effects/teacher_score_side_effect.rs::teacher_action_indices": "params .get(TeacherActionIndices) .into_iter() .filter_map(|index| u32::try_from(index).ok()) .collect()"
+      }
+     },
+     {
+      "name": "RecordDeviceAccountSideEffect",
+      "wired_at": 608,
+      "file": "home-mixer/side_effects/record_device_account_side_effect.rs",
+      "line": 24,
+      "enable": "is_prod() && query.device_accounts_read && device_accounts_key(&query).is_some() && !query .device_account_seen_ms .is_some_and(|seen_ms| query.request_time_ms - seen_ms < DEVICE_ACCOUNT_REFRESH_MS)",
+      "at_defaults": "request",
+      "when": "is_prod() && query.device_accounts_read && device_accounts_key(&query).is_some() && !query.device_account_seen_ms.is_some_and(|seen_ms| query.request_time_ms - seen_ms < DEVICE_ACCOUNT_REFRESH_MS)",
+      "helpers": {
+       "home-mixer/query_hydrators/cross_account_seen_query_hydrator.rs::device_accounts_key": "(!query.device_id.is_empty()).then(|| format!(\"hda:1:{}\", query.device_id))"
+      }
+     }
+    ]
+   }
+  },
+  "RankedFollowingCandidatePipeline": {
+   "file": "home-mixer/candidate_pipeline/ranked_following_candidate_pipeline.rs",
+   "result_size": "params::RANKED_FOLLOWING_MAX_RESULT_SIZE = 38",
+   "stages": {
+    "query_hydrators": [
+     {
+      "name": "ServedHistoryQueryHydrator",
+      "wired_at": 136,
+      "file": "home-mixer/query_hydrators/served_history_query_hydrator.rs",
+      "line": 72,
+      "enable": "query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "PastRequestTimestampsQueryHydrator",
+      "wired_at": 139,
+      "file": "home-mixer/query_hydrators/past_request_timestamps_query_hydrator.rs",
+      "line": 20,
+      "enable": "query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     }
+    ],
+    "dependent_query_hydrators": [],
+    "sources": [
+     {
+      "name": "ScoredPostsSource",
+      "wired_at": 145,
+      "file": "home-mixer/sources/scored_posts_source.rs",
+      "line": 14,
+      "enable": "!query.is_ads_only_timeline()",
+      "at_defaults": "on",
+      "defaults": {
+       "AdsOnlyTimelineViewerIds": "vec![]",
+       "EnableAdsOnlyTimeline": "false"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::is_ads_only_timeline": "self.params.get(EnableAdsOnlyTimeline) && self .params .get(AdsOnlyTimelineViewerIds) .contains(&self.user_id)"
+      }
+     },
+     {
+      "name": "AdsSource",
+      "wired_at": 148,
+      "file": "home-mixer/sources/ads_source.rs",
+      "line": 19,
+      "enable": "query.params.get(EnableAdsSource) && !query.is_preview",
+      "at_defaults": "request",
+      "when": "!query.is_preview",
+      "defaults": {
+       "EnableAdsSource": "true"
+      }
+     }
+    ],
+    "hydrators": [],
+    "filters": [
+     {
+      "name": "OrganicSameAuthorAdFilter",
+      "wired_at": 152,
+      "file": "home-mixer/filters/organic_same_author_ad_filter.rs",
+      "line": 10,
+      "enable": "query.params.get(EnableOrganicSameAuthorAdFilter)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableOrganicSameAuthorAdFilter": "true"
+      }
+     }
+    ],
+    "scorers": [],
+    "selector": [
+     {
+      "name": "BlenderSelector",
+      "wired_at": 246,
+      "file": "home-mixer/selectors/blender_selector.rs",
+      "line": 38,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "post_selection_hydrators": [],
+    "post_selection_filters": [],
+    "side_effects": [
+     {
+      "name": "AdsInjectionLoggingSideEffect",
+      "wired_at": 158,
+      "file": "home-mixer/side_effects/ads_injection_logging_side_effect.rs",
+      "line": 39,
+      "enable": "is_prod() && query.params.get(EnableAdsInjectionLogging)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableAdsInjectionLogging": "true"
+      }
+     },
+     {
+      "name": "FunnelTraceSideEffect",
+      "wired_at": 159,
+      "file": "home-mixer/side_effects/funnel_trace_side_effect.rs",
+      "line": 48,
+      "enable": "is_prod() && query.params.get(EnableAdsFunnelTrace)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableAdsFunnelTrace": "true"
+      }
+     },
+     {
+      "name": "ServedAdHistoryCacheSideEffect",
+      "wired_at": 160,
+      "file": "home-mixer/side_effects/served_ad_history_cache_side_effect.rs",
+      "line": 42,
+      "enable": "is_prod() && !query.is_preview",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.is_preview"
+     },
+     {
+      "name": "PublishSeenIdsToKafkaSideEffect",
+      "wired_at": 161,
+      "file": "home-mixer/side_effects/publish_seen_ids_to_kafka_side_effect.rs",
+      "line": 36,
+      "enable": "is_prod() && !query.seen_ids.is_empty() && query.params.get(EnablePublishSeenIdsToKafka)",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.seen_ids.is_empty()",
+      "defaults": {
+       "EnablePublishSeenIdsToKafka": "true"
+      }
+     },
+     {
+      "name": "ServedCandidatesKafkaSideEffect",
+      "wired_at": 162,
+      "file": "home-mixer/side_effects/served_candidates_kafka_side_effect.rs",
+      "line": 37,
+      "enable": "is_prod() && query.is_shadow_traffic && query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "request",
+      "when": "is_prod() && query.is_shadow_traffic",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ClientEventsKafkaSideEffect",
+      "wired_at": 163,
+      "file": "home-mixer/side_effects/client_events_kafka_side_effect.rs",
+      "line": 38,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ServedEventKafkaSideEffect",
+      "wired_at": 164,
+      "file": "home-mixer/side_effects/served_event_kafka_side_effect.rs",
+      "line": 35,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents) && query .decider .as_ref() .is_some_and(|d| d.enabled(ENABLE_HOME_SERVED_EVENT_KAFKA))",
+      "at_defaults": "request",
+      "when": "is_prod() && query.decider.as_ref().is_some_and(|d| d.enabled(ENABLE_HOME_SERVED_EVENT_KAFKA))",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ResponseStatsSideEffect",
+      "wired_at": 165,
+      "file": "home-mixer/side_effects/response_stats_side_effect.rs",
+      "line": 29,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "UpdatePastRequestTimestampsSideEffect",
+      "wired_at": 166,
+      "file": "home-mixer/side_effects/update_past_request_timestamps_side_effect.rs",
+      "line": 26,
+      "enable": "let is_background_fetch = RequestContext::parse(&query.request_context) == RequestContext::BackgroundFetch; is_prod() && query.params.get(EnableUrtMigrationComponents) && !query.is_polling && !is_background_fetch",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.is_polling && !(RequestContext::parse(&query.request_context) == RequestContext::BackgroundFetch)",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "UpdateServedHistorySideEffect",
+      "wired_at": 169,
+      "file": "home-mixer/side_effects/update_served_history_side_effect.rs",
+      "line": 33,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "TruncateServedHistorySideEffect",
+      "wired_at": 172,
+      "file": "home-mixer/side_effects/truncate_served_history_side_effect.rs",
+      "line": 25,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents) && query.served_history.len() > MAX_RESPONSES",
+      "at_defaults": "request",
+      "when": "is_prod() && query.served_history.len() > MAX_RESPONSES",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ServedSlateCacheSideEffect",
+      "wired_at": 173,
+      "file": "home-mixer/side_effects/phoenix_request_cache_side_effect.rs",
+      "line": 412,
+      "enable": "is_prod() && query.params.get(EnablePageLogging)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnablePageLogging": "true"
+      }
+     }
+    ]
+   }
+  },
+  "FollowingCandidatePipeline": {
+   "file": "home-mixer/candidate_pipeline/following_candidate_pipeline.rs",
+   "result_size": "params::FOLLOWING_PIPELINE_RESULT_SIZE = FOLLOWING_MAX_RESULT_SIZE + 2",
+   "stages": {
+    "query_hydrators": [
+     {
+      "name": "ServedHistoryQueryHydrator",
+      "wired_at": 182,
+      "file": "home-mixer/query_hydrators/served_history_query_hydrator.rs",
+      "line": 72,
+      "enable": "query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "PastRequestTimestampsQueryHydrator",
+      "wired_at": 185,
+      "file": "home-mixer/query_hydrators/past_request_timestamps_query_hydrator.rs",
+      "line": 20,
+      "enable": "query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "FollowedUserIdsQueryHydrator",
+      "wired_at": 188,
+      "file": "home-mixer/query_hydrators/followed_user_ids_query_hydrator.rs",
+      "line": 14,
+      "enable": "query.user_features.followed_user_ids.is_empty()",
+      "at_defaults": "request",
+      "when": "query.user_features.followed_user_ids.is_empty()"
+     }
+    ],
+    "dependent_query_hydrators": [],
+    "sources": [
+     {
+      "name": "ReverseChronPostsSource",
+      "wired_at": 192,
+      "file": "home-mixer/sources/reverse_chron_posts_source.rs",
+      "line": 26,
+      "enable": "!query.user_features.followed_user_ids.is_empty() && !query.is_ads_only_timeline()",
+      "at_defaults": "request",
+      "when": "!query.user_features.followed_user_ids.is_empty()",
+      "defaults": {
+       "AdsOnlyTimelineViewerIds": "vec![]",
+       "EnableAdsOnlyTimeline": "false"
+      },
+      "helpers": {
+       "home-mixer/models/query.rs::is_ads_only_timeline": "self.params.get(EnableAdsOnlyTimeline) && self .params .get(AdsOnlyTimelineViewerIds) .contains(&self.user_id)"
+      }
+     },
+     {
+      "name": "AdsSource",
+      "wired_at": 193,
+      "file": "home-mixer/sources/ads_source.rs",
+      "line": 19,
+      "enable": "query.params.get(EnableAdsSource) && !query.is_preview",
+      "at_defaults": "request",
+      "when": "!query.is_preview",
+      "defaults": {
+       "EnableAdsSource": "true"
+      }
+     },
+     {
+      "name": "WhoToFollowSource",
+      "wired_at": 194,
+      "file": "home-mixer/sources/who_to_follow_source.rs",
+      "line": 24,
+      "enable": "query.params.get(EnableWhoToFollowModule) && query.who_to_follow_eligible",
+      "at_defaults": "request",
+      "when": "query.who_to_follow_eligible",
+      "defaults": {
+       "EnableWhoToFollowModule": "true"
+      }
+     },
+     {
+      "name": "PromptsSource",
+      "wired_at": 197,
+      "file": "home-mixer/sources/prompts_source.rs",
+      "line": 20,
+      "enable": "query.params.get(EnablePrompts)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnablePrompts": "true"
+      }
+     }
+    ],
+    "hydrators": [],
+    "filters": [
+     {
+      "name": "OrganicSameAuthorAdFilter",
+      "wired_at": 202,
+      "file": "home-mixer/filters/organic_same_author_ad_filter.rs",
+      "line": 10,
+      "enable": "query.params.get(EnableOrganicSameAuthorAdFilter)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableOrganicSameAuthorAdFilter": "true"
+      }
+     },
+     {
+      "name": "InvalidConversationModuleFilter",
+      "wired_at": 203,
+      "file": "home-mixer/filters/invalid_conversation_module_filter.rs",
+      "line": 8,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "scorers": [],
+    "selector": [
+     {
+      "name": "FollowingBlenderSelector",
+      "wired_at": 300,
+      "file": "home-mixer/selectors/following_blender_selector.rs",
+      "line": 20,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "post_selection_hydrators": [],
+    "post_selection_filters": [],
+    "side_effects": [
+     {
+      "name": "AdsInjectionLoggingSideEffect",
+      "wired_at": 209,
+      "file": "home-mixer/side_effects/ads_injection_logging_side_effect.rs",
+      "line": 39,
+      "enable": "is_prod() && query.params.get(EnableAdsInjectionLogging)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableAdsInjectionLogging": "true"
+      }
+     },
+     {
+      "name": "FunnelTraceSideEffect",
+      "wired_at": 210,
+      "file": "home-mixer/side_effects/funnel_trace_side_effect.rs",
+      "line": 48,
+      "enable": "is_prod() && query.params.get(EnableAdsFunnelTrace)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableAdsFunnelTrace": "true"
+      }
+     },
+     {
+      "name": "ServedAdHistoryCacheSideEffect",
+      "wired_at": 211,
+      "file": "home-mixer/side_effects/served_ad_history_cache_side_effect.rs",
+      "line": 42,
+      "enable": "is_prod() && !query.is_preview",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.is_preview"
+     },
+     {
+      "name": "PublishSeenIdsToKafkaSideEffect",
+      "wired_at": 212,
+      "file": "home-mixer/side_effects/publish_seen_ids_to_kafka_side_effect.rs",
+      "line": 36,
+      "enable": "is_prod() && !query.seen_ids.is_empty() && query.params.get(EnablePublishSeenIdsToKafka)",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.seen_ids.is_empty()",
+      "defaults": {
+       "EnablePublishSeenIdsToKafka": "true"
+      }
+     },
+     {
+      "name": "ServedCandidatesKafkaSideEffect",
+      "wired_at": 213,
+      "file": "home-mixer/side_effects/served_candidates_kafka_side_effect.rs",
+      "line": 37,
+      "enable": "is_prod() && query.is_shadow_traffic && query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "request",
+      "when": "is_prod() && query.is_shadow_traffic",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ClientEventsKafkaSideEffect",
+      "wired_at": 214,
+      "file": "home-mixer/side_effects/client_events_kafka_side_effect.rs",
+      "line": 38,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ServedEventKafkaSideEffect",
+      "wired_at": 215,
+      "file": "home-mixer/side_effects/served_event_kafka_side_effect.rs",
+      "line": 35,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents) && query .decider .as_ref() .is_some_and(|d| d.enabled(ENABLE_HOME_SERVED_EVENT_KAFKA))",
+      "at_defaults": "request",
+      "when": "is_prod() && query.decider.as_ref().is_some_and(|d| d.enabled(ENABLE_HOME_SERVED_EVENT_KAFKA))",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "ResponseStatsSideEffect",
+      "wired_at": 216,
+      "file": "home-mixer/side_effects/response_stats_side_effect.rs",
+      "line": 29,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "UpdatePastRequestTimestampsSideEffect",
+      "wired_at": 217,
+      "file": "home-mixer/side_effects/update_past_request_timestamps_side_effect.rs",
+      "line": 26,
+      "enable": "let is_background_fetch = RequestContext::parse(&query.request_context) == RequestContext::BackgroundFetch; is_prod() && query.params.get(EnableUrtMigrationComponents) && !query.is_polling && !is_background_fetch",
+      "at_defaults": "request",
+      "when": "is_prod() && !query.is_polling && !(RequestContext::parse(&query.request_context) == RequestContext::BackgroundFetch)",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "UpdateServedHistorySideEffect",
+      "wired_at": 220,
+      "file": "home-mixer/side_effects/update_served_history_side_effect.rs",
+      "line": 33,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents)",
+      "at_defaults": "request",
+      "when": "is_prod()",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     },
+     {
+      "name": "TruncateServedHistorySideEffect",
+      "wired_at": 223,
+      "file": "home-mixer/side_effects/truncate_served_history_side_effect.rs",
+      "line": 25,
+      "enable": "is_prod() && query.params.get(EnableUrtMigrationComponents) && query.served_history.len() > MAX_RESPONSES",
+      "at_defaults": "request",
+      "when": "is_prod() && query.served_history.len() > MAX_RESPONSES",
+      "defaults": {
+       "EnableUrtMigrationComponents": "true"
+      }
+     }
+    ]
+   }
+  },
+  "ReverseChronPostsPipeline": {
+   "file": "home-mixer/candidate_pipeline/reverse_chron_posts_pipeline.rs",
+   "result_size": "FOLLOWING_POST_FETCH_SIZE = FOLLOWING_MAX_RESULT_SIZE - FOLLOWING_ADS_TOP_K",
+   "stages": {
+    "query_hydrators": [],
+    "dependent_query_hydrators": [],
+    "sources": [
+     {
+      "name": "FollowingNightOwlSource",
+      "wired_at": 141,
+      "file": "home-mixer/sources/following_night_owl_source.rs",
+      "line": 27,
+      "enable": "!query.user_features.followed_user_ids.is_empty()",
+      "at_defaults": "request",
+      "when": "!query.user_features.followed_user_ids.is_empty()"
+     }
+    ],
+    "hydrators": [
+     {
+      "name": "CoreDataCandidateHydrator",
+      "wired_at": 146,
+      "file": "home-mixer/candidate_hydrators/core_data_candidate_hydrator.rs",
+      "line": 35,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "ConversationGapAncestorHydrator",
+      "wired_at": 147,
+      "file": "home-mixer/candidate_hydrators/conversation_gap_ancestor_hydrator.rs",
+      "line": 21,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "QuotedPostTextHydrator",
+      "wired_at": 150,
+      "file": "home-mixer/candidate_hydrators/quoted_post_text_hydrator.rs",
+      "line": 23,
+      "enable": "!query.user_features.muted_keywords.is_empty()",
+      "at_defaults": "request",
+      "when": "!query.user_features.muted_keywords.is_empty()"
+     }
+    ],
+    "filters": [
+     {
+      "name": "FollowingRetweetDeduplicationFilter",
+      "wired_at": 154,
+      "file": "home-mixer/filters/following_retweet_deduplication_filter.rs",
+      "line": 8,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "FollowingViewerMutedKeywordFilter",
+      "wired_at": 155,
+      "file": "home-mixer/filters/following_viewer_muted_keyword_filter.rs",
+      "line": 19,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "SelfReplyChainFilter",
+      "wired_at": 156,
+      "file": "home-mixer/filters/self_reply_chain_filter.rs",
+      "line": 8,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "scorers": [],
+    "selector": [
+     {
+      "name": "PassthroughSelector",
+      "wired_at": 212,
+      "file": "home-mixer/selectors/passthrough_selector.rs",
+      "line": 7,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "post_selection_hydrators": [
+     {
+      "name": "FollowingBlockedByHydrator",
+      "wired_at": 160,
+      "file": "home-mixer/candidate_hydrators/following_blocked_by_hydrator.rs",
+      "line": 24,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "VFFollowingCandidateHydrator",
+      "wired_at": 161,
+      "file": "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs",
+      "line": 39,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "AdsBrandSafetyVfHydrator",
+      "wired_at": 165,
+      "file": "home-mixer/candidate_hydrators/ads_brand_safety_vf_hydrator.rs",
+      "line": 83,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "TweetTypeMetricsHydrator",
+      "wired_at": 169,
+      "file": "home-mixer/candidate_hydrators/tweet_type_metrics_hydrator.rs",
+      "line": 244,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "post_selection_filters": [
+     {
+      "name": "AuthorSocialgraphFilter",
+      "wired_at": 173,
+      "file": "home-mixer/filters/author_socialgraph_filter.rs",
+      "line": 9,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "VFFilter",
+      "wired_at": 174,
+      "file": "home-mixer/filters/vf_filter.rs",
+      "line": 8,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "AncillaryVFFilter",
+      "wired_at": 175,
+      "file": "home-mixer/filters/ancillary_vf_filter.rs",
+      "line": 7,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "side_effects": []
+   }
+  },
+  "PhoenixScoresPipeline": {
+   "file": "home-mixer/candidate_pipeline/phoenix_scores_pipeline.rs",
+   "result_size": "RESULT_SIZE = 35",
+   "stages": {
+    "query_hydrators": [
+     {
+      "name": "ScoringSequenceQueryHydrator",
+      "wired_at": 116,
+      "file": "home-mixer/query_hydrators/scoring_sequence_query_hydrator.rs",
+      "line": 39,
+      "enable": "query.params.get(EnableScoringSequenceHydration)",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableScoringSequenceHydration": "true"
+      }
+     },
+     {
+      "name": "FollowedUserIdsQueryHydrator",
+      "wired_at": 119,
+      "file": "home-mixer/query_hydrators/followed_user_ids_query_hydrator.rs",
+      "line": 14,
+      "enable": "query.user_features.followed_user_ids.is_empty()",
+      "at_defaults": "request",
+      "when": "query.user_features.followed_user_ids.is_empty()"
+     },
+     {
+      "name": "UserDemographicsQueryHydrator",
+      "wired_at": 122,
+      "file": "home-mixer/query_hydrators/user_demographics_query_hydrator.rs",
+      "line": 14,
+      "enable": "query.params.get(EnableContextFeatures) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableContextFeatures": "true"
+      }
+     },
+     {
+      "name": "UserInferredGenderQueryHydrator",
+      "wired_at": 125,
+      "file": "home-mixer/query_hydrators/user_inferred_gender_query_hydrator.rs",
+      "line": 33,
+      "enable": "query.params.get(EnableInferredGenderHydration) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableInferredGenderHydration": "true"
+      }
+     },
+     {
+      "name": "FollowedGrokTopicsQueryHydrator",
+      "wired_at": 129,
+      "file": "home-mixer/query_hydrators/followed_grok_topics_query_hydrator.rs",
+      "line": 24,
+      "enable": "query.params.get(EnableContextFeatures) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableContextFeatures": "true"
+      }
+     },
+     {
+      "name": "FollowedStarterPacksQueryHydrator",
+      "wired_at": 132,
+      "file": "home-mixer/query_hydrators/followed_starter_packs_query_hydrator.rs",
+      "line": 24,
+      "enable": "query.params.get(EnableContextFeatures) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableContextFeatures": "true"
+      }
+     },
+     {
+      "name": "UserInstalledAppsQueryHydrator",
+      "wired_at": 135,
+      "file": "home-mixer/query_hydrators/user_installed_apps_query_hydrator.rs",
+      "line": 24,
+      "enable": "query.params.get(EnableUserInstalledAppsHydration) || query.is_shadow_traffic",
+      "at_defaults": "on",
+      "defaults": {
+       "EnableUserInstalledAppsHydration": "true"
+      }
+     },
+     {
+      "name": "RecentSearchQueriesQueryHydrator",
+      "wired_at": 138,
+      "file": "home-mixer/query_hydrators/recent_search_queries_query_hydrator.rs",
+      "line": 26,
+      "enable": "(query.params.get(EnableRecentSearchQueriesHydration) || query.is_shadow_traffic) && query.user_id != 0",
+      "at_defaults": "request",
+      "when": "query.is_shadow_traffic && query.user_id != 0",
+      "defaults": {
+       "EnableRecentSearchQueriesHydration": "false"
+      }
+     },
+     {
+      "name": "IpQueryHydrator",
+      "wired_at": 141,
+      "file": "home-mixer/query_hydrators/ip_query_hydrator.rs",
+      "line": 14,
+      "enable": "query.params.get(EnableIpFeature) && !query.ip_address.is_empty()",
+      "at_defaults": "request",
+      "when": "!query.ip_address.is_empty()",
+      "defaults": {
+       "EnableIpFeature": "true"
+      }
+     }
+    ],
+    "dependent_query_hydrators": [],
+    "sources": [
+     {
+      "name": "SeedCandidatesSource",
+      "wired_at": 145,
+      "file": "home-mixer/sources/seed_candidates_source.rs",
+      "line": 10,
+      "enable": "!query.seed_candidate_post_ids.is_empty()",
+      "at_defaults": "request",
+      "when": "!query.seed_candidate_post_ids.is_empty()"
+     }
+    ],
+    "hydrators": [
+     {
+      "name": "CoreDataCandidateHydrator",
+      "wired_at": 148,
+      "file": "home-mixer/candidate_hydrators/core_data_candidate_hydrator.rs",
+      "line": 35,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "InNetworkCandidateHydrator",
+      "wired_at": 149,
+      "file": "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs",
+      "line": 13,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "GizmoduckCandidateHydrator",
+      "wired_at": 150,
+      "file": "home-mixer/candidate_hydrators/gizmoduck_hydrator.rs",
+      "line": 31,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "MediaInfoHydrator",
+      "wired_at": 151,
+      "file": "home-mixer/candidate_hydrators/media_info_hydrator.rs",
+      "line": 88,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "LanguageCodeHydrator",
+      "wired_at": 152,
+      "file": "home-mixer/candidate_hydrators/language_code_hydrator.rs",
+      "line": 26,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "QuoteHydrator",
+      "wired_at": 153,
+      "file": "home-mixer/candidate_hydrators/quote_hydrator.rs",
+      "line": 178,
+      "enable": "!query.has_cached_posts",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts"
+     },
+     {
+      "name": "SemanticIdHydrator",
+      "wired_at": 156,
+      "file": "home-mixer/candidate_hydrators/semantic_id_hydrator.rs",
+      "line": 45,
+      "enable": "!query.has_cached_posts && query.params.get(EnableSemanticIdHydration) && !query.params.get(SidServerEndpoint).is_empty()",
+      "at_defaults": "request",
+      "when": "!query.has_cached_posts",
+      "defaults": {
+       "EnableSemanticIdHydration": "true",
+       "SidServerEndpoint": "\"xds://xai-recsys-sid-v8-search-root.prod.recsys-infra:grpc\""
+      }
+     }
+    ],
+    "filters": [
+     {
+      "name": "CoreDataHydrationFilter",
+      "wired_at": 160,
+      "file": "home-mixer/filters/core_data_hydration_filter.rs",
+      "line": 7,
+      "enable": "true",
+      "at_defaults": "on"
+     },
+     {
+      "name": "FairShareRankingFilter",
+      "wired_at": 161,
+      "file": "home-mixer/filters/fair_share_ranking_filter.rs",
+      "line": 11,
+      "enable": "if !query.params.get(EnableFairShareRanking) || query.has_cached_posts || query.scoring_sequence.is_none() { return false; } !query .decider .as_ref() .is_some_and(|decider| decider.enabled(PHOENIX_RANKER_KILL_SWITCH_DECIDER))",
+      "at_defaults": "request",
+      "when": "!(query.has_cached_posts || query.scoring_sequence.is_none()) && !query.decider.as_ref().is_some_and(|decider| decider.enabled(PHOENIX_RANKER_KILL_SWITCH_DECIDER))",
+      "defaults": {
+       "EnableFairShareRanking": "true"
+      }
+     }
+    ],
+    "scorers": [
+     {
+      "name": "PhoenixScorer",
+      "wired_at": 165,
+      "file": "home-mixer/scorers/phoenix_scorer.rs",
+      "line": 91,
+      "enable": "if query.reuses_cached_scores() { return false; } let killed = query .decider .as_ref() .is_some_and(|d| d.enabled(PHOENIX_RANKER_KILL_SWITCH_DECIDER)); !killed",
+      "at_defaults": "request",
+      "when": "!(query.has_cached_posts && !query.rescore_cached_posts) && !query.decider.as_ref().is_some_and(|d| d.enabled(PHOENIX_RANKER_KILL_SWITCH_DECIDER))",
+      "helpers": {
+       "home-mixer/models/query.rs::reuses_cached_scores": "self.has_cached_posts && !self.rescore_cached_posts"
+      }
+     },
+     {
+      "name": "PhoenixScoresRankingScorer",
+      "wired_at": 173,
+      "file": "home-mixer/scorers/phoenix_scores_ranking_scorer.rs",
+      "line": 11,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "selector": [
+     {
+      "name": "PassthroughSelector",
+      "wired_at": 438,
+      "file": "home-mixer/selectors/passthrough_selector.rs",
+      "line": 7,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "post_selection_hydrators": [],
+    "post_selection_filters": [
+     {
+      "name": "ResultSizeFilter",
+      "wired_at": 186,
+      "file": "home-mixer/filters/result_size_filter.rs",
+      "line": 8,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ],
+    "side_effects": [
+     {
+      "name": "ScoredStatsSideEffect",
+      "wired_at": 177,
+      "file": "home-mixer/side_effects/scored_stats_side_effect.rs",
+      "line": 37,
+      "enable": "true",
+      "at_defaults": "on"
+     }
+    ]
+   }
+  }
+ },
+ "implemented_but_not_wired": [
+  "BroadcastLivenessHydrator (home-mixer/candidate_hydrators/broadcast_liveness_hydrator.rs)",
+  "ImpressedPostsQueryHydrator (home-mixer/query_hydrators/impressed_posts_query_hydrator.rs)",
+  "PopularTopicsAuthorDedupFilter (home-mixer/filters/popular_topics_author_dedup_filter.rs)",
+  "PopularTopicsSource (home-mixer/sources/popular_topics_source.rs)"
+ ]
+}

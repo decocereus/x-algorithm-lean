@@ -1,0 +1,38 @@
+[
+ {
+  "id": "fair-share-filter",
+  "level": "source",
+  "theorems": [
+   "Bridge.served_eq",
+   "Bridge.group_eq",
+   "Bridge.mask_eq",
+   "Bridge.fairShareFilter_source",
+   "Bridge.mask_quotas"
+  ],
+  "sources": {
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "filter",
+    "served_type",
+    "group_by_served_type",
+    "selection_mask",
+    "fair_share_counts"
+   ]
+  },
+  "says": "Gives each served type its ForYou.allocate share of the budget and keeps the first posts of each type up to it. With distinct post IDs the kept posts are ForYou.quotas.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Queries and candidates are encoded by hand in Bridge/Filters.lean. Covers the filter body only, not enable, wiring or hydration. The parameter must be present as a u32 and the pool below 2^64 posts."
+ },
+ {
+  "id": "budget-loss",
+  "level": "source",
+  "theorems": [
+   "Bridge.budget_loss_source"
+  ],
+  "sources": {
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "fair_share_counts"
+   ]
+  },
+  "says": "For groups of 1200, 1200 and 430, raising the budget from 2800 to 2801 takes one slot from the smallest group.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. One instance. It says nothing about how often pools look like this."
+ }
+]

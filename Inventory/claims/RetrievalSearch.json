@@ -1,0 +1,255 @@
+[
+ {
+  "id": "masked-search",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RetrievalSearch.mask_twice",
+   "ForYou.RetrievalSearch.countP_compl",
+   "ForYou.RetrievalSearch.allowed_first",
+   "ForYou.RetrievalSearch.topK_take",
+   "ForYou.RetrievalSearch.mask_filter",
+   "ForYou.RetrievalSearch.mask_counts",
+   "ForYou.RetrievalSearch.mask_leak_iff",
+   "ForYou.RetrievalSearch.mask_exhausts"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "forward"
+   ],
+   "phoenix/xrex/data/retrieval_dataset.py": [
+    "mask_values"
+   ],
+   "phoenix/xrex/cuda/top_k_by_key/__init__.py": [
+    "top_k_by_key"
+   ]
+  },
+  "says": "Dataset, Bloom and topic masks combine into one mask. The search returns the best allowed rows first, then excluded rows at the lowest score only if allowed rows run out.",
+  "gaps": "X's Python ran on an exact-arithmetic stand-in for jax.numpy with 1, 2 or 4 threads as devices, not on XLA or a GPU. Scores are finite. The GPU top-k kernel is assumed to meet the same specification.",
+  "check": "checks/RetrievalSearch.py"
+ },
+ {
+  "id": "home-request",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RetrievalSearch.serve_eq_reply",
+   "ForYou.RetrievalSearch.serve_sound",
+   "ForYou.RetrievalSearch.first_dataset_fills",
+   "ForYou.RetrievalSearch.default_home_reply",
+   "ForYou.RetrievalSearch.default_is_mask_path",
+   "ForYou.RetrievalSearch.home_request_contract"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "forward"
+   ],
+   "phoenix/xrex/inference/model_runner.py": [
+    "_serving_target_dataset_types",
+    "_get_dataset_ranges",
+    "_compute_dataset_ranges"
+   ],
+   "phoenix/crates/serving/xai-recsys-engine/src/python.rs": [
+    "reply"
+   ],
+   "home-mixer/util/phoenix_request.rs": [
+    "candidates_from_retrieval_response"
+   ],
+   "home-mixer/sources/phoenix_source.rs": [
+    "served_type_for_dataset"
+   ]
+  },
+  "says": "From scores to reply for a HOME launch on the mask path: at most top_k entries, all from the table. With at least top_k allowed rows the reply is exactly the best top_k of them. This covers the published sizes, large_k 10,000 and 1,000 results.",
+  "gaps": "X's Python ran on an exact-arithmetic stand-in for jax.numpy with 1, 2 or 4 threads as devices, not on XLA or a GPU. Tables had 1 to 20 rows. User and post vectors are inputs. The home-mixer retrieval client is not published, so that it sends 1,000 as top_k is an assumption. The mask path is what the published Python launcher runs. X's export for its native host uses capacity windows for a split HOME table instead (see sharded-search), and that host is not published. Says nothing about relevance or the visible feed.",
+  "check": "checks/RetrievalSearch.py"
+ },
+ {
+  "id": "excluded-rows",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RetrievalSearch.excluded_returned_iff",
+   "ForYou.RetrievalSearch.padding_never_returned",
+   "ForYou.RetrievalSearch.topic_shortage_example"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "forward"
+   ],
+   "phoenix/crates/serving/xai-recsys-engine/src/python.rs": [
+    "reply"
+   ]
+  },
+  "says": "One dataset without padding rows returns an excluded post exactly when fewer than min(top_k, rows) are allowed. A table of only HOME and padding rows never returns one for HOME.",
+  "gaps": "X's Python ran on an exact-arithmetic stand-in for jax.numpy with 1, 2 or 4 threads as devices, not on XLA or a GPU. Reaching this needs a narrow topic or Bloom filter with fewer than top_k matches, or a table with other datasets. Corpus sizes are not published. Home-mixer's TopicIdsFilter can later remove off-topic posts and is not modelled here.",
+  "check": "checks/RetrievalSearch.py"
+ },
+ {
+  "id": "cold-list",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RetrievalSearch.cold_is_home",
+   "ForYou.RetrievalSearch.searched_covers",
+   "ForYou.RetrievalSearch.slice_covers",
+   "ForYou.RetrievalSearch.serve_home_cold",
+   "ForYou.RetrievalSearch.cold_entry_is_repeat",
+   "ForYou.RetrievalSearch.dedup_absorbs",
+   "ForYou.RetrievalSearch.cold_list_changes_no_candidate",
+   "ForYou.RetrievalSearch.home_table_cold_is_noop",
+   "ForYou.RetrievalSearch.cold_label_never_survives",
+   "ForYou.RetrievalSearch.cold_repeat_example"
+  ],
+  "sources": {
+   "phoenix/xrex/inference/model_runner.py": [
+    "_serving_target_dataset_types"
+   ],
+   "phoenix/xrex/data/retrieval_dataset.py": [
+    "mask_values"
+   ],
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "forward"
+   ],
+   "phoenix/crates/serving/xai-recsys-engine/src/python.rs": [
+    "reply"
+   ],
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "deduplicate"
+   ]
+  },
+  "says": "The extra HOME_COLD list is cut when HOME fills the reply and otherwise only repeats posts HOME already returned. After home-mixer's keep-first filter the candidates and labels are the same as without it, whatever other sources return.",
+  "gaps": "X's Python ran on an exact-arithmetic stand-in for jax.numpy with 1, 2 or 4 threads as devices, not on XLA or a GPU. On the mask path this needs a table of HOME and padding rows, as in the published home config. The repeat is still recorded in retrieval_sources. top_k must not exceed large_k. An unpublished native host may read the request's cold-start count. Not a claim about later cold-start boosting or the feed.",
+  "check": "checks/RetrievalSearch.py"
+ },
+ {
+  "id": "fast-path",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RetrievalSearch.range?_mem",
+   "ForYou.RetrievalSearch.runs_nonempty",
+   "ForYou.RetrievalSearch.ranges_runs",
+   "ForYou.RetrievalSearch.range?_none",
+   "ForYou.RetrievalSearch.homeUnion_exact",
+   "ForYou.RetrievalSearch.fast_home_can_differ",
+   "ForYou.RetrievalSearch.trim_keeps_home",
+   "ForYou.RetrievalSearch.slice_is_filter",
+   "ForYou.RetrievalSearch.fast_path_agrees"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "forward"
+   ],
+   "phoenix/xrex/inference/model_runner.py": [
+    "_finalize_serving_ranges",
+    "_trim_ranges_by_post_age",
+    "_get_dataset_ranges",
+    "_dataset_ranges_from_types"
+   ],
+   "phoenix/xrex/data/retrieval_dataset.py": [
+    "home_union_range"
+   ]
+  },
+  "says": "The slice search returns the allowed part of the mask search and never an excluded row, when its range is the dataset. HOME's range is exact unless unsplit HOME rows sit beside cold or hot ones, where the two paths can differ.",
+  "gaps": "X's Python ran on an exact-arithmetic stand-in for jax.numpy with 1, 2 or 4 threads as devices, not on XLA or a GPU. The switch is off and nothing published turns it on.",
+  "check": "checks/RetrievalSearch.py"
+ },
+ {
+  "id": "sharded-search",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RetrievalSearch.window_covers",
+   "ForYou.RetrievalSearch.window_filter",
+   "ForYou.RetrievalSearch.sharded_topK",
+   "ForYou.RetrievalSearch.strided_search"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "strided_dataset_top_k",
+    "forward"
+   ]
+  },
+  "says": "Capacity windows cover every row of the dataset on every shard, and per-shard top-k followed by a merge gives the best rows of the whole table.",
+  "gaps": "X's Python ran on an exact-arithmetic stand-in for jax.numpy with 1, 2 or 4 threads as devices, not on XLA or a GPU. Needs each capacity to be at least the dataset's size. The export only checks that it lies between large_k and the table size, so a larger dataset would have rows left unsearched unless the unpublished native host prevents it. That host also builds the reply for this path, so nothing after the search is covered. Only int8 dot scores were run through windows. The returned row number is the physical position, shard * rows + row.",
+  "check": "checks/RetrievalSearch.py"
+ },
+ {
+  "id": "unordered-kernel",
+  "level": "model",
+  "theorems": [
+   "ForYou.RetrievalSearch.unordered_cut_loses_best"
+  ],
+  "sources": {
+   "phoenix/xrex/cuda/top_k_by_key/__init__.py": [
+    "top_k_by_key"
+   ],
+   "phoenix/crates/serving/xai-recsys-engine/src/python.rs": [
+    "reply"
+   ]
+  },
+  "says": "If the search returned its rows unordered, as the radix-select kernel documents, cutting at top_k could drop the best row.",
+  "gaps": "A model of the documented contract. The GPU kernel was not run, and the switch is off by default. The export for the native host records that the rows are unordered, so this concerns the published Python reply."
+ },
+ {
+  "id": "int8-search",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RetrievalSearch.Near.add",
+   "ForYou.RetrievalSearch.mul_bound",
+   "ForYou.RetrievalSearch.roundEven_near",
+   "ForYou.RetrievalSearch.quant_range",
+   "ForYou.RetrievalSearch.quant_near",
+   "ForYou.RetrievalSearch.acc_bound",
+   "ForYou.RetrievalSearch.acc_fits_int32",
+   "ForYou.RetrievalSearch.int8_error",
+   "ForYou.RetrievalSearch.approximate_topK"
+  ],
+  "sources": {
+   "phoenix/xrex/inference/int8_post_table.py": [
+    "quantize_post_table"
+   ],
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "int8_dot_padded",
+    "forward"
+   ]
+  },
+  "says": "An int8 score is within n * max|u| * max|p| / 127 of the dot product, and its accumulator cannot overflow int32 up to width 133,000. Selecting by scores within e of the truth returns no row beaten by more than 2e.",
+  "gaps": "X's Python ran on an exact-arithmetic stand-in for jax.numpy with 1, 2 or 4 threads as devices, not on XLA or a GPU. f32 and bfloat16 rounding of scales and scores is not bounded. approximate_topK takes any such bound as an input. The int8 table is off by default.",
+  "check": "checks/RetrievalSearch.py"
+ },
+ {
+  "id": "slot-scores",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RetrievalSearch.slotScore_eq_dot"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "score_over_slots"
+   ]
+  },
+  "says": "Skipping zero-weight table slots does not change the weighted score.",
+  "gaps": "X's Python ran on an exact-arithmetic stand-in for jax.numpy with 1, 2 or 4 threads as devices, not on XLA or a GPU. With one slot the weight is ignored. Exact arithmetic only.",
+  "check": "checks/RetrievalSearch.py"
+ },
+ {
+  "id": "mixture-algebra",
+  "level": "differential",
+  "theorems": [
+   "ForYou.RetrievalSearch.S_add",
+   "ForYou.RetrievalSearch.S_mul",
+   "ForYou.RetrievalSearch.S_swap",
+   "ForYou.RetrievalSearch.S_congr",
+   "ForYou.RetrievalSearch.kernel_dot",
+   "ForYou.RetrievalSearch.kernel_norm",
+   "ForYou.RetrievalSearch.mixture_between"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "MolScorer",
+    "item_components",
+    "transformed_queries",
+    "serving_side_tables",
+    "mix"
+   ]
+  },
+  "says": "The serving kernel's transformed query and side tables give the same dot products and squared norms as adapting each item. A mixture score lies between its smallest and largest component score.",
+  "gaps": "Dot products and squared norms were compared before the square root. Softmax used powers of two in place of exp, on the gate logits the source computed, so the gate network itself is not modelled. The kernel that serves the published home config runs only on a GPU and was not run. Rounding is not covered.",
+  "check": "checks/RetrievalSearch.py"
+ }
+]

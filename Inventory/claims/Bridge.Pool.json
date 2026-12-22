@@ -1,0 +1,31 @@
+[
+ {
+  "id": "author-rank",
+  "level": "source",
+  "theorems": [
+   "Bridge.pool_eq"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "author_pool_counts"
+   ]
+  },
+  "says": "Each post gets the number of posts by its author that come before it when the pool is stably sorted by descending score.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Needs a number type that orders every value, not only the scores in the pool. f64 has NaN, so this does not apply to f64 even when every score is finite. It does apply to exact rationals. MachineBridge.lean has a version for f64 that needs an order on the pool's scores only. Also needs equal list lengths and fewer than 128 posts per author. The last is a limit of the evaluator, not of upstream."
+ },
+ {
+  "id": "pool-multipliers",
+  "level": "source",
+  "theorems": [
+   "Bridge.multipliers_eq",
+   "Bridge.multipliers_source"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "post_fusion_multipliers"
+   ]
+  },
+  "says": "Pairs each post's diversity factor for its author rank with its network weight.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Record fields are checked against the parsed struct declarations in Bridge/ValueTypes.lean. Exact rationals replace f64, so rounding, overflow and NaN are not covered. Covers author diversity switched on, its default. Same limits as author-rank."
+ }
+]

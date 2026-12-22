@@ -1,0 +1,133 @@
+[
+ {
+  "id": "scores-binary64",
+  "level": "source",
+  "theorems": [
+   "Bridge.Machine.scores_reads",
+   "Bridge.Machine.f64_reads_source",
+   "Bridge.Machine.defaults_float"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "weights_from_params"
+   ],
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores",
+    "compute_value_scores_with_adjustment",
+    "apply_cold_start_decisions",
+    "post_fusion_multipliers",
+    "author_pool_counts",
+    "diversity_multiplier",
+    "oon_applies",
+    "fuse_heads",
+    "compute_weighted_score",
+    "weighted_terms",
+    "offset_score",
+    "add_exploration_bonus",
+    "unoffset_score"
+   ]
+  },
+  "says": "On Lean's bit-level binary64, the parsed weights_from_params returns the published f64 weights at the published parameters, and with them the parsed compute_value_scores returns the bits of the hand-written Scoring.valueScores for a pool of any size. Bonuses, cached scores, unknown networks, lifts and infinities are allowed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Additive mode only, with multipliers after the offset, author diversity on and no class factors. Fewer than 128 posts per author, a limit of the evaluator. No score being ranked may be NaN. powf is a parameter. Lean has one NaN, so NaN signs and payloads are lost. Rust leaves the sign of max(0.0, -0.0) open and the model fixes it. Building the inputs, centring session times, scoring_context and the later ranker stages are not covered. "
+ },
+ {
+  "id": "scores-binary64-bound",
+  "level": "source",
+  "theorems": [
+   "Bridge.Machine.source_bound",
+   "Bridge.Machine.final_scores_f64",
+   "Bridge.Machine.demo_final"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "weights_from_params"
+   ],
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores",
+    "compute_value_scores_with_adjustment",
+    "post_fusion_multipliers",
+    "author_pool_counts",
+    "diversity_multiplier",
+    "oon_applies",
+    "fuse_heads",
+    "compute_weighted_score",
+    "weighted_terms",
+    "offset_score",
+    "add_exploration_bonus",
+    "unoffset_score"
+   ]
+  },
+  "says": "The parsed Rust run on f64 with its published weights gives every post a finite score within 2^-36 of the ForYou.adjusted value proved for exact numbers, and two posts whose exact scores differ by more than 2^-35 are in the exact order. With bonuses up to 1 the distance to the parsed exact run is at most 2^-35. demo_final shows that the hypotheses hold together.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Additive mode only, with multipliers after the offset, author diversity on and no class factors. Fewer than 128 posts per author, a limit of the evaluator. Assumes powf(0.5, k) within 2^-52, finite inputs, probabilities at most 1, durations at most 3600 s, centred session times at most 7200 s, cached scores from -1/128 to 1900, sums farther from zero than their rounding error, and a gap between base scores of different posts by one author. No lifts. final_scores_f64 also assumes no bonus, a known network and network weight 0.75. How often requests meet these conditions is not known. Building the inputs, centring session times, scoring_context and the later ranker stages are not covered. "
+ },
+ {
+  "id": "scores-binary64-lift",
+  "level": "source",
+  "theorems": [
+   "Bridge.Machine.lifted_bound",
+   "Bridge.Machine.demo_lifted"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "weights_from_params"
+   ],
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores",
+    "compute_value_scores_with_adjustment",
+    "apply_cold_start_decisions",
+    "post_fusion_multipliers",
+    "author_pool_counts",
+    "diversity_multiplier",
+    "oon_applies",
+    "fuse_heads",
+    "compute_weighted_score",
+    "weighted_terms",
+    "offset_score",
+    "add_exploration_bonus",
+    "unoffset_score"
+   ]
+  },
+  "says": "With cold-start lifts and bonuses up to 1, the parsed Rust on f64 stays within the certificate's bound (at most 2^-35) of the parsed Rust on exact numbers, and the whole ranking is equal when all exact final scores are farther apart than twice that. demo_lifted is a pool that meets the hypotheses.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Additive mode only, with multipliers after the offset, author diversity on and no class factors. Fewer than 128 posts per author, a limit of the evaluator. Same input limits and powf assumption as scores-binary64-bound, and every two posts in the pool need a gap between their base scores. Building the inputs, centring session times, scoring_context and the later ranker stages are not covered. "
+ },
+ {
+  "id": "binary64-conditions",
+  "level": "source",
+  "theorems": [
+   "Bridge.Machine.nan_no_ranks",
+   "Bridge.Machine.seam_flip"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "author_pool_counts",
+    "compute_value_scores"
+   ]
+  },
+  "says": "Why two hypotheses are there. The parsed author_pool_counts has no result when a NaN is ranked beside two different scores. On one two-post pool whose sum is near zero, the parsed compute_value_scores orders the posts differently on f64 and on exact numbers.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Rust itself returns an unspecified order or panics in the NaN case, which the evaluator reports as no result. The two-post pool is constructed. Whether real requests come this close to zero is not known."
+ },
+ {
+  "id": "evaluator-against-rustc",
+  "level": "differential",
+  "check": "checks/MachineBridge.py",
+  "theorems": [
+   "Bridge.Machine.f64_reads_source",
+   "Bridge.Machine.defaults_float",
+   "Bridge.Machine.source_bound"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "weights_from_params"
+   ],
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores"
+   ],
+   "xai-value-model/weights.rs": [
+    "reply_weight_for",
+    "dwell_weight_for"
+   ]
+  },
+  "says": "The parsed Rust, evaluated by Lean on f64, and the original crate compiled by rustc gave the same bits for the published weights and for weighted and final scores of the sampled pools, and the rustc scores met the proved bound and order.",
+  "gaps": "A few hundred synthetic pools on one platform, mostly of up to six posts. Pools in which a NaN is ranked are compared only when the evaluator gives a result. Hash maps, message types and the parameter reader are stand-ins."
+ }
+]

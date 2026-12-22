@@ -1,0 +1,532 @@
+[
+ {
+  "id": "enable-at-defaults",
+  "level": "source",
+  "theorems": [
+   "Activation.wiring_holds",
+   "Activation.phoenix_filters",
+   "Activation.phoenix_sources",
+   "Activation.pipeline_totals",
+   "Activation.new_user_soft_nsfw_off",
+   "Activation.new_user_needs_switch",
+   "Activation.previously_served_on",
+   "Activation.previously_served_needs_switch"
+  ],
+  "sources": {
+   "candidate-pipeline/filter.rs": [
+    "enable"
+   ],
+   "candidate-pipeline/hydrator.rs": [
+    "enable"
+   ],
+   "candidate-pipeline/query_hydrator.rs": [
+    "enable"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "enable"
+   ],
+   "candidate-pipeline/side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/ads/user_load.rs": [
+    "is_enabled"
+   ],
+   "home-mixer/candidate_hydrators/ai_trend_feedback_context_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/ancestor_video_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/author_engagement_counts_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/bidirectional_follow_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/blocked_by_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/core_data_candidate_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/engagement_counts_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/filtered_topics_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/gizmoduck_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/immersive_author_engagement_counts_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/immersive_post_engagement_counts_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/language_code_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/media_info_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/mutual_follow_jaccard_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/post_engagers_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/quote_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/quoted_post_text_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/semantic_id_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/soft_nsfw_label_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/subscription_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/topic_feedback_context_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/video_embedding_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/candidate_hydrators/video_media_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/ad_adjacent_served_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/fav_holdout_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/inventory_holdout_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/new_user_min_engagement_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "enable",
+    "new_user_soft_nsfw_filter_enabled"
+   ],
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "enable",
+    "non_nsfw_consumer_soft_nsfw_filter_requested",
+    "non_nsfw_consumer_soft_nsfw_filter_enabled"
+   ],
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/organic_same_author_ad_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/video_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/zero_fav_codivert_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_ads_only_timeline"
+   ],
+   "home-mixer/query_hydrators/ads_user_state_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/cross_account_seen_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/explicit_engagement_signals_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/followed_grok_topics_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/followed_starter_packs_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/followed_user_ids_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/immersive_scoring_sequence_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/implicit_engagement_signals_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/impression_bloom_filter_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/ip_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/mutual_follow_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/past_request_timestamps_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/recent_search_queries_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/recent_views_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/retrieval_sequence_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/scoring_sequence_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/under_the_hood_setting_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/understood_languages_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/user_demographics_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/user_inferred_gender_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/user_installed_apps_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/user_nsfw_consumption_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/video_carousel_backoff_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/video_carousel_backoff_schedule_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/video_carousel_ctr_model_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/video_carousel_see_less_often_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/video_carousel_seen_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/video_carousel_tapper_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "enable"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable"
+   ],
+   "home-mixer/scorers/phoenix_scores_ranking_scorer.rs": [
+    "enable"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/ads_injection_logging_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/client_events_kafka_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/funnel_trace_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/mutual_follow_stats_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/phoenix_experiments_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/phoenix_request_cache_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/publish_seen_ids_to_kafka_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/record_device_account_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/reranking_kafka_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/retrieval_candidates_kafka_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/scored_stats_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/served_ad_history_cache_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/served_candidates_kafka_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/served_event_kafka_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/teacher_score_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/truncate_served_history_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/update_past_request_timestamps_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/update_served_history_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/video_carousel_candidates_kafka_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/ads_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/cached_posts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/feed_survey_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/following_night_owl_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_moe_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_topics_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/popular_posts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/popular_video_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/prompts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/push_to_home_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/reverse_chron_posts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/seed_candidates_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/sid_source.rs": [
+    "enable",
+    "sid_source_enabled"
+   ],
+   "home-mixer/sources/simclusters_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/thunder_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/tweet_mixer_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/who_to_follow_source.rs": [
+    "enable"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "is_enabled",
+    "is_wanted",
+    "ranks_by_immersive_scores"
+   ]
+  },
+  "says": "With every parameter at its published default, each wired component other than the four Jetfuel frame components has the state in pipelines.json. On and off hold for any value of every condition the model does not read. Request means that some values turn the component on and others turn it off.",
+  "gaps": "Covers the value of enable at published defaults only, not what the component does. Relies on the small Rust reading in Activation.eval, which is not proved against rustc and says nothing about a call that panics or never returns. Unread conditions are treated as unrelated, so request does not show that a real request reaches both answers, and it does not separate request fields from hydrated data, deciders, is_prod or random sampling. Which file a helper name refers to, and which component a pipeline entry builds, come from inventory.py and are not proved. Deployed switch values are unknown."
+ },
+ {
+  "id": "frames-off",
+  "level": "differential",
+  "check": "checks/Activation.py",
+  "theorems": [
+   "Activation.frames_off",
+   "Activation.no_frames_without_master_switch",
+   "Activation.master_switch_off"
+  ],
+  "sources": {
+   "home-mixer/frames/catalog.rs": [
+    "candidates_in",
+    "eligible_in",
+    "eligible",
+    "fatigue_keys"
+   ],
+   "home-mixer/query_hydrators/frame_dismissal_query_hydrator.rs": [
+    "enable"
+   ],
+   "home-mixer/side_effects/frame_dismissal_side_effect.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/jetfuel_direct_frame_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/jetfuel_frame_source.rs": [
+    "enable"
+   ]
+  },
+  "says": "EnableJetfuelFrames is false by default. If candidates_in returns nothing, the frame sources, the dismissal lookup and the dismissal side effect are off. A transcription of candidates_in returns nothing when that switch is false. The compiled upstream catalog agrees on a grid of requests.",
+  "gaps": "The parser does not read candidates_in, eligible or eligible_in, so the step between the switch and an empty result rests on a transcription and finite tests. The tests use stub query, parameter and placement types."
+ },
+ {
+  "id": "parameter-defaults",
+  "level": "differential",
+  "check": "checks/Activation.py",
+  "theorems": [
+   "Activation.wiring_holds",
+   "Activation.master_switch_off"
+  ],
+  "sources": {
+   "home-mixer/params/param.rs": [
+    "AdsOnlyTimelineViewerIds",
+    "AdsUserStateFirstAdAfterPosts",
+    "AdsUserStateKeepPct",
+    "AdsUserStateSpacing",
+    "EnableAdAdjacentServedFilter",
+    "EnableAdsFunnelTrace",
+    "EnableAdsInjectionLogging",
+    "EnableAdsOnlyTimeline",
+    "EnableAdsSource",
+    "EnableAiTrendFeedbackContext",
+    "EnableAuthorEngagementCountsHydration",
+    "EnableBidirectionalFollowHydration",
+    "EnableCachedPosts",
+    "EnableContextFeatures",
+    "EnableEngagementCountsHydration",
+    "EnableExplicitEngagementSignals",
+    "EnableFairShareRanking",
+    "EnableFavHoldout",
+    "EnableFeedSurvey",
+    "EnableFollowingRepliedUsersFacepile",
+    "EnableImmersiveEngagementCounts",
+    "EnableImplicitEngagementSignals",
+    "EnableInferredGenderHydration",
+    "EnableInventoryHoldout",
+    "EnableIpFeature",
+    "EnableJetfuelFrames",
+    "EnableMutualFollowJaccardHydration",
+    "EnableNewUserMinEngagementFilter",
+    "EnableNewUserSoftNsfwFilter",
+    "EnableNonNsfwConsumerSoftNsfwFilter",
+    "EnableOrganicSameAuthorAdFilter",
+    "EnablePageDecodeRerank",
+    "EnablePageLogging",
+    "EnablePageRlExploration",
+    "EnablePhoenixMOESource",
+    "EnablePhoenixOonReplies",
+    "EnablePhoenixRequestCacheSideEffect",
+    "EnablePhoenixSource",
+    "EnablePopularPostsSource",
+    "EnablePostEngagers",
+    "EnablePostHeadsCard",
+    "EnablePrompts",
+    "EnablePublishSeenIdsToKafka",
+    "EnableRanking",
+    "EnableRecentSearchQueriesHydration",
+    "EnableRetrievalSequenceHydration",
+    "EnableScoringSequenceHydration",
+    "EnableSemanticIdHydration",
+    "EnableServedFilterAllRequests",
+    "EnableSidSource",
+    "EnableSimclustersSource",
+    "EnableTeacherScoreSideEffect",
+    "EnableTopicFeedbackContext",
+    "EnableTweetMixerSource",
+    "EnableUnderTheHood",
+    "EnableUnderTheHoodFrame",
+    "EnableUnderTheHoodSetting",
+    "EnableUrtMigrationComponents",
+    "EnableUserInstalledAppsHydration",
+    "EnableVideoCarousel",
+    "EnableVideoCarouselCandidatesLogging",
+    "EnableVideoCarouselCtrModel",
+    "EnableVideoCarouselEmbeddingDedupe",
+    "EnableVideoCarouselMoeSource",
+    "EnableVideoCarouselPopularVideoSource",
+    "EnableVideoCarouselSeeLessOften",
+    "EnableVideoCarouselSeenFilter",
+    "EnableViewerColdStart",
+    "EnableWhoToFollowModule",
+    "InventoryHoldoutOriginalsPercent",
+    "InventoryHoldoutRepliesPercent",
+    "InventoryHoldoutRetweetsPercent",
+    "NewUserMinEngagementFilterMaxAccountAgeSecs",
+    "NewUserMinEngagementFilterMaxResurrectionAgeSecs",
+    "NewUserSoftNsfwFilterMaxAccountAgeSecs",
+    "NewUserSoftNsfwFilterMaxScoringSeqLength",
+    "RetrievalCandidatesKafkaSamplePercent",
+    "SidServerEndpoint",
+    "SkipCachedPostsOnExplicitRefresh",
+    "VMRankerSendPostTopics",
+    "VideoCarouselBackoffIgnoredCount",
+    "VideoCarouselBackoffScheduleMinutes",
+    "VideoCarouselTapperFatigueMinutes",
+    "ViewerZeroFavCodivertIsTreatment"
+   ]
+  },
+  "says": "The defaults used here are the param! declarations in the pinned file, parsed by the kernel. The check compares the text byte for byte and compiles the whole list with rustc.",
+  "gaps": "Covers the declarations that enable conditions read. Assumes that Params::get returns the declared default when nothing overrides it. That crate is not in the release. Feature-switch rules and debug overrides can change any value."
+ }
+]

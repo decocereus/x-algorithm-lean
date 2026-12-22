@@ -1,0 +1,89 @@
+[
+ {
+  "id": "partition",
+  "level": "source",
+  "theorems": [
+   "Bridge.partition_state",
+   "Bridge.partition_eq"
+  ],
+  "sources": {
+   "candidate-pipeline/filter.rs": [
+    "partition"
+   ]
+  },
+  "says": "FilterResult::partition splits a list by its closure, in order, including closures that change captured state. The list elements must be values, not `&mut` references.",
+  "gaps": "Says nothing about a list of `&mut` references. Relies on the Rust meaning in Bridge/Semantics.lean and on the candidate encoding in Bridge/Filters.lean. Neither is proved against rustc. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "self-tweet",
+  "level": "source",
+  "theorems": [
+   "Bridge.selfTweet_source"
+  ],
+  "sources": {
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Keeps posts whose author is not the viewer. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean and on the candidate encoding in Bridge/Filters.lean. Neither is proved against rustc. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "core-data",
+  "level": "source",
+  "theorems": [
+   "Bridge.coreData_source"
+  ],
+  "sources": {
+   "home-mixer/filters/core_data_hydration_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Keeps posts with a nonzero author ID. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean and on the candidate encoding in Bridge/Filters.lean. Neither is proved against rustc. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "ancestor-video",
+  "level": "source",
+  "theorems": [
+   "Bridge.ancestorVideo_source"
+  ],
+  "sources": {
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Drops posts known to have an ancestor with video. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean and on the candidate encoding in Bridge/Filters.lean. Neither is proved against rustc. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "ancillary-vf",
+  "level": "source",
+  "theorems": [
+   "Bridge.ancillaryVf_source"
+  ],
+  "sources": {
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Drops posts flagged for an ancillary visibility verdict. A missing flag keeps the post. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean and on the candidate encoding in Bridge/Filters.lean. Neither is proved against rustc. Covers the filter body only, not enable, wiring or hydration."
+ },
+ {
+  "id": "video",
+  "level": "source",
+  "theorems": [
+   "Bridge.hasVideo_eq",
+   "Bridge.video_source"
+  ],
+  "sources": {
+   "home-mixer/filters/video_filter.rs": [
+    "filter",
+    "has_video"
+   ]
+  },
+  "says": "Keeps posts with no video duration, own or quoted. For every query and candidate list, keeps exactly those posts in input order and returns the rest as removed.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean and on the candidate encoding in Bridge/Filters.lean. Neither is proved against rustc. Covers the filter body only, not enable, wiring or hydration."
+ }
+]

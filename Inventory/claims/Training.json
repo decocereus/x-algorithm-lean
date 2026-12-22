@@ -1,0 +1,439 @@
+[
+ {
+  "id": "checkpoint-roundtrip",
+  "level": "model",
+  "theorems": [
+   "Training.checkpoint_roundtrip",
+   "Training.store_exact",
+   "Training.read_broadcast",
+   "Training.names_nodup"
+  ],
+  "sources": {
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/load.py": [
+    "load_checkpoint",
+    "broadcast_replicated"
+   ],
+   "phoenix/xrex/utils/checkpointing.py": [
+    "save_checkpoint"
+   ],
+   "phoenix/xrex/train/trainer.py": [
+    "maybe_load_checkpoint"
+   ]
+  },
+  "says": "Any state tree, including optimizer state, saved on one mesh and restored on another returns the saved bits on every device, whatever order reads finish in. In the default replicated mode, -0 becomes +0 and signalling NaNs become quiet.",
+  "gaps": "The composition is a hand-written model. Assumes equal shapes and dtypes, full shard coverage, keys without dots, lossless storage, and no leaf split across replicas. The two-tower post table breaks the last one when dp > 1. Orbax, TensorStore, encryption and upload are not modelled. One-off JAX runs are described in notes/Training.md."
+ },
+ {
+  "id": "leaf-names",
+  "level": "differential",
+  "theorems": [
+   "Training.keystr_injective",
+   "Training.keystr_collision"
+  ],
+  "sources": {
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/tree_util.py": [
+    "keystr"
+   ]
+  },
+  "says": "Distinct paths get distinct checkpoint names if no key contains a dot. A dot can make two names collide.",
+  "gaps": "Compared on 40 random dictionary paths. Attribute and sequence keys are not compared. That no published key contains a dot is assumed.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "replica-broadcast",
+  "level": "differential",
+  "theorems": [
+   "Training.canon_fixed_iff",
+   "Training.neg_zero_lost",
+   "Training.eval_present"
+  ],
+  "sources": {
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/common.py": [
+    "pbroadcast"
+   ]
+  },
+  "says": "Adding one replica's value to zeros, in any order, returns the value unless it is -0 or a signalling NaN.",
+  "gaps": "The IEEE rule for adding zero is part of the model. Compared in float32, bfloat16 and float16 with Python floats. NaNs are skipped. No XLA collective was run by the check.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "split-leaf",
+  "level": "differential",
+  "theorems": [
+   "Training.split_leaf_copies_source",
+   "Training.split_leaf_exact_iff"
+  ],
+  "sources": {
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/common.py": [
+    "pbroadcast",
+    "get_replicated_axes"
+   ],
+   "phoenix/xrex/train/trainer.py": [
+    "_get_checkpoint_infos"
+   ],
+   "phoenix/xrex/train/misc.py": [
+    "CheckpointConfig",
+    "RecsysTrainingState"
+   ],
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "make_post_embeddings"
+   ]
+  },
+  "says": "A leaf split over the replica axis is overwritten by the source replica's rows in the default restore mode. The two-tower post table is sharded that way.",
+  "gaps": "Needs dp > 1. Every published two-tower config uses dp = 1. make_post_embeddings and the two config classes are read from text, not run. The trainer rebuilds the table before each save.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "restore-reads",
+  "level": "differential",
+  "theorems": [
+   "Training.readAll_present",
+   "Training.readAll_absent",
+   "Training.missing_leaf_keeps_init",
+   "Training.source_in_range"
+  ],
+  "sources": {
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/load.py": [
+    "_build_read_plan",
+    "_read_into_shards"
+   ],
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/common.py": [
+    "get_sources"
+   ]
+  },
+  "says": "Each stored leaf is copied into the matching masked shards. A leaf absent from the file keeps its initial value and nothing raises.",
+  "gaps": "TensorStore and device buffers are stand-ins. Small two-dimensional leaves only. Threads, renames, streaming windows and size changes are not covered.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "io-batches",
+  "level": "differential",
+  "theorems": [
+   "Training.batches_exact"
+  ],
+  "sources": {
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/load.py": [
+    "_pack_read_batches"
+   ],
+   "phoenix/xrex/utils/checkpointing.py": [
+    "ThrottledD2HArrayHandler"
+   ]
+  },
+  "says": "Batching keeps every tensor once and in order. Only a lone oversized tensor exceeds the byte cap.",
+  "gaps": "40 random size lists. Orbax's own serialize call is a stand-in.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "checksum-verdict",
+  "level": "differential",
+  "theorems": [
+   "Training.verify_passes_iff"
+  ],
+  "sources": {
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/checksum.py": [
+    "compare_checksum_dicts"
+   ]
+  },
+  "says": "Verification avoids raising exactly when every tensor present in both has an equal checksum. Missing tensors only make it return false.",
+  "gaps": "One shard layout. Replica consistency checks and layout changes are stubbed out. Equal checksums do not prove equal data.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "repeated-save",
+  "level": "differential",
+  "theorems": [
+   "Training.first_save_wins"
+  ],
+  "sources": {
+   "phoenix/xrex/utils/checkpointing.py": [
+    "save_checkpoint"
+   ]
+  },
+  "says": "A save to an existing path leaves the first state in place.",
+  "gaps": "Only the existing-path branch was run, with a stand-in checkpointer. Partial or failed first saves are not modelled.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "resumed-hyperparameters",
+  "level": "differential",
+  "theorems": [
+   "Training.resumed_step_uses_old_lr"
+  ],
+  "sources": {
+   "phoenix/xrex/optimizers/optim.py": [
+    "inject_hyperparams"
+   ],
+   "phoenix/xrex/train/trainer.py": [
+    "create_state"
+   ]
+  },
+  "says": "After a resume, weight decay, b1 and b2 come from the config, while a constant optimizer learning rate comes from the checkpoint.",
+  "gaps": "create_state is checked by syntax tree, not run. Applies to constant learning rates, not schedules.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "table-checksums",
+  "level": "differential",
+  "theorems": [
+   "Training.contributions_exact",
+   "Training.combine_exact",
+   "Training.combine_fits_uint32",
+   "Training.resize_exact",
+   "Training.adler_collision"
+  ],
+  "sources": {
+   "phoenix/xrex/train/row_embedding_restore.py": [
+    "_contribution",
+    "_resize_adler"
+   ],
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/checksum.py": [
+    "adler32_combine"
+   ]
+  },
+  "says": "Partial Adler-32 shares combine, in any order, to the checksum of the whole table. Adding or trimming trailing zeros is exact.",
+  "gaps": "59 short random inputs and one of at least 70,000 bytes, also compared with zlib. The reduction across hosts is not run.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "negative-zero-checksum",
+  "level": "model",
+  "theorems": [
+   "Training.neg_zero_breaks_checksum"
+  ],
+  "sources": {
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/checksum.py": [
+    "compute_checksums"
+   ],
+   "phoenix/python/training/xai-checkpointing/xai_checkpointing/load.py": [
+    "broadcast_replicated"
+   ]
+  },
+  "says": "Turning float32 -0 into +0 changes the checksum unless the number of such entries is a multiple of 65,521.",
+  "gaps": "Little-endian float32 only. Needs more than one replica. Whether real state holds -0 is unknown. compute_checksums was run only in one-off JAX tests."
+ },
+ {
+  "id": "row-table-conversion",
+  "level": "differential",
+  "theorems": [
+   "Training.window_exact",
+   "Training.convert_exact",
+   "Training.padRows_spec"
+  ],
+  "sources": {
+   "phoenix/xrex/train/row_embedding_restore.py": [
+    "_window",
+    "_read"
+   ]
+  },
+  "says": "Any row window of a chunked table returns the stored rows, then zeros, whatever the chunk grid or source shard count.",
+  "gaps": "40 small byte tables, uncompressed. Metadata parsing, device placement and the restore driver are not covered.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "row-adagrad",
+  "level": "differential",
+  "theorems": [
+   "Training.lazy_accumulator_exact",
+   "Training.lazyTouch_acc",
+   "Training.zero_gradient_forgets_decay",
+   "Training.exempt_window_skips_decay"
+  ],
+  "sources": {
+   "phoenix/xrex/optimizers/recsys/rowwise_adagrad.py": [
+    "sparse_update"
+   ]
+  },
+  "says": "Lazy accumulator decay equals decaying every step. A zero-gradient lookup, or any lookup within the exempt window, resets the clock without applying weight decay.",
+  "gaps": "Exact rationals. Exponentials are powers of a fixed base and roots are shared approximations. Stochastic rounding, bfloat16 casts and the CUDA update used with use_async_emb are not covered. Source ran on a Python array substitute, not JAX.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "muon-h",
+  "level": "differential",
+  "theorems": [
+   "Training.MuonStep.tangent_orthogonal",
+   "Training.MuonStep.next_on_sphere",
+   "Training.MuonStep.zero_block_frozen",
+   "Training.muonH_norm_constant"
+  ],
+  "sources": {
+   "phoenix/xrex/optimizers/recsys/muon_h.py": [
+    "update"
+   ]
+  },
+  "says": "The step is tangent to the weight and lands on the block's sphere. The norm stays fixed over a run. A block that starts at zero never moves.",
+  "gaps": "Exact arithmetic. Newton-Schulz output is an arbitrary matrix, so nothing is shown about its convergence. No drift bound for float32. Source ran on a Python array substitute, not JAX.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "muon-h-momentum",
+  "level": "model",
+  "theorems": [
+   "Training.momentum_closed",
+   "Training.bias_correction",
+   "Training.MuonStep.applied_update"
+  ],
+  "sources": {
+   "phoenix/xrex/optimizers/recsys/muon_h.py": [
+    "update"
+   ],
+   "phoenix/xrex/optimizers/optim.py": [
+    "apply_updates"
+   ]
+  },
+  "says": "Closed form of the momentum average, exact bias correction for a constant gradient, and cancellation of the learning-rate division.",
+  "gaps": "Transcribed by hand and not compared separately. Assumes nonzero learning rate and multiplier, and exact arithmetic."
+ },
+ {
+  "id": "gradient-clipping",
+  "level": "differential",
+  "theorems": [
+   "Training.groups_within_cap",
+   "Training.capScale_bound"
+  ],
+  "sources": {
+   "phoenix/xrex/optimizers/optim.py": [
+    "clip_by_global_norm_partitioned",
+    "cap_norm_gain_rms"
+   ]
+  },
+  "says": "Each parameter group's norm ends within its limit, and capped gains have RMS within the cap.",
+  "gaps": "Exact arithmetic with shared root approximations. Source ran on a Python array substitute, not JAX.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "step-gate",
+  "level": "model",
+  "theorems": [
+   "Training.rejected_full_step"
+  ],
+  "sources": {
+   "phoenix/xrex/train/trainer_recsys.py": [
+    "update",
+    "_all_finite"
+   ]
+  },
+  "says": "If the dense, embedding or update check fails, parameters, embeddings and both optimizer states keep their old values. Step, RNG key and metric averages still advance.",
+  "gaps": "Transcribed by hand. The asynchronous embedding path is not modelled."
+ },
+ {
+  "id": "embedding-gradient-sum",
+  "level": "model",
+  "theorems": [
+   "Training.exact_sum_sharding_free",
+   "Training.token_zero_dropped",
+   "Training.rounded_sum_depends_on_sharding"
+  ],
+  "sources": {
+   "phoenix/xrex/train/trainer_recsys.py": [
+    "_seg_sum"
+   ]
+  },
+  "says": "Exact per-row sums do not depend on how tokens are split over replicas. Sums rounded to bfloat16 per replica do.",
+  "gaps": "Transcribed by hand. The rounding result is one integer example and does not bound the difference."
+ },
+ {
+  "id": "value-losses",
+  "level": "differential",
+  "theorems": [
+   "Training.excluded_prediction_ignored",
+   "Training.kept_prediction_change",
+   "Training.mse_gradient",
+   "Training.huber_gradient"
+  ],
+  "sources": {
+   "phoenix/xrex/models/loss_recsys.py": [
+    "continuous_loss_weights",
+    "continuous_loss_compute"
+   ]
+  },
+  "says": "Masked rows do not affect the loss, so their gradient is zero. Exact MSE and bounded Huber finite differences.",
+  "gaps": "MSE and Huber only. Finite labels, since a NaN label on a masked row still gives NaN. The gradient formulas are not compared with JAX autodiff. Source ran on a Python array substitute, not JAX.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "tweedie-wce",
+  "level": "differential",
+  "theorems": [
+   "Training.tweedie_minimum",
+   "Training.wce_optimum"
+  ],
+  "sources": {
+   "phoenix/xrex/models/loss_recsys.py": [
+    "tweedie_loss_compute",
+    "weighted_ce_loss_compute"
+   ]
+  },
+  "says": "Tweedie loss is minimised exactly at the label. The weighted cross-entropy slope is zero exactly when the odds equal the weighted mean label.",
+  "gaps": "Compared within a floating-point tolerance. Tweedie covers the square-root form with positive predictions. Sigmoid is an input. Source ran on a Python array substitute, not JAX.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "distillation-mask",
+  "level": "differential",
+  "theorems": [
+   "Training.missing_teacher_is_zero"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_distillation_loss.py": [
+    "distillation_loss_compute"
+   ]
+  },
+  "says": "Missing teacher values, padded rows and unused heads contribute zero.",
+  "gaps": "Cross-entropy is replaced by a simple function in the comparison. Masking is covered, not the loss formula. Source ran on a Python array substitute, not JAX.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "conversion-labels",
+  "level": "differential",
+  "theorems": [
+   "Training.delay_label_iff",
+   "Training.longer_window_keeps_labels",
+   "Training.history_bits_unchanged",
+   "Training.other_actions_unchanged",
+   "Training.candidate_bit_exact"
+  ],
+  "sources": {
+   "phoenix/xrex/data/conversion_labels.py": [
+    "delays_to_labels",
+    "fold_action_delays_into_multihot"
+   ]
+  },
+  "says": "A label is set exactly when 0 <= delay <= window. Folding changes only candidate positions and the listed actions.",
+  "gaps": "Small random batches. Arrow columns are stand-ins, so null handling and sidecar loading are not covered.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "post-filters",
+  "level": "differential",
+  "theorems": [
+   "Training.fresh_iff",
+   "Training.cold_drop_iff"
+  ],
+  "sources": {
+   "phoenix/xrex/data/cold_pool_filter.py": [
+    "fresh_post_mask",
+    "cold_pool_mask"
+   ]
+  },
+  "says": "Exact age test on the post ID timestamp, and exact popularity test for dropping a post.",
+  "gaps": "Favourite limit 8 and view limit 500 in the comparison. Parquet input is a stand-in. Mathematical integers, not uint64.",
+  "check": "checks/Training.py"
+ },
+ {
+  "id": "length-budget",
+  "level": "differential",
+  "theorems": [
+   "Training.grow_exact",
+   "Training.shrink_exact"
+  ],
+  "sources": {
+   "phoenix/xrex/data/recsys/sequence_packing.py": [
+    "fit_sample_budget"
+   ]
+  },
+  "says": "Adjusted lengths reach the target sum and stay within bounds when the target is reachable.",
+  "gaps": "Single rows of up to 5 lengths. The rest of sequence packing is not covered.",
+  "check": "checks/Training.py"
+ }
+]

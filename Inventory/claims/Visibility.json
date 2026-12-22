@@ -1,0 +1,476 @@
+[
+ {
+  "id": "conditions",
+  "level": "differential",
+  "theorems": [
+   "Visibility.eval_resolves",
+   "Visibility.eval_decided",
+   "Visibility.rule_resolves",
+   "Visibility.rule_decided",
+   "Visibility.rule_within"
+  ],
+  "sources": {
+   "visibility-filtering/rules/rule_spec/observed.rs": [
+    "evaluate_rule",
+    "evaluate",
+    "group"
+   ],
+   "visibility-filtering/rules/rule_spec.rs": [
+    "and",
+    "or",
+    "not",
+    "resolves_true"
+   ],
+   "visibility-filtering/rules/rule_spec/predicates.rs": [
+    "truth_of"
+   ]
+  },
+  "says": "A condition over failed lookups resolves as ordinary logic over the values present. If it comes out true or false, no value of the failed inputs would change it.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. That a failed lookup leaves the intended default value in the context is not modelled. The value may be anything here. Muted-keyword matching is a supplied predicate.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "rule-order",
+  "level": "differential",
+  "theorems": [
+   "Visibility.rank_perm",
+   "Visibility.rank_sorted",
+   "Visibility.rank_unique",
+   "Visibility.evaluate_one_pass"
+  ],
+  "sources": {
+   "visibility-filtering/rules/engine.rs": [
+    "gated",
+    "fold_post"
+   ],
+   "visibility-filtering/rules/action_kind.rs": [
+    "severity"
+   ]
+  },
+  "says": "Rules run in the one stable order by severity. Author rules and then post rules, in two phases, equal one pass over both lists.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. It compares verdicts, not the sorted list itself. The start-up checks on rule lists and the experiment gate are not modelled. The release wires no experiment.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "verdict",
+  "level": "differential",
+  "theorems": [
+   "Visibility.plain_levels",
+   "Visibility.level_verdict",
+   "Visibility.withheld_iff",
+   "Visibility.fold_terminal"
+  ],
+  "sources": {
+   "visibility-filtering/rules/engine.rs": [
+    "fold_from",
+    "step",
+    "finish"
+   ],
+   "visibility-filtering/rules/action_kind.rs": [
+    "suppressed_by"
+   ]
+  },
+  "says": "On the 11 levels that only drop, tombstone or blur, the verdict is the first applicable drop or tombstone in severity order, or else the first applicable blur. On every level an applicable drop or tombstone ends the evaluation.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. No theorem describes the full verdict on TimelineHomeHydration, TimelineHomePromotedHydration or DesTweetDetail, where labels, blurs, notices and limits combine. An appeal notice outranks a drop there. Thirteen rules never decided a verdict in the random cases.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "failed-lookups",
+  "level": "differential",
+  "theorems": [
+   "Visibility.defaults_failed",
+   "Visibility.partial_iff",
+   "Visibility.complete_without_failures",
+   "Visibility.verdict_survives",
+   "Visibility.hidden_limit"
+  ],
+  "sources": {
+   "visibility-filtering/rules/action_kind.rs": [
+    "relied_on_by",
+    "admits_defaults",
+    "admit"
+   ],
+   "visibility-filtering/rules/engine.rs": [
+    "finish"
+   ]
+  },
+  "says": "Recorded defaults are lookups that failed. A policy evaluation is partial exactly when a must-have lookup failed. On the 11 levels that only drop, tombstone or blur, a verdict resting on no default is the one successful lookups would have given.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. This starts from a resolved post and a set of failed lookups. How the service fills either is not modelled. A best-effort failure still counts as complete. On TimelineHomeHydration one example rests on an unrecorded default.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "compiled-guards",
+  "level": "model",
+  "theorems": [
+   "Visibility.guard_sound",
+   "Visibility.guarded_fold"
+  ],
+  "sources": {
+   "visibility-filtering/rules/rule_spec/compiled.rs": [
+    "compile_leaf",
+    "compile_cond",
+    "rejects_labels"
+   ],
+   "visibility-filtering/rules/engine.rs": [
+    "fold_from"
+   ]
+  },
+  "says": "Skipping rules by mask, trusting exact masks and skipping suppressed rules give the same result as evaluating every rule, for all modelled rules and contexts.",
+  "gaps": "The guard tables are printed from the source, but the Lean guards are never run. The check compares verdicts of X's compiled loop with the plain Lean loop. Masks are lists of named facts, not 64-bit words."
+ },
+ {
+  "id": "home-subset",
+  "level": "differential",
+  "theorems": [
+   "Visibility.home_prefix",
+   "Visibility.home_withheld_recommendations",
+   "Visibility.recommendations_shown_home"
+  ],
+  "sources": {
+   "visibility-filtering/rules/levels.rs": [
+    "TIMELINE_HOME",
+    "TIMELINE_HOME_RECOMMENDATIONS"
+   ],
+   "visibility-filtering/rules/engine.rs": [
+    "fold_post"
+   ]
+  },
+  "says": "Given the same looked-up facts, TimelineHomeRecommendations withholds every post that TimelineHome withholds. A post it shows gets the same verdict on TimelineHome.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. The inclusion follows from the rule lists and is not itself a compared property. The reason for a drop may differ. Both levels must see one context. Real calls fetch different nodes and can fail separately, so this says nothing about two live answers. The immersive level is not covered and lacks two of the home drops.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "takedown-rules",
+  "level": "differential",
+  "theorems": [
+   "Visibility.takedown_rules_fire",
+   "Visibility.ranking_takedowns",
+   "Visibility.takedown_withholds",
+   "Visibility.takedown_golden"
+  ],
+  "sources": {
+   "visibility-filtering/models/tweet.rs": [
+    "takedown_in",
+    "legal_takedown_in",
+    "local_laws_takedown_in",
+    "is_worldwide_code",
+    "legal_takedown_country",
+    "local_laws_takedown_country"
+   ],
+   "visibility-filtering/rules/levels.rs": [
+    "TAKEDOWN_DROPS"
+   ]
+  },
+  "says": "On the two home levels and the immersive level, a legal or local-laws takedown for the request country withholds a resolved post from everyone but its author.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. The takedown reasons are inputs. If they were not loaded the rule does not see them. The 22 golden rows are copied from an upstream test and proved in Lean, not run in Rust.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "takedown-redaction",
+  "level": "model",
+  "theorems": [
+   "Visibility.redact_reasons",
+   "Visibility.redact_idempotent",
+   "Visibility.redact_untouched",
+   "Visibility.redact_creates_nothing",
+   "Visibility.redact_local_laws",
+   "Visibility.copyright_disagreement"
+  ],
+  "sources": {
+   "takedowns/gizmoduck/RedactUnenforcedTakedownsFilter.scala": [
+    "redactUnenforcedTakedowns",
+    "isUnenforcedTakedown",
+    "isCode",
+    "filterGetResults"
+   ]
+  },
+  "says": "Redaction is idempotent, creates no takedown and leaves the local-laws rule unchanged for a real country code. It removes copyright reasons that visibility filtering would enforce.",
+  "gaps": "Read by hand, not executed. The published code does not show whether the read gate is on. Takedowns are reasons only, without their other fields. Case folding is Lean's ASCII one."
+ },
+ {
+  "id": "takedown-merge",
+  "level": "model",
+  "theorems": [
+   "Visibility.transform_unflagged",
+   "Visibility.transform_reasons",
+   "Visibility.transform_keeps_listed",
+   "Visibility.transform_legal"
+  ],
+  "sources": {
+   "takedowns/tweet-entity-service/TakedownReasonsTransform.scala": [
+    "tweetTakedownReasons",
+    "userTakedownReasons",
+    "fetchIfHasTakedown",
+    "get"
+   ]
+  },
+  "says": "A flagged post gets its own reasons followed by its author's. A post that lists reasons is not fetched again. An unflagged post is unchanged.",
+  "gaps": "Read by hand, not executed. userTakedownsToReasons is not published. transform_legal assumes it returns the reasons unchanged and that the user lookup succeeded with redaction applied. Failed calls are not modelled."
+ },
+ {
+  "id": "lookup-effects",
+  "level": "differential",
+  "theorems": [
+   "Visibility.classify_table",
+   "Visibility.failure_is_visible"
+  ],
+  "sources": {
+   "visibility-filtering/hydration/inventory.rs": [
+    "classify"
+   ]
+  },
+  "says": "The effect of each answer for each kind of lookup. A failed answer reads as absent only where the lookup declares that acceptable.",
+  "gaps": "All 30 pairs were compared. Which stake each lookup has is not covered here, nor is how a call becomes one of the six answers.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "unresolved-posts",
+  "level": "model",
+  "theorems": [
+   "Visibility.resolve_ok",
+   "Visibility.shown_resolved",
+   "Visibility.proto_unresolved"
+  ],
+  "sources": {
+   "visibility-filtering/hydration/store/resolve.rs": [
+    "resolve"
+   ],
+   "visibility-filtering/hydration/mod.rs": [
+    "evaluation"
+   ],
+   "visibility-filtering/post_evaluator.rs": [
+    "evaluation"
+   ]
+  },
+  "says": "Only a resolved post can be shown. A post that was not found, was deleted or whose existence lookup failed is sent as a drop.",
+  "gaps": "Read by hand, not executed. The misses that resolve reads are inputs. Fetching, retries, caches and timeouts are not modelled."
+ },
+ {
+  "id": "retweet-merge",
+  "level": "differential",
+  "theorems": [
+   "Visibility.merge_withheld",
+   "Visibility.merge_from",
+   "Visibility.merge_plain",
+   "Visibility.plain_merge",
+   "Visibility.merge_self",
+   "Visibility.merge_defaults",
+   "Visibility.merge_incomplete",
+   "Visibility.merge_keeps_withheld",
+   "Visibility.merge_source_withheld",
+   "Visibility.merge_takes_one_side"
+  ],
+  "sources": {
+   "visibility-filtering/post_evaluator/retweet.rs": [
+    "merge_source",
+    "merge_verdicts"
+   ]
+  },
+  "says": "When both evaluations are complete, the merged retweet is withheld exactly when it or its source is. If the source was not evaluated in full, the retweet keeps its own verdict and becomes partial.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. FilterTweets, the call ranking makes, does not merge. Only EvaluateTweets and FilterSearch do. So a missing or deleted source alone does not withhold the retweet. Collecting and evaluating the sources is not covered.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "quote-pass",
+  "level": "differential",
+  "theorems": [
+   "Visibility.quote_rerendered",
+   "Visibility.quote_omitted",
+   "Visibility.quote_fails_open"
+  ],
+  "sources": {
+   "visibility-filtering/quote.rs": [
+    "pass",
+    "judge",
+    "rerender",
+    "is_outer_shown"
+   ]
+  },
+  "says": "A quoted post is replaced only if the quoting post is shown and the author evaluation is complete and withheld for a listed reason. An author evaluation that is partial, failed or absent leaves it served.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. Only TimelineHomeHydration and DesTweetDetail run this pass, so ranking calls do not. The step from outcome to rendering, judge_quoted_author and is_unquoted were read only or are inputs.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "limited-actions",
+  "level": "differential",
+  "theorems": [
+   "Visibility.limited_policy",
+   "Visibility.limited_complete",
+   "Visibility.resolve_actions",
+   "Visibility.snake_names"
+  ],
+  "sources": {
+   "visibility-filtering/params/limited_actions.rs": [
+    "resolve",
+    "from_switches"
+   ],
+   "visibility-filtering/treatment/thrift.rs": [
+    "limited_engagements",
+    "limited_action_type"
+   ],
+   "visibility-filtering/models/verdict.rs": [
+    "from_snake",
+    "matches_snake"
+   ]
+  },
+  "says": "Each action type is served once, with the prompt of the first reason that names it, and each reason brings all its known actions.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. The string bundle, translation and feature-switch store are stand-ins. These limits are not on the levels ranking asks for.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "evaluate-tweets-state",
+  "level": "model",
+  "theorems": [
+   "Visibility.thrift_filtered",
+   "Visibility.endpoints_agree",
+   "Visibility.partial_differs",
+   "Visibility.label_limits"
+  ],
+  "sources": {
+   "visibility-filtering/treatment/thrift.rs": [
+    "thrift_result_state",
+    "drop_reason",
+    "legacy_drop_reason"
+   ],
+   "visibility-filtering/treatment/rpc.rs": [
+    "evaluate_tweets_outcome",
+    "proto_action"
+   ]
+  },
+  "says": "For one complete evaluation, FilterTweets sends a drop exactly when EvaluateTweets sends a filtered state. For a partial one that looks plain, EvaluateTweets fails and FilterTweets allows.",
+  "gaps": "Read by hand, not executed. The endpoints do not always hold the same evaluation, since only EvaluateTweets merges retweet sources. A missing post is a drop in one and not-found in the other. Copy, links and bytes are omitted."
+ },
+ {
+  "id": "wire-action",
+  "level": "differential",
+  "theorems": [
+   "Visibility.proto_drop",
+   "Visibility.proto_interstitial",
+   "Visibility.proto_reason",
+   "Visibility.sent_seen"
+  ],
+  "sources": {
+   "visibility-filtering/treatment/rpc.rs": [
+    "proto_action"
+   ],
+   "visibility-filtering-client/vf_client.rs": [
+    "result_to_visibility"
+   ]
+  },
+  "says": "The service sends a drop exactly for a withheld verdict and an interstitial exactly for a shown post with a media restriction. The client reads back that action.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. The protobuf types are stand-ins, so encoding and field numbers are not covered. Tombstones are sent as drops, and notices, labels and limits as plain allow. filter_tweets_result was read only.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "client-batches",
+  "level": "differential",
+  "theorems": [
+   "Visibility.chunks_flatten",
+   "Visibility.chunks_size",
+   "Visibility.chunk_ids",
+   "Visibility.missing_not_evaluated",
+   "Visibility.filter_answers",
+   "Visibility.filter_domain",
+   "Visibility.filter_error"
+  ],
+  "sources": {
+   "visibility-filtering-client/vf_client.rs": [
+    "filter_tweets",
+    "chunk_results",
+    "result_to_visibility",
+    "XAI_VF_MAX_BATCH_SIZE"
+   ]
+  },
+  "says": "Each requested ID gets one entry and no other ID does. It is an error exactly when every chunk with it failed. An ID left out of a returned chunk is marked NotEvaluated.",
+  "gaps": "Agreement with the Rust is tested on 2,000 finite random cases, not proved. Only the chunking and merging of filter_tweets is compiled, with a synchronous stand-in for the call. The model gives chunks with equal contents equal results, so two such chunks cannot differ. Timeouts, retries and concurrency are not covered.",
+  "check": "checks/Visibility.py"
+ },
+ {
+  "id": "ranking-answer",
+  "level": "model",
+  "theorems": [
+   "Visibility.client_reads_service",
+   "Visibility.caller_drops",
+   "Visibility.caller_drops_missing",
+   "Visibility.ranking_end_to_end"
+  ],
+  "sources": {
+   "visibility-filtering/filter_tweets.rs": [
+    "handle_inner"
+   ],
+   "visibility-filtering/post_evaluator.rs": [
+    "evaluation"
+   ],
+   "visibility-filtering/treatment/rpc.rs": [
+    "filter_tweets_result"
+   ],
+   "visibility-filtering-client/vf_client.rs": [
+    "filter_tweets"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "should_drop_action"
+   ]
+  },
+  "says": "If a chunk with the post returned, the caller's action test drops it exactly when the post did not resolve or a drop rule of the level applies to the values present, including defaults.",
+  "gaps": "The joined path is not executed. It assumes each ID has one evaluation whatever batch it is in, which is an assumption and not a result. It covers the post's own answer only. If every chunk failed there is no action and Home Mixer keeps the post. Checks on ancestors, quotes and reposted originals are outside it."
+ },
+ {
+  "id": "other-results",
+  "level": "model",
+  "theorems": [
+   "Visibility.notification_allowed",
+   "Visibility.search_allowed",
+   "Visibility.decode_exact_length"
+  ],
+  "sources": {
+   "visibility-filtering/treatment/rpc.rs": [
+    "notification_result",
+    "search_result"
+   ],
+   "visibility-filtering-client/vf_client.rs": [
+    "decode_exact"
+   ]
+  },
+  "says": "Notifications are allowed only for a verdict that is not withheld and rests on no default. Search allows only a complete verdict that is not withheld. Decoding needs one item per request.",
+  "gaps": "Read by hand, not executed. Search allows a complete verdict even if it rests on a best-effort default. The outcome decoders and plan_evaluate_chunks are not modelled."
+ },
+ {
+  "id": "client-levels",
+  "level": "model",
+  "theorems": [
+   "Visibility.client_levels_served",
+   "Visibility.unsupported_withholds",
+   "Visibility.reason_none",
+   "Visibility.FilterAll_withholds"
+  ],
+  "sources": {
+   "visibility-filtering-client/vf_client.rs": [
+    "to_proto_safety_level",
+    "to_visibility_reason"
+   ],
+   "visibility-filtering/rules/levels.rs": [
+    "FILTER_ALL"
+   ]
+  },
+  "says": "Every client level maps to a policy the service has. FilterNone and the search levels map to FilterAll, which withholds everything. A service answer has no reason exactly when it is Allow.",
+  "gaps": "Read by hand, not executed. This is the FilterTweets path. filter_search handles FilterNone and the search levels itself."
+ },
+ {
+  "id": "strato-client",
+  "level": "model",
+  "theorems": [
+   "Visibility.unknown_action"
+  ],
+  "sources": {
+   "visibility-filtering-client/vf_client.rs": [
+    "action_from_strato_reason",
+    "result_to_visibility"
+   ],
+   "visibility-filtering-client/models.rs": [
+    "from_thrift"
+   ]
+  },
+  "says": "An action the older Strato client cannot decode is allowed. A missing action in the newer client is NotEvaluated, which the caller drops.",
+  "gaps": "Read by hand, not executed. One-field Thrift structs only. Strato also allows an explicit NotEvaluated. The newer client is on by default. Strato errors are not modelled."
+ }
+]

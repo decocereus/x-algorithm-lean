@@ -1,0 +1,412 @@
+[
+ {
+  "id": "calibration-metrics",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.cells_partition",
+   "MediaModels.metrics_in_range",
+   "MediaModels.recall_fpr_antitone",
+   "MediaModels.precision_can_fall",
+   "MediaModels.metrics_need_both_classes",
+   "MediaModels.both_classes_suffice"
+  ],
+  "sources": {
+   "adult-content/calibration.py": [
+    "at_threshold",
+    "at_all_thresholds"
+   ]
+  },
+  "says": "Precision, recall and false positive rate are in 0 to 1. Recall and false positive rate never rise with the threshold, precision can fall. Over thresholds that span the scores, the metrics exist only if both classes are present.",
+  "gaps": "Finite inputs with exact stand-ins for pandas and scikit-learn. Exact rationals, not floats.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "calibration-targets",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.cells_cancel",
+   "MediaModels.getInterval_some",
+   "MediaModels.getInterval_isSome",
+   "MediaModels.target_is_rate",
+   "MediaModels.score_on_threshold_uses_two_bins"
+  ],
+  "sources": {
+   "adult-content/calibration.py": [
+    "pos_ratio_at_threshold",
+    "get_interval",
+    "pos_ratio_for_score"
+   ]
+  },
+  "says": "Each fitting target is the positive rate of a nonempty window around the score, so it is in 0 to 1. Counting cells instead of rows does not matter.",
+  "gaps": "Finite inputs with exact stand-ins for pandas. Exact rationals, not floats.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "calibration-fit",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.isotonic_monotone",
+   "MediaModels.isotonic_optimal",
+   "MediaModels.isotonic_range",
+   "MediaModels.interp_mono",
+   "MediaModels.interp_range",
+   "MediaModels.calibrate_table",
+   "MediaModels.calibrate_succeeds_iff"
+  ],
+  "sources": {
+   "adult-content/calibration.py": [
+    "fit_isotonic_regression",
+    "calibrate_scores"
+   ]
+  },
+  "says": "The table has one row per threshold, with that threshold's own metrics. Calibrated probability never falls with the threshold and stays in 0 to 1. The fit is a least squares isotonic fit. The exact conditions for success are given.",
+  "gaps": "The least squares fit and linear interpolation are the documented behaviour of scikit-learn, whose code is not in the release. The library merges scores closer than float resolution, and the model does not. CSV reading and writing are left out. Finite inputs with exact stand-ins for NumPy, pandas and scikit-learn.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "clip-similarity",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.cauchy_schwarz",
+   "MediaModels.normalize_unit",
+   "MediaModels.normalize_twice",
+   "MediaModels.normalize_scale",
+   "MediaModels.logit_bound",
+   "MediaModels.self_similarity_max",
+   "MediaModels.clip_symmetric"
+  ],
+  "sources": {
+   "clip/utils/model_utils.py": [
+    "create_logits"
+   ],
+   "clip/model.py": [
+    "normalize_outputs"
+   ]
+  },
+  "says": "Logits are cosines times a scale of at most 100. Normalising twice changes nothing. Images and texts play symmetric roles.",
+  "gaps": "The norm is a given number with the right square. Zero embeddings, which give NaN, are excluded. Encoders and the exponential are parameters, and the clamp in get_logits is matched as text. Finite inputs with exact stand-ins for PyTorch, on vectors with rational norms.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "clip-layers",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.gelu_reflect",
+   "MediaModels.gelu_bounds",
+   "MediaModels.layerNorm_centered",
+   "MediaModels.layerNorm_shift"
+  ],
+  "sources": {
+   "clip/modules.py": [
+    "GeLU",
+    "LayerNorm"
+   ]
+  },
+  "says": "GeLU stays between 0 and its input. LayerNorm output has mean zero before the learned affine step and ignores a constant shift.",
+  "gaps": "tanh, sqrt(2/pi) and the standard deviation are parameters. Dropout and the linear layers are not modelled. Exact rationals.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "clip-training-loop",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.running_is_mean",
+   "MediaModels.last_checkpoint"
+  ],
+  "sources": {
+   "clip/utils/train_utils.py": [
+    "get_avg"
+   ],
+   "clip/training.py": [
+    "train"
+   ]
+  },
+  "says": "running_loss is the mean of all batch losses. The last checkpoint is the final step and holds num_training_steps updates.",
+  "gaps": "From train, only the checkpoint condition was executed and only the step count and update order are modelled. The optimiser, loss, scheduler, mixed precision and multi-GPU paths are not. It assumes that the dataset does not run out, and steps are not skipped.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "clip-image-size",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.roundEven_near",
+   "MediaModels.resize_fits"
+  ],
+  "sources": {
+   "clip/utils/data_utils.py": [
+    "aspect_preserving_resize"
+   ]
+  },
+  "says": "The shorter side becomes exactly the target size and the other side at least that, so the square crop always fits.",
+  "gaps": "Sizes only, not pixel resampling. The crop is a TensorFlow library function. Exact rationals. The check also compares float64 on 3,000 shapes.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "clip-normalisation",
+  "level": "model",
+  "theorems": [
+   "MediaModels.export_paths_differ"
+  ],
+  "sources": {
+   "clip/utils/data_utils.py": [
+    "clip_preproc_val"
+   ],
+   "clip/scripts/export_dbv2_image_model.py": [
+    "export_model"
+   ],
+   "clip/keras_model.py": [
+    "preprocess_image"
+   ]
+  },
+  "says": "The Keras path and the serving export use different channel means and deviations. They agree on at most one pixel value per channel.",
+  "gaps": "The constants and arguments are read from source by the check. The functions are not run. Which export is deployed is unknown."
+ },
+ {
+  "id": "clip-captions",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.cleanText_tidy",
+   "MediaModels.breaks_join_words"
+  ],
+  "sources": {
+   "clip/utils/data_utils.py": [
+    "clean_text"
+   ]
+  },
+  "says": "Cleaned captions have single spaces only and none at the ends. Line breaks are deleted, which joins words.",
+  "gaps": "Python's re stands in for RE2, with RE2's whitespace set. ASCII text only in the comparison.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "clip-shards",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.shards_complete",
+   "MediaModels.wrong_count_reuses_a_file"
+  ],
+  "sources": {
+   "clip/utils/data_utils.py": [
+    "write_dataset_to_gcs_tfrecords"
+   ]
+  },
+  "says": "With the true count, every record is written once, in order, to distinct files within the size limit.",
+  "gaps": "The storage client and record encoding are stand-ins. A dataset that changes between passes is not covered.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "combined-classifier",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.final_width",
+   "MediaModels.missing_iff",
+   "MediaModels.final_injective",
+   "MediaModels.log_argument",
+   "MediaModels.score_cut_is_logit_cut",
+   "MediaModels.logit_mono_in_hidden",
+   "MediaModels.sign_is_free"
+  ],
+  "sources": {
+   "pnsfwmedia/model_experimental.py": [
+    "_get_final_feature_tensor",
+    "call"
+   ]
+  },
+  "says": "The combined vector keeps the media features, three account scores, a follower term and a missing flag per score, and loses no information. A cut on the score is a cut on the logit for any weights.",
+  "gaps": "Weights, logarithm and sigmoid are parameters. Batch normalisation is its inference form. One row at a time, with scalar account features. Training, serving and the CLIP model are not modelled. Exact rationals.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "adult-content-label",
+  "level": "differential",
+  "theorems": [
+   "MediaModels.trainingLabel_scalar"
+  ],
+  "sources": {
+   "adult-content/dataset_utils.py": [
+    "preprocess_embedding_example"
+   ]
+  },
+  "says": "A training row is positive only when its label equals the positive class.",
+  "gaps": "Scalar labels. Parsing, resampling, shuffling and batching are not modelled.",
+  "check": "checks/MediaModels.py"
+ },
+ {
+  "id": "proxy-category",
+  "level": "model",
+  "theorems": [
+   "MediaModels.translate_supported",
+   "MediaModels.translate_idempotent",
+   "MediaModels.features_error_iff",
+   "MediaModels.category_sent_is_supported"
+  ],
+  "sources": {
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/model_descriptors/ModelDescriptor.scala": [
+    "translateModelSupportedMediaCategory"
+   ],
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/model_descriptors/XXNsfwModelDescriptor.scala": [
+    "supportedCategories",
+    "features"
+   ],
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/model_descriptors/ViolenceAndGoreModelDescriptor.scala": [
+    "supportedCategories",
+    "features"
+   ],
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/model_descriptors/ModelDescriptorRegistry.scala": [
+    "getDescriptor"
+   ]
+  },
+  "says": "For every category, a translated category is one that the model declares. States exactly which requests a descriptor refuses.",
+  "gaps": "The check proves the category function, category lists, registry and feature names equal to text read from the source, but there is no Scala runtime. MediaCategoryUtil is not in the release and is a parameter."
+ },
+ {
+  "id": "proxy-prediction",
+  "level": "model",
+  "theorems": [
+   "MediaModels.prediction_is_successes",
+   "MediaModels.at_most_one_answer_per_client",
+   "MediaModels.empty_is_ambiguous",
+   "MediaModels.greyscale_error_not_returned",
+   "MediaModels.category_gate"
+  ],
+  "sources": {
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/services/ModelsService.scala": [
+    "getPrediction",
+    "isModelAvailable",
+    "filterException"
+   ]
+  },
+  "says": "A prediction is the successful answers of the available clients. Every other nonfatal failure is dropped, including the greyscale error.",
+  "gaps": "Read by hand, not executed. Futures are immediate results. Timeouts, retries, concurrency and counters are not modelled. Feature switches are parameters."
+ },
+ {
+  "id": "proxy-annotations",
+  "level": "model",
+  "theorems": [
+   "MediaModels.annotations_complete",
+   "MediaModels.one_refusal_fails_all",
+   "MediaModels.nsfw_without_category_fails",
+   "MediaModels.answer_needs_media"
+  ],
+  "sources": {
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/controllers/ProxyController.scala": [
+    "getAnnotations"
+   ],
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/services/BlobStoreService.scala": [
+    "getMediaByPath"
+   ]
+  },
+  "says": "A successful response has one entry per requested model. One refused model fails the whole request. Inline bytes win over the path.",
+  "gaps": "Read by hand, not executed. Futures are immediate results. The order in which errors are reported and their Thrift form are not modelled."
+ },
+ {
+  "id": "proxy-switching",
+  "level": "model",
+  "theorems": [
+   "MediaModels.switch_calls"
+  ],
+  "sources": {
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/clients/SwitchingModelClient.scala": [
+    "SwitchingModelClient"
+   ]
+  },
+  "says": "One client answers. The other receives at most one extra call, only when dark traffic is on.",
+  "gaps": "Read by hand, not executed. Switches are assumed not to change during one call."
+ },
+ {
+  "id": "proxy-startup-and-logging",
+  "level": "model",
+  "theorems": [
+   "MediaModels.startup_valid_iff",
+   "MediaModels.failed_model_passes_startup",
+   "MediaModels.logged_iff"
+  ],
+  "sources": {
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/app/ModelClientValidator.scala": [
+    "validate"
+   ],
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/util/ScribeLogger.scala": [
+    "shouldScribeResponse"
+   ]
+  },
+  "says": "The staging check accepts exactly when each returned record has every expected label, so a model that returned nothing passes. Requests without a user id are always logged.",
+  "gaps": "Read by hand, not executed. A record with no feature map at all raises in the source and is not modelled."
+ },
+ {
+  "id": "media-score-features",
+  "level": "model",
+  "theorems": [
+   "MediaModels.bucket_loop",
+   "MediaModels.flag_mono",
+   "MediaModels.other_tags_set_nothing"
+  ],
+  "sources": {
+   "botmaker/scarecrow_features/src/main/java/com/twitter/scarecrow/features/FeaturesOfMediaUpdate.java": [
+    "FeaturesOfMediaUpdate"
+   ]
+  },
+  "says": "Bucket flags are set exactly when a bucket of that level is exceeded. Only xxnsfw tags supply the values that the published NSFW rules read.",
+  "gaps": "Read by hand, not executed. Covers putTags for one tag. Several tags in one update, and the other fields, are not modelled."
+ },
+ {
+  "id": "media-nsfw-thresholds",
+  "level": "model",
+  "theorems": [
+   "MediaModels.high_recall_iff",
+   "MediaModels.near_perfect_is_high_precision",
+   "MediaModels.video_recall_stricter",
+   "MediaModels.high_recall_is_a_cut",
+   "MediaModels.high_precision_is_not_a_cut"
+  ],
+  "sources": {
+   "botmaker-rules/scarecrow/derived-feature/IsHighPrecisionNsfwNewModelLogic.df": [
+    ":nsfwHighPrecisionNewModelThreshold"
+   ],
+   "botmaker-rules/scarecrow/derived-feature/IsNearPerfectNsfwNewModelLogic.df": [
+    ":nsfwNearPerfectNewModelThreshold"
+   ],
+   "botmaker-rules/scarecrow/derived-feature/IsHighRecallNsfwNewModelLogic.df": [
+    ":nsfwHighRecallNewModelThresholdForNonVideo",
+    ":nsfwHighRecallNewModelThresholdForVideo"
+   ]
+  },
+  "says": "Near perfect implies high precision. If scores read the calibration table, high recall is a cut on the score and high precision need not be.",
+  "gaps": "Thresholds are read from source by the check. The rules are not run. The lookup from a score to calibrated precision and recall is not in the release, so the last two results assume it."
+ },
+ {
+  "id": "media-label-rules",
+  "level": "model",
+  "theorems": [
+   "MediaModels.tweet_media_labels",
+   "MediaModels.grok_image_label",
+   "MediaModels.card_never_deletes",
+   "MediaModels.card_age_test_false",
+   "MediaModels.violence_uses_first",
+   "MediaModels.later_score_ignored",
+   "MediaModels.single_annotation_agrees",
+   "MediaModels.gif_has_no_violence_cut",
+   "MediaModels.violence_label_iff"
+  ],
+  "sources": {
+   "botmaker-rules/scarecrow/bot/NsfwTweetMediaProcessor.bot": [
+    ":nearPerfect",
+    ":highPrecision",
+    ":highRecall"
+   ],
+   "botmaker-rules/scarecrow/bot/NSFW_Grok_Generated_Image_To_URL_Verdict.bot": [
+    ":grok_share_ids"
+   ],
+   "botmaker-rules/scarecrow/bot/NSFW_Card_Image_Media_To_URL_Verdict.bot": [
+    ":verdict",
+    ":verdictCreationTime"
+   ],
+   "botmaker-rules/scarecrow/bot/ViolenceAndGore_ImageModel_MTT.bot": [
+    ":precisionThreshold",
+    ":rawScoreThreshold",
+    ":precision",
+    ":raw_score"
+   ]
+  },
+  "says": "Which labels four published rules request for each input. The card rule never removes its verdict. The violence rule uses the first matching score in an event for all of them.",
+  "gaps": "Read by hand, not executed. Thresholds of the violence, post-media and card rules are read from source by the check. Covers label choice only, not the label writers, account limits, stores or missing-value errors."
+ }
+]

@@ -1,0 +1,17 @@
+[
+ {
+  "id": "fair-share-counts",
+  "level": "source",
+  "theorems": [
+   "Bridge.fairShare_eq",
+   "Bridge.fairShare_source"
+  ],
+  "sources": {
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "fair_share_counts"
+   ]
+  },
+  "says": "Returns exactly ForYou.allocate, including the largest-remainder step and its tie order, and never overflows.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. The budget and the total count must be below 2^64."
+ }
+]

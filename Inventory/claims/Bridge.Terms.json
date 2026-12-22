@@ -1,0 +1,20 @@
+[
+ {
+  "id": "weighted-score",
+  "level": "source",
+  "theorems": [
+   "Bridge.future_eq",
+   "Bridge.terms_eq",
+   "Bridge.weightedScore_eq"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "future_time_5m_term",
+    "weighted_terms",
+    "compute_weighted_score"
+   ]
+  },
+  "says": "Every term, its label and its order equal the Lean list, and the score is their left-to-right sum.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Record fields are checked against the parsed struct declarations in Bridge/ValueTypes.lean. Needs 0.0 <= 1.0 (UnitOrdered). Not run in multiplicative mode."
+ }
+]

@@ -1,0 +1,132 @@
+[
+ {
+  "id": "account-event-operation",
+  "level": "model",
+  "theorems": [
+   "AccountEvents.executeOp_source",
+   "AccountEvents.clock_free",
+   "AccountEvents.fires_between",
+   "AccountEvents.source_run"
+  ],
+  "sources": {
+   "safety-label-user-agg/safetyLabelToUserLevelAggregationV2Processor.strato": [
+    "executeOp",
+    "gizmoduckSetUserLabelsColumn",
+    "content_understanding_log_index"
+   ]
+  },
+  "says": "The parsed operation equals handle for every event, every answer from outside and every clock: the same outside calls in the same order, the same writes and the same outcome. The rules it calls are run from their own parsed source.",
+  "gaps": "The Strato text is parsed in the kernel, but its meaning is this repository's own reading and there is no Strato runtime to check it against, so the level is model. Calls run left to right, a failed call raises, and the same call repeated in one run gets the same answer. Each call into the rule library sees one clock reading. fires_between bounds what separate readings could change in one condition. tweetUtil, utils, the columns, the JSON parser and the switch are inputs. 64-bit overflow is ignored."
+ },
+ {
+  "id": "account-event-writes",
+  "level": "model",
+  "theorems": [
+   "AccountEvents.handle_follows",
+   "AccountEvents.writes_eq",
+   "AccountEvents.plan_write_iff",
+   "AccountEvents.label_written_iff",
+   "AccountEvents.grants_expire",
+   "AccountEvents.written_is_source"
+  ],
+  "sources": {
+   "safety-label-user-agg/safetyLabelToUserLevelAggregationV2Processor.strato": [
+    "executeOp"
+   ],
+   "safety-label-user-agg/postToUserLabelRules.strato": [
+    "matchingOutputs"
+   ]
+  },
+  "says": "One run makes at most one write, to the event post's author. Gives the exact condition for it and its exact content. The hand-written model AccountRules.written is what the parsed source writes when the clock and the timeline hold still and every lookup answers.",
+  "gaps": "The Strato text is parsed in the kernel, but its meaning is this repository's own reading and there is no Strato runtime to check it against, so the level is model. What gizmoduckSetUserLabels does with the list is not in the release, including whether it replaces an existing label or the whole set."
+ },
+ {
+  "id": "account-event-outcomes",
+  "level": "model",
+  "theorems": [
+   "AccountEvents.acked_eq",
+   "AccountEvents.other_actions_ignored",
+   "AccountEvents.no_rules_acknowledged",
+   "AccountEvents.rejected_text_acknowledged",
+   "AccountEvents.failed_switch_raises",
+   "AccountEvents.missing_author_acknowledged",
+   "AccountEvents.failed_lookup_raises",
+   "AccountEvents.missing_account_excludes_nobody",
+   "AccountEvents.missing_record_labels_admin",
+   "AccountEvents.removal_ignored",
+   "AccountEvents.short_page_acknowledged",
+   "AccountEvents.missing_labels_acknowledged"
+  ],
+  "sources": {
+   "safety-label-user-agg/safetyLabelToUserLevelAggregationV2Processor.strato": [
+    "executeOp"
+   ]
+  },
+  "says": "The run returns Ok exactly when no call it needed failed. Failed and missing answers differ: a failed lookup stops the run, a missing author drops the event, and a missing account record switches off every exclusion that reads it.",
+  "gaps": "The Strato text is parsed in the kernel, but its meaning is this repository's own reading and there is no Strato runtime to check it against, so the level is model. Which real faults arrive as a failure and which as a missing value depends on column code that is not in the release."
+ },
+ {
+  "id": "account-event-delivery",
+  "level": "model",
+  "theorems": [
+   "AccountEvents.deliver_acked",
+   "AccountEvents.deliver_failed_early",
+   "AccountEvents.deliver_length",
+   "AccountEvents.failed_log_repeats",
+   "AccountEvents.write_not_idempotent",
+   "AccountEvents.missing_author_lost",
+   "AccountEvents.repeated_write",
+   "AccountEvents.racing_events"
+  ],
+  "sources": {
+   "safety-label-user-agg/safetyLabelToUserLevelAggregationV2Processor.strato": [
+    "executeOp"
+   ]
+  },
+  "says": "If failed runs are delivered again and acknowledged ones are not, an acknowledged miss is lost, a failure before the write leaves no mark, and a failure after it can write again. Two writes in different milliseconds always differ.",
+  "gaps": "The Strato text is parsed in the kernel, but its meaning is this repository's own reading and there is no Strato runtime to check it against, so the level is model. The retry rule is an assumption. The release has no retry count, backoff, offset or dead-letter setting. Concurrent runs are modelled as runs with their own answers, not interleaved."
+ },
+ {
+  "id": "account-event-defaults",
+  "level": "model",
+  "theorems": [
+   "AccountEvents.default_plan",
+   "AccountEvents.default_label_stops",
+   "AccountEvents.trigger_not_rechecked",
+   "AccountEvents.reposts_count",
+   "AccountEvents.own_repost_counts_twice",
+   "AccountEvents.delay_can_expire_trigger",
+   "AccountEvents.recent_later"
+  ],
+  "sources": {
+   "safety-label-user-agg/safetyLabelToUserLevelAggregationV2Processor.strato": [
+    "executeOp"
+   ],
+   "safety-label-user-agg/postToUserLabelRules.strato": [
+    "defaultRulesJson",
+    "isRecentPost",
+    "matchingOutputs"
+   ]
+  },
+  "says": "The exact decision of the published rules with separate clock readings for the trigger and the posts. A run that sees the label on the account writes nothing. Reposts count with the original's labels, and an author's own repost counts a post twice.",
+  "gaps": "The Strato text is parsed in the kernel, but its meaning is this repository's own reading and there is no Strato runtime to check it against, so the level is model. Assumes the unpublished enums contain the four label names. The live rules come from an unpublished switch. The repost cases are examples and assume the timeline returns reposts."
+ },
+ {
+  "id": "account-event-forwarder",
+  "level": "model",
+  "theorems": [
+   "AccountEvents.forwarder_settings",
+   "AccountEvents.forwarder_source",
+   "AccountEvents.processor_interface"
+  ],
+  "sources": {
+   "safety-label-user-agg/safetyLabelToUserLevelAggregationV2Processor.strato": [
+    "executeOp",
+    "accessPolicy"
+   ],
+   "safety-label-user-agg/safetyLabelToUserLevelAggregationV2Forwarder.strato": []
+  },
+  "says": "Lists every setting of the forwarder and its topic, and the processor's one operation and one permitted caller. The forwarder targets the processor's column with a ten-minute delay. No setting concerns retries.",
+  "gaps": "These are facts about the parsed text. What StreamForwarder does with them is not in the release. The forwarder file names nothing, so no item of it can be listed. The path in the access policy starts with safety/, while the column starts with safety_understanding/. The release does not show under which path the forwarder is registered."
+ }
+]

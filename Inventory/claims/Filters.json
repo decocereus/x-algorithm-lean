@@ -1,0 +1,575 @@
+[
+ {
+  "id": "runner",
+  "level": "differential",
+  "theorems": [
+   "XFilters.runner_conserves",
+   "XFilters.survivors_append",
+   "XFilters.gates_commute"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "run_filters"
+   ]
+  },
+  "says": "Filters run in list order. Kept and removed posts together are the input. Two filters that judge posts one at a time can be swapped.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. The loop body runs without its tracing and stats. Conservation is assumed per filter and proved for the published lists elsewhere in the module.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "partition",
+  "level": "differential",
+  "theorems": [
+   "XFilters.partition_perm"
+  ],
+  "sources": {
+   "candidate-pipeline/filter.rs": [
+    "partition"
+   ]
+  },
+  "says": "Splitting by a pure test loses and invents nothing.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Bridge.Filters has the source-level result, which also covers closures with state.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "duplicates",
+  "level": "differential",
+  "theorems": [
+   "XFilters.dedup_keeps_firsts",
+   "XFilters.dedup_unique",
+   "XFilters.dedup_merges_sources"
+  ],
+  "sources": {
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "filter",
+    "deduplicate"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "One post survives per ID, then one per original post. It is the first in the list, and it collects the retrieval sources of the later copies.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Which copy comes first depends on retrieval, which is not covered.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "repost-order",
+  "level": "differential",
+  "theorems": [
+   "XFilters.muted_repost_erases_original",
+   "XFilters.representative_decides"
+  ],
+  "sources": {
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Before scoring, on the Phoenix path: if the first copy of a post fails a later filter that judges posts one at a time, every copy is lost. A muted repost listed ahead of the original is one case.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. The general result assumes the later filter is enabled and ignores retrieval sources. Following uses another duplicate filter. How often this happens is unknown.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "social-graph",
+  "level": "differential",
+  "theorems": [
+   "XFilters.blocked_everywhere",
+   "XFilters.muted_original_author_passes",
+   "XFilters.missing_data_passes"
+  ],
+  "sources": {
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "This filter checks blocks against the poster, the reposted author and the quoted author. It checks mutes against the poster only. Missing data passes.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. This is one filter. The visibility service also drops muted authors and is outside this claim. Whether the lists were loaded is not covered.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "network",
+  "level": "differential",
+  "theorems": [
+   "XFilters.network_default",
+   "XFilters.network_reply"
+  ],
+  "sources": {
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "At the default setting, reposts and replies known to be out of network are removed, and so are replies with no ancestors. States what an out-of-network reply needs when the switch is on.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Whether the network flag is correct is not covered. Unknown status is treated as in network.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "seen",
+  "level": "differential",
+  "theorems": [
+   "XFilters.unseen_exact",
+   "XFilters.bloom_monotone"
+  ],
+  "sources": {
+   "home-mixer/filters/previously_seen_posts_filter.rs": [
+    "filter",
+    "bloom_filters",
+    "exempt_from_cross_account"
+   ]
+  },
+  "says": "With exact filters and no cross-account exemption, a post passes when no related ID is in the seen history. Extra bloom hits can only remove posts.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. The bloom filter is a stand-in, since its crate is not published.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "backup-seen",
+  "level": "differential",
+  "theorems": [
+   "XFilters.backup_filter_inert"
+  ],
+  "sources": {
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "With an empty impression list this filter keeps everything.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. That the pipeline never registers the hydrator for that list is read from source by text.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "served",
+  "level": "differential",
+  "theorems": [
+   "XFilters.served_filter_default"
+  ],
+  "sources": {
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "enable",
+    "filter"
+   ]
+  },
+  "says": "With its default switch the filter runs on every request.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. The theorem covers `enable`. The `filter` body has only the random comparison and the served rule in phoenix_pre_contract.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "muted-words",
+  "level": "differential",
+  "theorems": [
+   "XFilters.prefilter_sound",
+   "XFilters.following_keywords_stricter"
+  ],
+  "sources": {
+   "home-mixer/filters/viewer_muted_keyword_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/following_viewer_muted_keyword_filter.rs": [
+    "filter",
+    "candidate_matches"
+   ]
+  },
+  "says": "A sound prefilter never changes the answer. For a post with text, passing the Following check implies passing the other one.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Tokenizing and matching are stand-ins, since that crate is not published. Soundness of the real prefilter is assumed.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "soft-nsfw",
+  "level": "differential",
+  "theorems": [
+   "XFilters.soft_nsfw_pair",
+   "XFilters.soft_nsfw_scope"
+  ],
+  "sources": {
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "enable",
+    "filter",
+    "is_labeled_soft_nsfw_out_of_network"
+   ],
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "enable",
+    "filter"
+   ]
+  },
+  "says": "Both filters apply one rule, and either switch is enough. Neither runs outside For You or on a topic page.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. The labels come from services that are not covered.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "topics",
+  "level": "differential",
+  "theorems": [
+   "XFilters.topic_run_spec",
+   "XFilters.topics_need_labels",
+   "XFilters.seventh_topic",
+   "XFilters.snoozed_topics",
+   "XFilters.topic_tables"
+  ],
+  "sources": {
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "enable",
+    "filter",
+    "category_ids",
+    "expand",
+    "all_production_topic_ids",
+    "supertopic",
+    "expand_supertopic"
+   ]
+  },
+  "says": "States what a kept post must satisfy on topic and snooze requests. Unlabelled posts are removed when any topic is snoozed. On topic pages they pass only from the seventh requested topic.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. All 119 topics and one unknown ID are compared. TopicFilteringOverrideMap is not claimed. Topic labels are taken as given.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "engagement",
+  "level": "differential",
+  "theorems": [
+   "XFilters.engagement_scope",
+   "XFilters.default_floor",
+   "XFilters.malformed_conditions",
+   "XFilters.zero_views",
+   "XFilters.absent_counts_pass"
+  ],
+  "sources": {
+   "home-mixer/filters/new_user_min_engagement_filter.rs": [
+    "enable",
+    "filter",
+    "resolve_conditions",
+    "satisfies_condition",
+    "raw_metric_value",
+    "engagement_sum"
+   ]
+  },
+  "says": "The floor applies only to posts known to be out of network. Zero views fails every per-view rule except one on views itself. Unknown counts pass. A list with no valid rule turns the check off.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Counts are exact and division is a stand-in for f64. Integer overflow is not modelled.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "holdouts",
+  "level": "differential",
+  "theorems": [
+   "XFilters.bucket_range",
+   "XFilters.holdout_mono",
+   "XFilters.holdouts_nest",
+   "XFilters.fav_percent_cap",
+   "XFilters.fav_percent_mono"
+  ],
+  "sources": {
+   "home-mixer/filters/inventory_holdout_filter.rs": [
+    "enable",
+    "filter",
+    "holdout_bucket",
+    "is_held_out"
+   ],
+   "home-mixer/filters/fav_holdout_filter.rs": [
+    "enable",
+    "filter",
+    "holdout_percent"
+   ]
+  },
+  "says": "Buckets run from 0 to 99. Together the two holdouts remove the larger share, not the sum. The like-based share never exceeds 15 percent and never falls as likes rise.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Nothing is claimed about how evenly the hash spreads posts.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "fair-share",
+  "level": "differential",
+  "theorems": [
+   "XFilters.fair_share_size",
+   "XFilters.quota_rule",
+   "XFilters.quotas_spec",
+   "XFilters.walk_sublist"
+  ],
+  "sources": {
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "filter",
+    "group_by_served_type",
+    "fair_share_counts",
+    "selection_mask"
+   ]
+  },
+  "says": "Keeps exactly the smaller of the budget and the pool. Each source gets its proportional share, rounded down or up, and order is kept.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Counts are naturals, so usize overflow is not modelled. The effect on quality is not covered.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "fair-share-surprise",
+  "level": "model",
+  "theorems": [
+   "XFilters.extra_slot_can_hurt"
+  ],
+  "sources": {
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "fair_share_counts"
+   ]
+  },
+  "says": "Raising a budget from 2,800 to 2,801 can take a slot away from one source.",
+  "gaps": "This exact case is not run by checks/Filters.py. check.py runs it for ForYou."
+ },
+ {
+  "id": "visibility-verdict",
+  "level": "differential",
+  "theorems": [
+   "XFilters.vf_absent_vs_unevaluated"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ]
+  },
+  "says": "A post with no visibility verdict is kept. One marked NotEvaluated is removed.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. How the verdict is computed is not covered.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "conversation",
+  "level": "differential",
+  "theorems": [
+   "XFilters.conversation_contract",
+   "XFilters.nan_and_missing_scores"
+  ],
+  "sources": {
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ]
+  },
+  "says": "One post survives per conversation, and no other post in it has a higher score. A missing score counts as 0, and a NaN score is never replaced.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Scores are exact rationals plus NaN and infinities.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "carousel",
+  "level": "differential",
+  "theorems": [
+   "XFilters.carousel_size",
+   "XFilters.carousel_distinct",
+   "XFilters.carousel_default_keeps",
+   "XFilters.carousel_hides_extras"
+  ],
+  "sources": {
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter",
+    "excluded_safety_labels"
+   ]
+  },
+  "says": "The carousel is empty or holds three to five videos with no shared media. At defaults it takes nothing out of the main list. Carousel-only extras never stay in the main list.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Ranking by carousel score and embedding similarity are arbitrary functions in Lean and simple stand-ins in the run.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "following-duplicates",
+  "level": "differential",
+  "theorems": [
+   "XFilters.following_native_kept",
+   "XFilters.following_reposts",
+   "XFilters.following_repeats_native",
+   "XFilters.following_keeps_original"
+  ],
+  "sources": {
+   "home-mixer/filters/following_retweet_deduplication_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "On Following every native post stays. If the original is absent, one repost of it stays, provided post IDs are distinct.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. A repeated native ID is kept twice. Later visibility drops can still remove the one repost kept. See FilterComposition.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "seed-size",
+  "level": "differential",
+  "theorems": [
+   "XFilters.size_filter_redundant"
+  ],
+  "sources": {
+   "home-mixer/filters/result_size_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "After fair-share allocation the size filter removes nothing.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Holds when allocation is enabled.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "unused-author-filter",
+  "level": "differential",
+  "theorems": [
+   "XFilters.topic_author_unique"
+  ],
+  "sources": {
+   "home-mixer/filters/popular_topics_author_dedup_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "It would keep one popular-topic post per known author.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. No pipeline uses this file.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "feed-ads",
+  "level": "differential",
+  "theorems": [
+   "XFilters.same_author_ads"
+  ],
+  "sources": {
+   "home-mixer/filters/organic_same_author_ad_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Removes an ad exactly when its author appears in the organic posts of the same list.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Later blending is not covered.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "pushed-post",
+  "level": "differential",
+  "theorems": [
+   "XFilters.push_dedup",
+   "XFilters.feed_order_matters"
+  ],
+  "sources": {
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/organic_same_author_ad_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Copies and reposts of the pushed post are removed. Swapping this with the ad filter can change which ads survive.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. The blender adds the pushed post itself, and that is not covered.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "reply-modules",
+  "level": "differential",
+  "theorems": [
+   "XFilters.one_reply_per_root",
+   "XFilters.replies_unique_by_root",
+   "XFilters.module_keeps_others"
+  ],
+  "sources": {
+   "home-mixer/filters/invalid_conversation_module_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "With distinct IDs, at most one reply per conversation root stays, the one with the highest ID. Items that are not posts always stay.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Distinct IDs are assumed.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "served-ads",
+  "level": "differential",
+  "theorems": [
+   "XFilters.ad_adjacent_contract",
+   "XFilters.settle_done"
+  ],
+  "sources": {
+   "home-mixer/filters/ad_adjacent_served_filter.rs": [
+    "filter",
+    "first_served_adjacency",
+    "find_swap_in_candidate"
+   ]
+  },
+  "says": "The loop stops. Afterwards no ad touches an already served post, no post is lost, and only ads are removed.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. Metrics are not modelled.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "defaults",
+  "level": "differential",
+  "theorems": [
+   "XFilters.default_pipeline"
+  ],
+  "sources": {
+   "home-mixer/params/param.rs": [
+    "EnableNewUserMinEngagementFilter",
+    "EnableInventoryHoldout",
+    "EnableFavHoldout"
+   ]
+  },
+  "says": "At published defaults six of the 22 filters before scoring never remove anything.",
+  "gaps": "Agreement with the Rust is tested on finite random requests, not proved. X may serve other switch values. Only three of the switches are named here.",
+  "check": "checks/Filters.py"
+ },
+ {
+  "id": "before-scoring",
+  "level": "model",
+  "theorems": [
+   "XFilters.phoenix_pre_contract",
+   "XFilters.phoenix_pre_unique"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "PhoenixCandidatePipeline"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Every post that reaches scoring passes the enabled rules in `Eligible`, including the 48-hour age limit and subscriptions. No post or original repeats.",
+  "gaps": "The filter bodies and their order are compared with source by checks/Filters.py, but the pipeline as a whole is not run there. The zero-like codivert filter has no theorem of its own. Post timestamps come from a stand-in."
+ },
+ {
+  "id": "after-selection",
+  "level": "model",
+  "theorems": [
+   "XFilters.phoenix_post_contract"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "PhoenixCandidatePipeline"
+   ]
+  },
+  "says": "After the last filters, every post passes the verdicts it carries and no conversation repeats.",
+  "gaps": "A missing verdict passes. See FilterComposition for the stages in between."
+ },
+ {
+  "id": "post-contracts",
+  "level": "model",
+  "theorems": [
+   "XFilters.scored_posts_contract",
+   "XFilters.phoenix_scores_contract",
+   "XFilters.eligible_settled"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "PhoenixCandidatePipeline"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_scores_pipeline.rs": [
+    "PhoenixScoresPipeline"
+   ]
+  },
+  "says": "If scoring, selection and late hydration only reorder, drop or annotate posts, the filters' guarantees reach the final list. The fields they may change include the video-open prediction that PhoenixScorer replaces.",
+  "gaps": "The condition on `mid` is assumed here. FilterComposition.phoenix_mid_selects and phoenix_scores_mid_selects prove it for a hand-written model of the published stages."
+ },
+ {
+  "id": "feeds",
+  "level": "model",
+  "theorems": [
+   "XFilters.for_you_feed",
+   "XFilters.ranked_following_feed",
+   "XFilters.following_feed"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "ForYouCandidatePipeline"
+   ],
+   "home-mixer/candidate_pipeline/ranked_following_candidate_pipeline.rs": [
+    "RankedFollowingCandidatePipeline"
+   ],
+   "home-mixer/candidate_pipeline/following_candidate_pipeline.rs": [
+    "FollowingCandidatePipeline"
+   ]
+  },
+  "says": "If the blender returns only items it was given or declared additions, the feed filters' guarantees reach the final list.",
+  "gaps": "The blender condition `mid` is assumed, not proved. Filter order is compared with source."
+ }
+]

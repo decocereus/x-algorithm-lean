@@ -1,0 +1,36 @@
+[
+ {
+  "id": "cold-start-none",
+  "level": "source",
+  "theorems": [
+   "Bridge.cold_eq"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "apply_cold_start_decisions"
+   ]
+  },
+  "says": "Changes no score when no post has a cold-start rank.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Says nothing about pools with a cold-start post."
+ },
+ {
+  "id": "value-scores",
+  "level": "source",
+  "theorems": [
+   "Bridge.bonus_eq",
+   "Bridge.class_eq",
+   "Bridge.adjusted_eq",
+   "Bridge.scores_eq"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "add_exploration_bonus",
+    "class_factor_score",
+    "compute_value_scores_with_adjustment",
+    "compute_value_scores"
+   ]
+  },
+  "says": "Each final score is the cached or fresh base score with its exploration bonus, times author diversity, times the network weight. The helper form holds for any adjustment that keeps the list length.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Record fields are checked against the parsed struct declarations in Bridge/ValueTypes.lean. Covers additive mode, multipliers after the offset, author diversity on and no class factors, which are the defaults. compute_value_scores also needs no cold-start post. Same limits as author-rank."
+ }
+]

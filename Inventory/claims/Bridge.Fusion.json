@@ -1,0 +1,37 @@
+[
+ {
+  "id": "fuse",
+  "level": "source",
+  "theorems": [
+   "Bridge.fuse_eq",
+   "Bridge.base_source"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "fuse_heads"
+   ]
+  },
+  "says": "In additive mode fuse_heads is the offset weighted sum. With the published defaults and exact numbers it is ForYou.base.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Record fields are checked against the parsed struct declarations in Bridge/ValueTypes.lean. Exact rationals replace f64, so rounding, overflow and NaN are not covered. Multiplicative mode is not covered: any meaning of it satisfies the theorem."
+ },
+ {
+  "id": "multipliers",
+  "level": "source",
+  "theorems": [
+   "Bridge.diversity_eq",
+   "Bridge.diversity_source",
+   "Bridge.oon_eq",
+   "Bridge.multiplier_eq",
+   "Bridge.adjusted_source"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "diversity_multiplier",
+    "oon_applies",
+    "apply"
+   ]
+  },
+  "says": "The diversity factor, the network-weight test and their product equal ForYou.diversity, ForYou.network's test and ForYou.adjusted.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Record fields are checked against the parsed struct declarations in Bridge/ValueTypes.lean. Exact rationals replace f64, so rounding, overflow and NaN are not covered. The network weight is an input."
+ }
+]

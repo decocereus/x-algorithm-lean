@@ -1,0 +1,145 @@
+[
+ {
+  "id": "scoring-context",
+  "level": "differential",
+  "check": "checks/ScoringInputs.py",
+  "theorems": [
+   "ScoringInputs.class_factors_run",
+   "ScoringInputs.context_run"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "class_factors",
+    "scoring_context",
+    "NEW_USER_MIN_FOLLOWING"
+   ],
+   "xai-value-model/inputs.rs": [
+    "new",
+    "default"
+   ]
+  },
+  "says": "The parsed scoring_context returns Scoring.scoringContext for every request and parameter table: the topic weight, the new-user weight, or the general weight with its class factors. ClassFactors::new and class_factors are read for any three numbers, NaN included.",
+  "gaps": "Relies on the Rust meaning in ScoringInputProof/Semantics.lean, which is compared with rustc on samples and not proved against it. Some of this text is refused by Bridge.parseItem and read by ScoringInputs.readItem, so it is not claimed at source level. snowflake_creation_ms is a hypothesis here. The time used must be from 1970 on and fit in i64. Without a viewer the clock is an input. Params is a table, and how feature switches fill it is not covered. RankRequest is generated code that is not in the release, so its fields are those the function reads."
+ },
+ {
+  "id": "candidate-record",
+  "level": "source",
+  "theorems": [
+   "ScoringInputs.candidate_run",
+   "ScoringInputs.exclude_run"
+  ],
+  "sources": {
+   "xai-value-model/proto.rs": [
+    "from",
+    "from_rank_candidate"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "exclude_ineligible_heads"
+   ]
+  },
+  "says": "For any post, the parsed from_rank_candidate builds Scoring.candInput and the parsed exclude_ineligible_heads clears exactly the heads that a decoded payload marks. An empty or undecodable payload clears nothing.",
+  "gaps": "Relies on the Rust meaning in ScoringInputProof/Semantics.lean, which is compared with rustc on samples and not proved against it. CandidatePayload::decode is any result or an error. RankCandidate and CandidatePayload are generated code that is not in the release. The loop over all posts is in pool-loops."
+ },
+ {
+  "id": "author-bonuses",
+  "level": "differential",
+  "check": "checks/ScoringInputs.py",
+  "theorems": [
+   "ScoringInputs.bonuses_run"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "set_author_exploration_bonuses"
+   ]
+  },
+  "says": "The parsed set_author_exploration_bonuses gives every post the bonus of its author, and zero for a bonus that is not finite. The hash map only saves lookups.",
+  "gaps": "Relies on the Rust meaning in ScoringInputProof/Semantics.lean, which is compared with rustc on samples and not proved against it. Some of this text is refused by Bridge.parseItem and read by ScoringInputs.readItem, so it is not claimed at source level. AuthorRulesEvaluator::get is any function from author to number. A mutable argument is modelled as copied in and out. The hash map is a list of entries."
+ },
+ {
+  "id": "fallback-and-served",
+  "level": "source",
+  "theorems": [
+   "ScoringInputs.compute_run",
+   "ScoringInputs.served_run"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "compute"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "served_pre_dpp_scores"
+   ]
+  },
+  "says": "Whatever compute_or_fallback returns, the parsed compute gives nothing when the value model is off or fails, and otherwise passes the output on. The parsed served_pre_dpp_scores then takes the value-model scores, or the scores in the request if there is no output.",
+  "gaps": "Relies on the Rust meaning in ScoringInputProof/Semantics.lean, which is compared with rustc on samples and not proved against it. compute_or_fallback is a parameter here. Metrics and logs are taken to have no effect. rank, which calls both, and the stages after them are not covered."
+ },
+ {
+  "id": "pool-loops",
+  "level": "differential",
+  "check": "checks/ScoringInputs.py",
+  "theorems": [
+   "ScoringInputs.snowflake_run",
+   "ScoringInputs.candidates_run",
+   "ScoringInputs.centering_run",
+   "ScoringInputs.user_video_run"
+  ],
+  "sources": {
+   "vm-ranker/ranking_config.rs": [
+    "snowflake_creation_ms"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "candidate_inputs"
+   ],
+   "xai-value-model/scoring.rs": [
+    "set_future_time_5m_centered_secs",
+    "set_user_video_continuation"
+   ]
+  },
+  "says": "The exact text of these four functions, run for a pool of any size, gives Scoring.snowflakeMs, Scoring.candInput for each post in order, Scoring.setFutureCentered and Scoring.setUserVideoContinuation. The evaluator gave the bits of rustc on the sampled cases.",
+  "gaps": "Relies on the Rust meaning in ScoringInputProof/Semantics.lean, which is compared with rustc on samples and not proved against it. Some of this text is refused by Bridge.parseItem and read by ScoringInputs.readItem, so it is not claimed at source level. Centring needs fewer than 2^32 posts. The samples are synthetic and come from one platform."
+ },
+ {
+  "id": "value-model-entry",
+  "level": "differential",
+  "check": "checks/ScoringInputs.py",
+  "theorems": [
+   "ScoringInputs.entry_run",
+   "ScoringInputs.entry_missing",
+   "ScoringInputs.entry_model"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "compute_or_fallback",
+    "compute",
+    "scoring_context",
+    "candidate_inputs",
+    "set_author_exploration_bonuses"
+   ]
+  },
+  "says": "The exact text of compute and compute_or_fallback hands the scorer Scoring.scoringContext and Scoring.vmInputs, chooses between cached, raw and debiased scores, and gives nothing without parameters. This holds for any weights, scorer, author rules, clock and list returned by debias. With the scorer, top_heads and recenter of Scoring.lean, the result is Scoring.vmCompute.",
+  "gaps": "Relies on the Rust meaning in ScoringInputProof/Semantics.lean, which is compared with rustc on samples and not proved against it. Some of this text is refused by Bridge.parseItem and read by ScoringInputs.readItem, so it is not claimed at source level. weights_from_params, compute_value_scores and top_heads are hypotheses of entry_run, and debias::recenter is an arbitrary returned list. entry_model assumes that debias returns Scoring.recenter. debias.rs, metrics, the random draw and the async caller are not covered. Fewer than 2^32 posts."
+ },
+ {
+  "id": "request-to-value",
+  "level": "differential",
+  "check": "checks/ScoringInputs.py",
+  "theorems": [
+   "ScoringInputs.published_run",
+   "ScoringInputs.published_near",
+   "ScoringInputs.published_value",
+   "ScoringInputs.published_demo"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "compute",
+    "compute_or_fallback",
+    "weights_from_params"
+   ],
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores"
+   ]
+  },
+  "says": "At the declared defaults on f64, the parsed entry with the parsed weights and the parsed scorer gives each post of a request a finite score within 2^-36 of ForYou.value, in its order if all values are more than 2^-35 apart. published_demo is a request that meets every condition. The rustc scores of sampled requests that meet them satisfied the bound and the order.",
+  "gaps": "Relies on the Rust meaning in ScoringInputProof/Semantics.lean, which is compared with rustc on samples and not proved against it. Some of this text is refused by Bridge.parseItem and read by ScoringInputs.readItem, so it is not claimed at source level. The scorer and weights also rely on Bridge/Semantics.lean. published_value needs no topic, zero author bonuses, distinct post IDs, mutual follows in network, and that debias returns nothing or every post has a cached score. UserDebiasEnabled defaults to true, so the last is a real restriction. It assumes powf(0.5, k) within 2^-52, the input limits of ScoreBounds.lean, sums away from zero, gaps between base scores where the order matters, and fewer than 128 posts per author. Declared defaults are not deployed values, and the ranker's value model runs only with config sync. Negativity demotion, dedup, critic and DPP come later and are not covered. How often requests meet the conditions is not known."
+ }
+]

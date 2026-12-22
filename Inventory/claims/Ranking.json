@@ -1,0 +1,187 @@
+[
+ {
+  "id": "weighted-score",
+  "level": "differential",
+  "theorems": [
+   "ForYou.reply_gain",
+   "ForYou.like_gain",
+   "ForYou.link_gain",
+   "ForYou.open_gain",
+   "ForYou.profile_gain",
+   "ForYou.completion_neutral",
+   "ForYou.negative_tradeoff",
+   "ForYou.more_likes_lower_score",
+   "ForYou.like_interest_delta",
+   "ForYou.copy_vs_reply",
+   "ForYou.masked_reply",
+   "ForYou.offset_order",
+   "ForYou.cached",
+   "ForYou.mutual_scope",
+   "ForYou.centered_gap"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "fuse_heads",
+    "compute_weighted_score",
+    "weighted_terms",
+    "offset_score",
+    "compute_value_scores"
+   ],
+   "xai-value-model/weights.rs": [
+    "ValueModelWeights"
+   ],
+   "xai-value-model/inputs.rs": [
+    "CandidateScoringInputs"
+   ]
+  },
+  "says": "Marginal effects and order in the weighted score at published weights. check.py compares the original Rust arithmetic with the Lean model on fixed and random pools.",
+  "gaps": "Exact rationals, not f64. Weighted mode only. No perturbation, class factors, exploration bonus or debias, although debias is on by default. Video thresholds are fixed by the fixtures.",
+  "check": "check.py"
+ },
+ {
+  "id": "published-weights",
+  "level": "model",
+  "theorems": [
+   "ForYou.reply_gain",
+   "ForYou.like_gain",
+   "ForYou.link_gain",
+   "ForYou.open_gain",
+   "ForYou.profile_gain"
+  ],
+  "sources": {
+   "vm-ranker/params.rs": [
+    "FavoriteWeight",
+    "ReplyWeight",
+    "ReportWeight",
+    "OonWeightFactor"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "weights_from_params"
+   ]
+  },
+  "says": "Head weights at published defaults. check.py reads the defaults and the head-to-parameter map from source text.",
+  "gaps": "weights_from_params is read, not run. Parameters other than head weights and the out-of-network factor are not covered."
+ },
+ {
+  "id": "multipliers",
+  "level": "differential",
+  "theorems": [
+   "ForYou.first_three",
+   "ForYou.decay",
+   "ForYou.discovery_break_even",
+   "ForYou.different_author_can_win",
+   "ForYou.lift_bound",
+   "ForYou.pool_order"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "diversity_multiplier",
+    "author_pool_counts",
+    "post_fusion_multipliers",
+    "apply_cold_start_decisions"
+   ]
+  },
+  "says": "Author diversity, network factor and lift at published defaults, within the same Rust comparison.",
+  "gaps": "The lift target is an input, compared only when it is the pool maximum. Class factors, pre-offset mode, topic requests and new-user network weights are not modelled.",
+  "check": "check.py"
+ },
+ {
+  "id": "cold-start-gates",
+  "level": "model",
+  "theorems": [
+   "ForYou.cold_limits",
+   "ForYou.cold_boundary"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "AuthorColdStart"
+   ]
+  },
+  "says": "Selected eligibility gates.",
+  "gaps": "Hand-translated. Several gates are opaque Booleans. Candidate choice and lift rank are not modelled."
+ },
+ {
+  "id": "network-eligibility",
+  "level": "model",
+  "theorems": [
+   "ForYou.discovery_default",
+   "ForYou.missing_ancestors",
+   "ForYou.reply_exception"
+  ],
+  "sources": {
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Which posts survive OONRetweetReplyFilter when network status is known.",
+  "gaps": "Hand-translated. Unknown network status is not modelled."
+ },
+ {
+  "id": "dedup-dpp-fragments",
+  "level": "model",
+  "theorems": [
+   "ForYou.shared_id",
+   "ForYou.dpp_contrast"
+  ],
+  "sources": {
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ],
+   "vm-ranker/dpp.rs": [
+    "greedy_dpp"
+   ]
+  },
+  "says": "One collision fact and the first DPP residual for two items.",
+  "gaps": "Fragments only. Neither the dedup loop, media and MD5 keys, nor the DPP algorithm is modelled."
+ },
+ {
+  "id": "isolation-retrieval-fragments",
+  "level": "model",
+  "theorems": [
+   "ForYou.isolated",
+   "ForYou.audience_reversal"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_attention.py": [
+    "PallasRankerAttention"
+   ],
+   "phoenix/xrex/models/recsys_two_tower_model.py": [
+    "score_over_slots"
+   ]
+  },
+  "says": "A mask definition and a dot-product example.",
+  "gaps": "Toy statements. No model code, mask construction, normalisation or numerical kernel is modelled."
+ },
+ {
+  "id": "simple-feed",
+  "level": "model",
+  "theorems": [
+   "ForYou.must_qualify",
+   "ForYou.hard_gates",
+   "ForYou.one_per_conversation",
+   "ForYou.organic_limit",
+   "ForYou.conversation_tie",
+   "ForYou.served_overlap",
+   "ForYou.convos_subset"
+  ],
+  "sources": {
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Safety properties of a simplified feed: eligibility, one post per conversation, at most 50.",
+  "gaps": "Hand-translated. Conversation dedup assumes sorted scores. Most filters are one Boolean. Carousel extras and the 35-post cut are absent."
+ }
+]

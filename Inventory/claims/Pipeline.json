@@ -1,0 +1,65 @@
+[
+ {
+  "id": "fair-share",
+  "level": "differential",
+  "theorems": [
+   "ForYou.allocation_fits",
+   "ForYou.extra_slot_loss",
+   "ForYou.published_budget_loss",
+   "ForYou.source_monotonicity_fails"
+  ],
+  "sources": {
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "fair_share_counts",
+    "selection_mask"
+   ]
+  },
+  "says": "Quota allocation, with 18,954 small cases compared against the original Rust function.",
+  "gaps": "Natural numbers, not usize or its overflow. No general proof that the allocation spends the budget exactly.",
+  "check": "check.py"
+ },
+ {
+  "id": "repost-loss",
+  "level": "differential",
+  "theorems": [
+   "ForYou.repost_order_matters",
+   "ForYou.lost_before_scoring",
+   "ForYou.firstOnly_subset"
+  ],
+  "sources": {
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "deduplicate"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "A muted repost listed first removes the original. The three input orders are run through the original Rust filters.",
+  "gaps": "Three fixed pools. repost_order_matters and the Rust assertions state the same survivors, so the Lean model is not run on wider inputs. Merged retrieval sources and the block checks are not modelled.",
+  "check": "check.py"
+ },
+ {
+  "id": "organic-contract",
+  "level": "model",
+  "theorems": [
+   "ForYou.organic_contract",
+   "ForYou.eligible_subset"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "PhoenixCandidatePipeline"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ]
+  },
+  "says": "Every returned post came from a source and passed the modelled checks, with unique conversations and bounded length.",
+  "gaps": "Hand-composed and not proved equal to the wired pipeline. Debias, content dedup and DPP are on by default and absent, as are hydration, error paths, visibility rules and blending."
+ }
+]

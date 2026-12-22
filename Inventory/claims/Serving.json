@@ -1,0 +1,221 @@
+[
+ {
+  "id": "id-hash",
+  "level": "differential",
+  "theorems": [
+   "Serving.hash_matches_training",
+   "Serving.hash_range",
+   "Serving.hash_zero_iff",
+   "Serving.tables_disjoint",
+   "Serving.published_hash_overflows"
+  ],
+  "sources": {
+   "phoenix/crates/common/xai-recsys/src/model_config.rs": [
+    "hash_user_id",
+    "hash_item_id",
+    "hash_author_id"
+   ],
+   "phoenix/xrex/models/recsys_embedding.py": [
+    "_hash_ids_batch",
+    "get_user_hash",
+    "get_item_hash",
+    "get_author_hash"
+   ]
+  },
+  "says": "The Rust server and the Python trainer map an ID to the same embedding row. Row 0 means no ID. User, post and author rows do not overlap.",
+  "gaps": "Needs a positive modulus, tables of at least 2 rows, offsets below 2^31 and a post hash that fits the post table. The server's rule for an empty user table and the IP hash are not modelled. Wrapping is assumed for the release build. Python ran with a stand-in for int64 unless --engine is used.",
+  "check": "checks/Serving.py"
+ },
+ {
+  "id": "history-packing",
+  "level": "differential",
+  "theorems": [
+   "Serving.protoHistory_eq",
+   "Serving.columnar_eq_proto",
+   "Serving.missing_column_empties",
+   "Serving.history_eq",
+   "Serving.viewer_agrees",
+   "Serving.later_batches_lost",
+   "Serving.empty_stream_hides_sequence"
+  ],
+  "sources": {
+   "phoenix/crates/common/xai-recsys/src/util.rs": [
+    "compute_for_item",
+    "compute_from_columnar_bytes",
+    "typed_column",
+    "stamp_semantic_ids"
+   ],
+   "phoenix/crates/serving/xai-recsys-engine/src/python.rs": [
+    "handle_request",
+    "predict_next_actions_inner"
+   ]
+  },
+  "says": "Protobuf and Arrow histories with the same IDs fill the same slots with the same hashes. States which format wins, when the server falls back, and that only the first Arrow batch is read.",
+  "gaps": "Covers IDs, hashes, semantic IDs and product surface. Actions, dwell time, timestamps, counts, author labels and null columns are not compared. Reply features added afterwards are not modelled. The no-rows branch is shortened to the fields compared.",
+  "check": "checks/Serving.py"
+ },
+ {
+  "id": "candidate-slots",
+  "level": "differential",
+  "theorems": [
+   "Serving.candidateRow_eq",
+   "Serving.candidateRow_slot",
+   "Serving.unused_slot_is_zero",
+   "Serving.query_reaches"
+  ],
+  "sources": {
+   "phoenix/crates/common/xai-recsys/src/util.rs": [
+    "new_with_candidates",
+    "num_real_candidates",
+    "repeat_query_into"
+   ]
+  },
+  "says": "Candidate j goes to slot j, extra candidates are cut and empty slots are zero. The search query reaches a candidate only if no earlier candidate has ID 0.",
+  "gaps": "Ad fields, context features and media embeddings are not compared.",
+  "check": "checks/Serving.py"
+ },
+ {
+  "id": "batch-rows",
+  "level": "differential",
+  "theorems": [
+   "Serving.copyRows_eq",
+   "Serving.selectBucket_fits",
+   "Serving.shard_row",
+   "Serving.shard_request_row",
+   "Serving.empty_shard_keeps_old"
+  ],
+  "sources": {
+   "phoenix/crates/serving/xai-recsys-engine/src/python.rs": [
+    "compute_batch_inputs_rust_quick"
+   ],
+   "phoenix/xrex/inference/model_runner.py": [
+    "select_bucket"
+   ]
+  },
+  "says": "Request i fills row i of every batch array, including the split media rows. Rows without a request keep old data.",
+  "gaps": "Ranking only. Every request is assumed to have an input buffer. rayon ran sequentially, and numpy bindings and device transfer did not run.",
+  "check": "checks/Serving.py"
+ },
+ {
+  "id": "reply-identity",
+  "level": "differential",
+  "theorems": [
+   "Serving.serve_eq",
+   "Serving.batch_eq_alone",
+   "Serving.reply_entry",
+   "Serving.candidate_keeps_its_output",
+   "Serving.requested_actions"
+  ],
+  "sources": {
+   "phoenix/crates/serving/xai-recsys-engine/src/python.rs": [
+    "reply"
+   ]
+  },
+  "says": "Reply i names request i's user, and entry j is candidate j with output slot j. Batch mates do not change a reply.",
+  "gaps": "Assumes the network maps each batch row on its own. The check covers the reply loop, not the network. Home Mixer's code that reads the reply is not in the release.",
+  "check": "checks/Serving.py"
+ },
+ {
+  "id": "stale-requests",
+  "level": "differential",
+  "theorems": [
+   "Serving.kept_until_deadline",
+   "Serving.drain_answers_each"
+  ],
+  "sources": {
+   "phoenix/crates/serving/xai-recsys-engine/src/request_queue.rs": [
+    "is_expired",
+    "dequeue"
+   ]
+  },
+  "says": "Expired requests get an error, and the rest keep their order and their own scores.",
+  "gaps": "Only the final filter of dequeue ran, with a stand-in clock. Channels, locks, waiting, admission limits and cancellation are not modelled.",
+  "check": "checks/Serving.py"
+ },
+ {
+  "id": "embedding-rows",
+  "level": "differential",
+  "theorems": [
+   "Serving.chunks_flatten",
+   "Serving.gather_eq"
+  ],
+  "sources": {
+   "phoenix/crates/serving/xai-recsys-engine/src/emb_table.rs": [
+    "embedding_gather_into",
+    "copy_rows"
+   ]
+  },
+  "says": "Output k is the table row at index k, however the work is split. An index past the table silently reads row 0.",
+  "gaps": "Runs the copy routine for the machine's own processor. Threads ran sequentially. That the table equals the checkpoint is not checked.",
+  "check": "checks/Serving.py"
+ },
+ {
+  "id": "embedding-slices",
+  "level": "model",
+  "theorems": [
+   "Serving.candidate_embedding"
+  ],
+  "sources": {
+   "phoenix/xrex/inference/h2d.py": [
+    "lookup_h2d_embeddings"
+   ],
+   "phoenix/xrex/inference/model_runner.py": [
+    "_build_and_register_forward_jit"
+   ]
+  },
+  "says": "Candidate j's post embedding is the table row at candidate j's own hash.",
+  "gaps": "The check evaluates X's slice bounds against X's join order on random sizes, but does not compare them with Lean."
+ },
+ {
+  "id": "packed-users",
+  "level": "differential",
+  "theorems": [
+   "Serving.histLen_spec",
+   "Serving.cu_spec",
+   "Serving.packed_slots_distinct"
+  ],
+  "sources": {
+   "phoenix/xrex/data/recsys/sequence_packing.py": [
+    "pack_batch"
+   ]
+  },
+  "says": "When several users share a row, padding fills whole blocks, the row never outgrows its length and no two candidates share a token.",
+  "gaps": "Only the serving call with no length distribution. pack_batch ran on a small stand-in for numpy unless --engine is used. Compact layouts are not covered.",
+  "check": "checks/Serving.py"
+ },
+ {
+  "id": "request-boundary",
+  "level": "model",
+  "theorems": [
+   "Serving.tokenMask_eq",
+   "Serving.quickstart_request_boundary",
+   "Serving.boundary_reached"
+  ],
+  "sources": {
+   "phoenix/crates/common/xai-recsys/src/util.rs": [
+    "compute_for_item",
+    "compute_from_columnar_bytes"
+   ]
+  },
+  "says": "With 128 history slots and 16 candidates, a candidate reads another one exactly when 127 of the last 128 events have both IDs, in either format.",
+  "gaps": "Uses Phoenix.lean for the attention kernel and needs nonzero candidate IDs. The mask function was read from recsys_model.py and is not compared here. Says nothing about how X runs production."
+ },
+ {
+  "id": "demo-probability",
+  "level": "differential",
+  "theorems": [
+   "Serving.demo_understates"
+  ],
+  "sources": {
+   "phoenix/reference/retrieve_then_rank.py": [
+    "main"
+   ],
+   "phoenix/xrex/inference/model_runner.py": [
+    "_build_and_register_forward_jit"
+   ]
+  },
+  "says": "The demo applies a sigmoid to log-probabilities, so its printed P(fav) is p/(1+p). The order of candidates is unchanged.",
+  "gaps": "Compared at 40 probabilities. Exact rationals, not float32. The demo and server did not run.",
+  "check": "checks/Serving.py"
+ }
+]

@@ -1,0 +1,563 @@
+[
+ {
+  "id": "reputation-step",
+  "level": "model",
+  "theorems": [
+   "Labels.mass_flow",
+   "Labels.step_total",
+   "Labels.step_conserves",
+   "Labels.step_leaks",
+   "Labels.step_nonneg",
+   "Labels.blend_total",
+   "Labels.leak_example",
+   "Labels.graph_closed",
+   "Labels.near_zero_emits_nothing",
+   "Labels.reputation_conserves"
+  ],
+  "sources": {
+   "user-cred-v2/UserCredV2App.scala": [
+    "computeTeleportWeights",
+    "getPageRankGraph",
+    "doPageRank"
+   ]
+  },
+  "says": "One PageRank step keeps total mass 1 when all teleport weight is on graph nodes, and loses an exact amount otherwise.",
+  "gaps": "Exact rationals, not doubles. Read by hand, not executed. Scalding joins are list operations. Input readers and the previous-mass join are not modelled."
+ },
+ {
+  "id": "reputation-run",
+  "level": "model",
+  "theorems": [
+   "Labels.normalize_total",
+   "Labels.normalize_ids",
+   "Labels.iteration_bound",
+   "Labels.iteration_stop"
+  ],
+  "sources": {
+   "user-cred-v2/UserCredV2App.scala": [
+    "runPageRank",
+    "getNormalizedUserMassPipe"
+   ]
+  },
+  "says": "The loop stops within the iteration limit and normalising a positive total gives 1.",
+  "gaps": "Exact rationals, not doubles. Read by hand, not executed. The L1 change per iteration is an input."
+ },
+ {
+  "id": "reputation-release",
+  "level": "model",
+  "theorems": [
+   "Labels.cred_range",
+   "Labels.cred_monotone",
+   "Labels.publish_requires",
+   "Labels.skip_gate_publishes",
+   "Labels.leak_is_gated"
+  ],
+  "sources": {
+   "user-cred-v2/UserCredV2.scala": [
+    "fromMass"
+   ],
+   "user-cred-v2/SnapshotSafeguard.scala": [
+    "evaluate",
+    "relativeCheck"
+   ],
+   "user-cred-v2/UserCredV2App.scala": [
+    "gateAndPublish"
+   ]
+  },
+  "says": "Scores stay in 0 to 100 and rise with mass. Publishing needs total mass inside the bounds unless the gate is skipped.",
+  "gaps": "The log is any monotone function. Metrics and writes are inputs."
+ },
+ {
+  "id": "account-labels",
+  "level": "model",
+  "theorems": [
+   "Labels.matching_le_window",
+   "Labels.minimum_above_window",
+   "Labels.published_default_inert",
+   "Labels.three_of_five",
+   "Labels.window_prefix",
+   "Labels.counted_posts_match",
+   "Labels.one_invalid_rule_disables_all",
+   "Labels.account_label_sound",
+   "Labels.account_labels_distinct",
+   "Labels.scan_bounded"
+  ],
+  "sources": {
+   "safety-label-user-agg/postToUserLabelRules.strato": [
+    "triggeredRules",
+    "isExcluded",
+    "isValidPostLabelCount",
+    "isValidRule",
+    "validRules",
+    "matchesPostLabelCount",
+    "matchesRule",
+    "matchingOutputs",
+    "defaultRulesJson"
+   ]
+  },
+  "says": "Account labels come only from enabled, matched, non-excluded rules. The published possibly_nsfw_account default can never match.",
+  "gaps": "Read by hand. The live rules come from an unpublished feature switch. Some validator checks are omitted. They only reject more rules."
+ },
+ {
+  "id": "ledger-probe",
+  "level": "model",
+  "theorems": [
+   "Labels.probe_active",
+   "Labels.suspend_hold_always_returned",
+   "Labels.retryable_iff_unavailable"
+  ],
+  "sources": {
+   "abuse-ledger-service/src/sql.rs": [
+    "PROBE_SQL"
+   ],
+   "abuse-ledger-service/src/codes.rs": [
+    "status",
+    "retryable"
+   ]
+  },
+  "says": "The hold lookup returns only active holds, and always includes active suspend holds.",
+  "gaps": "SQL semantics are transcribed. No database, pool or retry code."
+ },
+ {
+  "id": "ledger-budget",
+  "level": "differential",
+  "theorems": [
+   "Labels.budget_bounded"
+  ],
+  "sources": {
+   "abuse-ledger-service/src/api.rs": [
+    "budget"
+   ]
+  },
+  "says": "The query time budget is bounded by the statement timeout plus slack.",
+  "gaps": "Milliseconds as unbounded naturals.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "enforcement-decision",
+  "level": "model",
+  "theorems": [
+   "Labels.act_requires_no_stop",
+   "Labels.stop_always_skips",
+   "Labels.error_never_acts",
+   "Labels.first_match_wins",
+   "Labels.reachable_complete"
+  ],
+  "sources": {
+   "abuse-enforcement-service/service-lib/src/rules.rs": [
+    "decide_with_id",
+    "decide_by_rules",
+    "reachable_decisions"
+   ]
+  },
+  "says": "An action needs every pre-check to pass and a matching rule. Errors never act.",
+  "gaps": "Rule conditions are abstract predicates. CEL, the YAML rules and the pre-check inputs are not modelled."
+ },
+ {
+  "id": "enforcement-fencing",
+  "level": "differential",
+  "theorems": [
+   "Labels.stronger_action_proceeds",
+   "Labels.cse_absorbs",
+   "Labels.weaker_write_fenced",
+   "Labels.owner_not_fenced"
+  ],
+  "sources": {
+   "abuse-enforcement-service/service-lib/src/dedup_cache.rs": [
+    "is_duplicate",
+    "carried_class",
+    "fences_write"
+   ]
+  },
+  "says": "A stronger action is never a duplicate, and a weaker write cannot replace a stronger outcome.",
+  "gaps": "The entry decoder is a stand-in. The store protocol and races are not modelled.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "enforcement-window",
+  "level": "differential",
+  "theorems": [
+   "Labels.rolling_is_rise",
+   "Labels.rolling_monotone",
+   "Labels.window_vectors"
+  ],
+  "sources": {
+   "abuse-enforcement-service/service-lib/src/sliding_window.rs": [
+    "window_usage",
+    "rolling"
+   ]
+  },
+  "says": "Window use equals the rise since the oldest bucket.",
+  "gaps": "Unbounded integers. Bucket reads and cache refresh are not modelled.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "overturn-holds",
+  "level": "model",
+  "theorems": [
+   "Labels.longest_spec",
+   "Labels.shadow_changes_nothing",
+   "Labels.hold_skip_reason",
+   "Labels.stripped_labels_held",
+   "Labels.lookup_error",
+   "Labels.stale_result_ignored",
+   "Labels.breaker_opens_at_threshold",
+   "Labels.trial_failure_reopens"
+  ],
+  "sources": {
+   "abuse-enforcement-service/service-lib/src/overturn_hold.rs": [
+    "hold_applies",
+    "longest",
+    "suspend_verdict",
+    "label_hold",
+    "breaker_after_probe"
+   ]
+  },
+  "says": "Shadow mode changes nothing, withheld actions have a returned hold, and stale breaker results are ignored.",
+  "gaps": "Read by hand. Backoff, the single trial slot, caching and async order are left out."
+ },
+ {
+  "id": "action-levels",
+  "level": "model",
+  "theorems": [
+   "Labels.live_requires"
+  ],
+  "sources": {
+   "abuse-enforcement-service/service-lib/src/action_control/levels.rs": [
+    "resolve_rows"
+   ]
+  },
+  "says": "A row acts only if all eight listed conditions hold.",
+  "gaps": "Read by hand. Rollout and evidence checks are inputs."
+ },
+ {
+  "id": "carried-labels",
+  "level": "differential",
+  "theorems": [
+   "Labels.kept_unless_lasting",
+   "Labels.other_specs_untouched",
+   "Labels.dropped_label_outlasts"
+  ],
+  "sources": {
+   "abuse-enforcement-service/service-lib/src/post_labels.rs": [
+    "drop_carried"
+   ]
+  },
+  "says": "A post label is skipped only if the existing one lasts at least as long.",
+  "gaps": "No overflow or saturation. The returned list of dropped names is not compared.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "bdsm-decision",
+  "level": "differential",
+  "theorems": [
+   "Labels.enforcement_needs_actions",
+   "Labels.enforced_or_skipped",
+   "Labels.reply_branch_ignores_age"
+  ],
+  "sources": {
+   "bdsm/runtime/score_results_sink_focal.py": [
+    "_decide_hard_enforcement"
+   ]
+  },
+  "says": "Enforcement needs the minimum action count, and the reply branch does not use the account-age check.",
+  "gaps": "Scores in hundredths. Counters, label strings and store lookups are stand-ins.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "bdsm-lanes",
+  "level": "model",
+  "theorems": [
+   "Labels.lanes_exclusive"
+  ],
+  "sources": {
+   "bdsm/runtime/score_results_sink_focal.py": [
+    "_cusp_lane",
+    "_paused_head_lane",
+    "_spam_bounce_lane"
+   ]
+  },
+  "says": "Later review lanes do not run after enforcement or a cusp match.",
+  "gaps": "Read by hand. Sampling and cooldown claims are inputs."
+ },
+ {
+  "id": "bdsm-labels",
+  "level": "differential",
+  "theorems": [
+   "Labels.unlabelled_is_legitimate",
+   "Labels.unknown_labels_all_negative"
+  ],
+  "sources": {
+   "bdsm/runtime/labels.py": [
+    "labels_to_vectors"
+   ]
+  },
+  "says": "No labels means LegitimateUser. Only unknown labels means no positive head.",
+  "gaps": "numpy arrays are replaced by lists. The mask is not modelled.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "agatha-labels",
+  "level": "model",
+  "theorems": [
+   "Labels.rate_range",
+   "Labels.rate_no_data",
+   "Labels.rate_monotone",
+   "Labels.rate_antitone",
+   "Labels.cap_bounds_total",
+   "Labels.training_classes_disjoint",
+   "Labels.positive_multiplicity",
+   "Labels.correction_between",
+   "Labels.rounding_can_empty_the_cutoff",
+   "Labels.exact_scores_reach_cutoff",
+   "Labels.rank_hits_one_interval"
+  ],
+  "sources": {
+   "agatha/scalding/labels/LabelUtil.scala": [
+    "capFeatureSum",
+    "createPositiveNegativeLabelsFromActiveUsers"
+   ],
+   "agatha/scalding/labels/rate_based_labels/RateBasedLabels.scala": [
+    "computeScoresForInteractions"
+   ],
+   "agatha/hub/pmi/math/Math.scala": [
+    "confidenceIntervalCorrection"
+   ],
+   "agatha/scalding/quantile/QuantileFeatureExport.scala": [
+    "createRoundingPrecisionCumulativeHistogram",
+    "createPerFeatureThresholdMap"
+   ],
+   "agatha/scalding/util/FeaturesToLabels.scala": [
+    "makeIntervals",
+    "applyCutOffs"
+   ]
+  },
+  "says": "Smoothed rates are bounded and monotone. A rounded cutoff can select nobody.",
+  "gaps": "Exact rationals, not doubles. Read by hand, not executed. PMI and the feature hub are not modelled."
+ },
+ {
+  "id": "calibration-interval",
+  "level": "differential",
+  "theorems": [
+   "Labels.interval_needs_both_sides",
+   "Labels.endpoint_scores_have_no_interval"
+  ],
+  "sources": {
+   "adult-content/calibration.py": [
+    "get_interval"
+   ]
+  },
+  "says": "A calibration interval exists only with a threshold on each side of the score.",
+  "gaps": "Integer scores in the comparison. Isotonic regression is not modelled.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "takedown-redaction",
+  "level": "model",
+  "theorems": [
+   "Labels.redact_idempotent",
+   "Labels.country_takedown_kept"
+  ],
+  "sources": {
+   "takedowns/gizmoduck/RedactUnenforcedTakedownsFilter.scala": [
+    "isUnenforcedTakedown",
+    "redactUnenforcedTakedowns"
+   ]
+  },
+  "says": "Redaction is idempotent and keeps country-specific legal takedowns.",
+  "gaps": "Read by hand. Request handling is not modelled."
+ },
+ {
+  "id": "account-report",
+  "level": "model",
+  "theorems": [
+   "Labels.withhold_wins_ties",
+   "Labels.post_ids_bounded",
+   "Labels.takedown_ids_never_hidden",
+   "Labels.percentage_understates",
+   "Labels.small_share_shows_zero",
+   "Labels.month_before_valid",
+   "Labels.newer_id_not_earlier"
+  ],
+  "sources": {
+   "under-the-hood/scalding/TakedownReplay.scala": [
+    "effectiveStates"
+   ],
+   "under-the-hood/scalding/UnderTheHoodCommon.scala": [
+    "snowflakeCreatedMs"
+   ],
+   "under-the-hood/strato/columns/underTheHoodReport.User.strato": [
+    "monthBucketBefore",
+    "formatPercentage",
+    "shownPostIds"
+   ]
+  },
+  "says": "Listed post IDs respect the limit, percentages round down and simultaneous takedown events resolve to withheld.",
+  "gaps": "Exact rationals, not doubles. Read by hand, not executed. Jobs, label names and most report text are not modelled."
+ },
+ {
+  "id": "botmaker-evaluation",
+  "level": "model",
+  "theorems": [
+   "Labels.batchedOr_eq",
+   "Labels.action_needs_true_condition"
+  ],
+  "sources": {
+   "botmaker/src/java/com/twitter/botmaker/function/logic/BatchedOr.java": [
+    "BatchedOr"
+   ],
+   "botmaker/src/java/com/twitter/botmaker/function/logic/Disjunction.java": [
+    "Disjunction"
+   ],
+   "botmaker/src/scala/com/twitter/botmaker/rule/RuleEvaluator.scala": [
+    "CompiledEvaluator"
+   ]
+  },
+  "says": "Batched Or matches sequential Or. Actions run only after a true condition.",
+  "gaps": "Read by hand. No futures, cancellation, caching or timeouts."
+ },
+ {
+  "id": "grox-coordinated",
+  "level": "differential",
+  "theorems": [
+   "Labels.resolved_ids_are_replies",
+   "Labels.coordinated_sound"
+  ],
+  "sources": {
+   "grox/flows/reply_spam/classifier_coordinated_spam.py": [
+    "_resolve_post_ids",
+    "_drop_if_newest_reply_not_flagged",
+    "_veto_if_newest_reply_author_root_engaged",
+    "_drop_singleton"
+   ]
+  },
+  "says": "A surviving coordinated-spam result has at least two posts and all are replies in the thread.",
+  "gaps": "Starts from parsed indexes. The prompt, model call and JSON repair are not covered.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "grox-tasks",
+  "level": "model",
+  "theorems": [
+   "Labels.reply_paths_partition",
+   "Labels.score_never_rises",
+   "Labels.zero_is_final",
+   "Labels.cross_validation_only_clears",
+   "Labels.blocked_never_runs"
+  ],
+  "sources": {
+   "grox/flows/reply_spam/task_filter.py": [
+    "TaskSpamFilter",
+    "TaskReplyRankingFilter"
+   ],
+   "grox/flows/reply_spam/task_write.py": [
+    "_publish_to_reply_ranking_manhattan"
+   ],
+   "grox/flows/ptos/task_safety_ptos_adult_content_cross_validation.py": [
+    "_apply_soft_verdict"
+   ],
+   "grox/core/plans/plan.py": [
+    "_execute_task"
+   ]
+  },
+  "says": "Reply paths do not overlap, stored scores never rise and tasks after a skipped one do not run.",
+  "gaps": "Read by hand. Tasks run in dependency order. Concurrent writes are not modelled."
+ },
+ {
+  "id": "grox-adaptive",
+  "level": "differential",
+  "theorems": [
+   "Labels.adaptive_bounds",
+   "Labels.adaptive_moves"
+  ],
+  "sources": {
+   "grox/flows/mm_emb/adaptive_min_fav.py": [
+    "AdaptiveMinFav"
+   ]
+  },
+  "says": "The threshold stays between its floor and cap and moves in the direction of the error.",
+  "gaps": "Python computes the scaled value. Warmup and deadband are not in the model.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "grox-breaker",
+  "level": "differential",
+  "theorems": [
+   "Labels.trial_calls_bounded",
+   "Labels.late_completions_decide_trial"
+  ],
+  "sources": {
+   "grox/libs/circuit_breaker/circuit_breaker.py": [
+    "_pre_call_check",
+    "_evaluate_half_open"
+   ]
+  },
+  "says": "A trial admits a bounded number of calls, but completions of earlier calls also count.",
+  "gaps": "One half-open trial. The closed window, time and locks are not modelled.",
+  "check": "checks/Labels.py"
+ },
+ {
+  "id": "media-categories",
+  "level": "model",
+  "theorems": [
+   "Labels.translated_is_supported",
+   "Labels.profile_image_translation"
+  ],
+  "sources": {
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/model_descriptors/ModelDescriptor.scala": [
+    "translateModelSupportedMediaCategory"
+   ],
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/model_descriptors/XXNsfwModelDescriptor.scala": [
+    "supportedCategories"
+   ],
+   "media-model-proxy/src/main/scala/com/twitter/media_understanding/model_proxy/model_descriptors/ViolenceAndGoreModelDescriptor.scala": [
+    "supportedCategories"
+   ]
+  },
+  "says": "A translated category is always one the model supports.",
+  "gaps": "Read by hand. The other descriptors and all model calls are not covered."
+ },
+ {
+  "id": "simclusters-arithmetic",
+  "level": "model",
+  "theorems": [
+   "Labels.dotMerge_comm",
+   "Labels.dotMerge_correct",
+   "Labels.sumMerge_correct",
+   "Labels.fuzzy_range"
+  ],
+  "sources": {
+   "simclusters/simclusters_v2/common/CosineSimilarityUtil.scala": [
+    "dotProductForSortedClusterAndScores"
+   ],
+   "simclusters/simclusters_v2/common/SimClustersEmbedding.scala": [
+    "sum",
+    "fuzzyJaccardSimilarity"
+   ]
+  },
+  "says": "The merge loops compute the sparse dot product and sum.",
+  "gaps": "Exact rationals, not doubles. Read by hand, not executed. Cluster IDs are assumed sorted and distinct. Norms are not modelled."
+ },
+ {
+  "id": "simclusters-sketches",
+  "level": "model",
+  "theorems": [
+   "Labels.mergeValue_comm",
+   "Labels.mergeValue_above_threshold",
+   "Labels.merged_size_bound",
+   "Labels.empty_side_skips_limit",
+   "Labels.stored_left_identity",
+   "Labels.stored_right_identity",
+   "Labels.stored_right_identity_fails",
+   "Labels.stored_assoc"
+  ],
+  "sources": {
+   "simclusters/simclusters_v2/summingbird/common/Monoids.scala": [
+    "mergeTwoTopKMapWithDecayedValues",
+    "PersistentSimClustersEmbeddingMonoid"
+   ]
+  },
+  "says": "The top-K size limit applies only when both sides are nonempty. The stored-embedding zero is not always a right identity.",
+  "gaps": "Exact rationals, not doubles. Read by hand, not executed. Values are already decayed to a common time."
+ }
+]

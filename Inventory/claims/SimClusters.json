@@ -1,0 +1,250 @@
+[
+ {
+  "id": "ann-original",
+  "level": "source",
+  "theorems": [
+   "SimClusters.original_best"
+  ],
+  "sources": {
+   "simclusters/simclustersann/candidate_source/ApproximateCosineSimilarity.scala": [
+    "apply",
+    "parseTweetId",
+    "MaxNumResultsUpperBound",
+    "MaxTweetCandidateAgeUpperBound"
+   ],
+   "simclusters/simclusters_v2/common/SimClustersEmbedding.scala": [
+    "getOrElse",
+    "contains"
+   ]
+  },
+  "says": "The program in the statement is a syntax tree that the kernel parsed from the exact Scala text. The default method returns, sorted, the best min(maxNumResults, 1000) of the posts that it read and that reach minScore, for all six scoring rules and every hash order.",
+  "gaps": "The meaning of that Scala fragment, in ScalaSource/Semantics.lean, was written by hand and is not proved. The check compares text only. The one comparison with compiled Scala is not repeatable from this repository. The embedding's l2norm, logNorm, normalizedSortedScores and clusterIdSet are given by hand. ScalaSource.lazy_run proves the first three from their source. Exact arithmetic, not doubles. ScalaSource.original_run holds for any arithmetic. Snowflake ids, the clock and Thrift records are assumptions. The callers, stores and caches are read by hand.",
+  "check": "checks/SimClusters.py"
+ },
+ {
+  "id": "ann-original-scores",
+  "level": "model",
+  "theorems": [
+   "SimClusters.accs_spec",
+   "SimClusters.cosine_scored"
+  ],
+  "sources": {
+   "simclusters/simclustersann/candidate_source/ApproximateCosineSimilarity.scala": [
+    "apply"
+   ]
+  },
+  "says": "Gives the formula that original_best uses for what a post collects during the scan, and for its cosine score.",
+  "gaps": "Not source evidence. These are facts about the formulas in the conclusion of original_best and run no source. Exact arithmetic, not doubles, for cosine_scored."
+ },
+ {
+  "id": "ann-optimized",
+  "level": "source",
+  "theorems": [
+   "SimClusters.optimized_best"
+  ],
+  "sources": {
+   "simclusters/simclustersann/candidate_source/OptimizedApproximateCosineSimilarity.scala": [
+    "apply",
+    "parseTweetId"
+   ]
+  },
+  "says": "The program in the statement is a syntax tree that the kernel parsed from the exact Scala text. The optimized method gives the same guarantee for four scoring rules and throws for the two that use a stored norm.",
+  "gaps": "The meaning of that Scala fragment, in ScalaSource/Semantics.lean, was written by hand and is not proved. The check compares text only. The one comparison with compiled Scala is not repeatable from this repository. The embedding's l2norm, logNorm, normalizedSortedScores and clusterIdSet are given by hand. ScalaSource.lazy_run proves the first three from their source. Exact arithmetic, not doubles. The number of candidates must be below the loop bound of the evaluator, which is a free parameter.",
+  "check": "checks/SimClusters.py"
+ },
+ {
+  "id": "ann-experimental",
+  "level": "source",
+  "theorems": [
+   "SimClusters.experimental_best"
+  ],
+  "sources": {
+   "simclusters/simclustersann/candidate_source/ExperimentalApproximateCosineSimilarity.scala": [
+    "apply",
+    "getClusterDetailsBasedFilteringRatio"
+   ]
+  },
+  "says": "The program in the statement is a syntax tree that the kernel parsed from the exact Scala text. The experimental method gives the same guarantee when maxNumResults is not negative, whichever tied posts Guava drops.",
+  "gaps": "The meaning of that Scala fragment, in ScalaSource/Semantics.lean, was written by hand and is not proved. The check compares text only. The one comparison with compiled Scala is not repeatable from this repository. The embedding's l2norm, logNorm, normalizedSortedScores and clusterIdSet are given by hand. ScalaSource.lazy_run proves the first three from their source. Exact arithmetic, not doubles. Guava Comparators.greatest and the comparator, an anonymous class, have a meaning written by hand.",
+  "check": "checks/SimClusters.py"
+ },
+ {
+  "id": "ann-experimental-comparator",
+  "level": "model",
+  "theorems": [
+   "SimClusters.experimental_best"
+  ],
+  "sources": {
+   "simclusters/simclustersann/candidate_source/ExperimentalApproximateCosineSimilarity.scala": [
+    "CompareByScore"
+   ]
+  },
+  "says": "The guarantee of ann-experimental reads CompareByScore as Double.compare on the score.",
+  "gaps": "Not source evidence. The published comparator is an anonymous class, which the parser refuses. Its meaning is written by hand and checks/SimClusters.py only compares its text."
+ },
+ {
+  "id": "cosine-exact",
+  "level": "source",
+  "theorems": [
+   "SimClusters.published_cosine"
+  ],
+  "sources": {
+   "simclusters/simclusters_v2/common/SimClustersEmbedding.scala": [
+    "cosineSimilarity"
+   ],
+   "simclusters/simclusters_v2/common/CosineSimilarityUtil.scala": [
+    "dotProductForSortedClusterAndScores"
+   ]
+  },
+  "says": "The program in the statement is a syntax tree that the kernel parsed from the exact Scala text. The published cosineSimilarity of two embeddings with ascending ids is their dot product divided by both norms.",
+  "gaps": "The meaning of that Scala fragment, in ScalaSource/Semantics.lean, was written by hand and is not proved. The check compares text only. The one comparison with compiled Scala is not repeatable from this repository. The norm and the normalized scores of both embeddings are given by hand, see cosine-norms. Exact arithmetic, not doubles. Norms must not be zero. The square root is whatever value the arithmetic gives. Classes that override these members are not covered.",
+  "check": "checks/SimClusters.py"
+ },
+ {
+  "id": "cosine-norms",
+  "level": "model",
+  "theorems": [
+   "SimClusters.dotLoop_exact",
+   "SimClusters.scan_sorted",
+   "SimClusters.source_norm"
+  ],
+  "sources": {
+   "simclusters/simclusters_v2/common/SimClustersEmbedding.scala": [
+    "l2norm",
+    "normalizedSortedScores"
+   ],
+   "simclusters/simclusters_v2/common/CosineSimilarityUtil.scala": [
+    "normArray",
+    "applyNormArray",
+    "sumOfSquaresArray"
+   ]
+  },
+  "says": "Norms and normalized scores as the formulas that published_cosine uses, and two facts about its loops.",
+  "gaps": "Not source evidence. published_cosine is given the norm and the normalized scores as values and does not run the members listed here. ScalaSource.lazy_run and the theorems it uses do run them, but no claim can name a theorem of another module. Exact arithmetic, not doubles."
+ },
+ {
+  "id": "ann-error",
+  "level": "model",
+  "theorems": [
+   "SimClusters.published_error",
+   "SimClusters.approx_error",
+   "SimClusters.approx_bounds",
+   "SimClusters.one_cluster",
+   "SimClusters.error_near_one",
+   "SimClusters.identical_post_dropped",
+   "SimClusters.ex_exact"
+  ],
+  "sources": {
+   "simclusters/simclustersann/candidate_source/ApproximateCosineSimilarity.scala": [
+    "apply"
+   ]
+  },
+  "says": "The cosine rule is too high by at most 1 - M/T and too low by at most the missed part of the dot product. The error can approach 1. In an example that runs the published code, a post equal to the source is dropped and a worse one is returned.",
+  "gaps": "The meaning of that Scala fragment, in ScalaSource/Semantics.lean, was written by hand and is not proved. Registered as model because the bounds are about formulas. Only the example runs the source. Exact arithmetic, not doubles. Scores are at least zero and the lists hold the post's true scores. M/T and the missed part depend on production data, so no numeric bound for X follows. Floating-point error is not bounded."
+ },
+ {
+  "id": "ann-stored-norm",
+  "level": "model",
+  "theorems": [
+   "SimClusters.stored_norm",
+   "SimClusters.stored_norm_used",
+   "SimClusters.stale_norm",
+   "SimClusters.scale_all",
+   "SimClusters.common_factor",
+   "SimClusters.uneven_factors"
+  ],
+  "sources": {
+   "simclusters/simclustersann/candidate_source/ApproximateCosineSimilarity.scala": [
+    "apply"
+   ],
+   "simclusters/simclusters_v2/summingbird/storm/TweetJob.scala": [
+    "favSquaredL2Norm"
+   ]
+  },
+  "says": "A complete stored norm gives a score that is never above exact cosine. If scores decay and the stored norm does not, the score shrinks by the decay. Uneven list ages up to a factor c change plain cosine by at most c.",
+  "gaps": "Statements about formulas. Exact arithmetic, not doubles. That the stored norm is not decayed when it is read, and how old cached lists can be, was found by reading. The stored norm covers at most the top 50 clusters, so it need not be complete."
+ },
+ {
+  "id": "embedding-build",
+  "level": "source",
+  "theorems": [
+   "SimClusters.embedding_built",
+   "SimClusters.truncate_built"
+  ],
+  "sources": {
+   "simclusters/simclusters_v2/common/SimClustersEmbedding.scala": [
+    "buildDefaultSimClustersEmbedding",
+    "truncate",
+    "order"
+   ]
+  },
+  "says": "The program in the statement is a syntax tree that the kernel parsed from the exact Scala text. An embedding keeps the best clusters with a positive score, ties by lower id. Cutting it later equals building a shorter one.",
+  "gaps": "The meaning of that Scala fragment, in ScalaSource/Semantics.lean, was written by hand and is not proved. The check compares text only. The one comparison with compiled Scala is not repeatable from this repository. EmptyEmbedding is given by hand. Exact arithmetic, not doubles. truncate_built holds for any arithmetic. Cluster assignment and the stores that call the builder are not covered.",
+  "check": "checks/SimClusters.py"
+ },
+ {
+  "id": "embedding-order",
+  "level": "model",
+  "theorems": [
+   "SimClusters.rank_spec",
+   "SimClusters.byId_norm"
+  ],
+  "sources": {
+   "simclusters/simclusters_v2/common/SimClustersEmbedding.scala": [
+    "buildDefaultSimClustersEmbedding"
+   ]
+  },
+  "says": "The ranking formula keeps the best clusters with a positive score, ties by lower id. The copy sorted by id has the same norm.",
+  "gaps": "Not source evidence. These are facts about formulas and run no source. ScalaSource.build_run links the ranking formula to the source. Exact arithmetic, not doubles."
+ },
+ {
+  "id": "decay-batch",
+  "level": "model",
+  "theorems": [
+   "SimClusters.stream_eq_batch",
+   "SimClusters.dvPlus_exact",
+   "SimClusters.half_life"
+  ],
+  "sources": {
+   "simclusters/simclusters_v2/summingbird/common/ThriftDecayedValueMonoid.scala": [
+    "plus",
+    "build",
+    "decayToTimestamp"
+   ]
+  },
+  "says": "Adding positive events one at a time, in any order, is worth the sum of their decayed values at every time, and a value halves after one half-life.",
+  "gaps": "Algebird is not in the release. Its DecayedValue.plus was transcribed from version 0.13. ScalaSource.plus_run and decayBuild_run link the published wrappers to it. Exact arithmetic with the usual laws of the exponential. The batch side is the plain sum, not the Scalding job, which was only read."
+ },
+ {
+  "id": "index-merge",
+  "level": "source",
+  "theorems": [
+   "SimClusters.merge_step"
+  ],
+  "sources": {
+   "simclusters/simclusters_v2/summingbird/common/Monoids.scala": [
+    "mergeTwoTopKMapWithDecayedValues"
+   ]
+  },
+  "says": "The program in the statement is a syntax tree that the kernel parsed from the exact Scala text. One streaming merge keeps a cluster list right although earlier merges threw posts away: a post that is missing is below the threshold, or at least K listed posts are worth no less.",
+  "gaps": "The meaning of that Scala fragment, in ScalaSource/Semantics.lean, was written by hand and is not proved. The check compares text only. The one comparison with compiled Scala is not repeatable from this repository. DecayedValue.plus is transcribed from Algebird 0.13. Exact arithmetic, not doubles. Both sides must have entries. Each update must carry a positive new total and no total may fall. Updates that TweetJob clears because they are below the threshold are outside this. So is the variant that also filters by post age, which can remove posts without replacing them. Storm batching and store failures are not modelled.",
+  "check": "checks/SimClusters.py"
+ },
+ {
+  "id": "index-merge-tracking",
+  "level": "model",
+  "theorems": [
+   "SimClusters.merged_tracks",
+   "SimClusters.cut_tracks",
+   "SimClusters.tracks_best",
+   "SimClusters.merge_get"
+  ],
+  "sources": {
+   "simclusters/simclusters_v2/summingbird/common/Monoids.scala": [
+    "mergeTwoTopKMapWithDecayedValues"
+   ]
+  },
+  "says": "The same guarantee for the merge formula and the cut, and what it means for the first entries of a list.",
+  "gaps": "Not source evidence. These are facts about formulas and run no source. Exact arithmetic, not doubles."
+ }
+]

@@ -1,0 +1,361 @@
+[
+ {
+  "id": "token-layout",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.segmentIds_wf",
+   "Phoenix.history_iff",
+   "Phoenix.candidate_iff",
+   "Phoenix.paddedLen_spec",
+   "Phoenix.recency_position",
+   "Phoenix.candidate_position"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_model.py": [
+    "attention_segment_ids",
+    "right_anchored_rope_positions",
+    "pad_to_next_128_multiple"
+   ]
+  },
+  "says": "Segment IDs, padding to a multiple of 128, and right-anchored positions. The t-th most recent event always gets the same position and all candidates share one.",
+  "gaps": "Compared on sequences of 7 tokens and lengths up to 599. Only the target-length expression of pad_to_next_128_multiple is compared, not its array padding. The kernel text ran on a Python array substitute for JAX, not on a GPU.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "v2-train-reads",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.vis_train",
+   "Phoenix.train_reads_iff",
+   "Phoenix.train_candidates_isolated",
+   "Phoenix.train_ignores_padding",
+   "Phoenix.history_below_hub"
+  ],
+  "sources": {
+   "phoenix/xrex/pallas/ranker_attention_v2.py": [
+    "compute_block_state_metadata",
+    "compute_last_history_block_idx",
+    "mha_forward_kernel"
+   ]
+  },
+  "says": "Exactly which keys each query gives weight to in the unpacked training kernel. A candidate reads valid history and itself.",
+  "gaps": "Compared on blocks of 2 or 3 tokens and 2 or 3 blocks, with causal and window options off. The kernel text ran on a Python array substitute for JAX, not on a GPU. Rounding, the backward pass, sharding and kernel launch are not covered. The nano config trains with the packed kernels instead.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "v2-serve-reads",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.vis_infer",
+   "Phoenix.infer_reads_iff",
+   "Phoenix.infer_leak",
+   "Phoenix.infer_reads_candidate_iff",
+   "Phoenix.infer_reads_padding",
+   "Phoenix.kernels_agree"
+  ],
+  "sources": {
+   "phoenix/xrex/pallas/ranker_attention_v2.py": [
+    "compute_block_state_metadata",
+    "compute_last_history_block_idx",
+    "mha_forward_kernel_inference"
+   ]
+  },
+  "says": "Exactly which keys each query reads in the Triton inference kernel. It reads whole blocks up to the last one holding history, then itself. A candidate reads another one exactly when a valid user or history token shares that candidate's block.",
+  "gaps": "Compared on blocks of 2 or 3 tokens and 2 or 3 blocks, and at the 256-token quickstart shape for one candidate. The kernel text ran on a Python array substitute for JAX, not on a GPU. Rounding, sharding and kernel launch are not covered. The H100 uses a different kernel.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "softmax-recurrence",
+  "level": "model",
+  "theorems": [
+   "Phoenix.online_invariant",
+   "Phoenix.online_softmax",
+   "Phoenix.online_partition_free"
+  ],
+  "sources": {
+   "phoenix/xrex/pallas/ranker_attention_v2.py": [
+    "mha_forward_kernel",
+    "mha_forward_kernel_inference"
+   ]
+  },
+  "says": "The running-maximum block loop equals an ordinary softmax average, for any block split.",
+  "gaps": "Exact algebra over a field with E(a+b) = E(a)E(b). No rounding or overflow bound."
+ },
+ {
+  "id": "history-window",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.window_le",
+   "Phoenix.window_counts_recent"
+  ],
+  "sources": {
+   "phoenix/crates/common/xai-recsys/src/util.rs": [
+    "compute_for_item"
+   ]
+  },
+  "says": "How many history slots are filled: the events with nonzero post and author IDs among the last 128 submitted. 1,000 valid events followed by 2 invalid ones fill 126.",
+  "gaps": "Covers only which slots receive post and author IDs. The loop text was compiled with stub types, a hash that keeps the ID, and the rest of its body removed. Every other feature, candidate packing, truncation settings and the columnar path are not covered. X's hash returning zero only for ID zero was read, not proved.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "quickstart-boundary",
+  "level": "model",
+  "theorems": [
+   "Phoenix.quickstart_layout",
+   "Phoenix.quickstart_boundary",
+   "Phoenix.quickstart_train_isolated",
+   "Phoenix.quickstart_isolated_below"
+  ],
+  "sources": {
+   "phoenix/xrex/pallas/ranker_attention_v2.py": [
+    "mha_forward_kernel_inference",
+    "mha_forward_kernel"
+   ],
+   "phoenix/xrex/models/recsys_model.py": [
+    "attention_segment_ids"
+   ],
+   "phoenix/crates/common/xai-recsys/src/util.rs": [
+    "compute_for_item"
+   ]
+  },
+  "says": "With 2 prefix tokens, 128 history slots and up to 16 candidates, a candidate reads the others in serving exactly when at least 127 of the last 128 submitted events are valid. It never does in training. At 126 or fewer the modelled network output does not depend on the other candidates.",
+  "gaps": "That configuration only. The layout, flags and kernel choice were read by hand. The release does not start without repairs, and no server, GPU or trained checkpoint was run. Reading another candidate is proved. A changed score is shown only on examples. The isolation part has the same assumptions as request-isolation."
+ },
+ {
+  "id": "packed-v1",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.packed_eq_standalone"
+  ],
+  "sources": {
+   "phoenix/xrex/pallas/ranker_attention_varlen.py": [
+    "_gather_block_segments",
+    "compute_block_state_metadata",
+    "compute_last_history_block_idx",
+    "mha_forward_kernel"
+   ]
+  },
+  "says": "Keys read by the packed v1 training kernel with equal query and key blocks. In the modelled network a packed user gets the same output as alone.",
+  "gaps": "The comparison covers the keys read by one kernel call, on two users with 2-token blocks. The output equality is proved for the hand-written network model under MaskAbsorbs and finite values. The kernel text ran on a Python array substitute for JAX, not on a GPU. Key blocks of 64 (GB200, GB300) and the separate v2 packed kernel (H100, H200) are not modelled.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "h100-training-mask",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.fa3_mask_attends_padding"
+  ],
+  "sources": {
+   "phoenix/xrex/pallas/ranker_attention_utils.py": [
+    "history_candidate_mask"
+   ]
+  },
+  "says": "The H100 training mask lets queries read padded history, whatever attend_padded_history says.",
+  "gaps": "Compared on 6-token sequences, one query at a time. The kernel around the mask was not run.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "h100-serve-reads",
+  "level": "model",
+  "theorems": [
+   "Phoenix.vis_fa3",
+   "Phoenix.fa3_reads_iff",
+   "Phoenix.fa3_aligned",
+   "Phoenix.fa3_leak",
+   "Phoenix.fa3_quickstart",
+   "Phoenix.fa3_self_twice",
+   "Phoenix.fa3_isolation"
+  ],
+  "sources": {
+   "phoenix/xrex/pallas/ranker_attention_fa3.py": [
+    "_attention_forward_inference"
+   ]
+  },
+  "says": "Which keys the H100 inference kernel reads. With an unaligned boundary, candidates in the last history block are read by every query. At the quickstart boundary that is all 256 slots at any history length.",
+  "gaps": "Read by hand, never run. fa3_isolation pairs this key schedule with the v2 recurrence, while the real kernel uses base-2 exponentials, a -inf mask and no floor on the maximum."
+ },
+ {
+  "id": "request-isolation",
+  "level": "model",
+  "theorems": [
+   "Phoenix.train_isolation",
+   "Phoenix.infer_isolation",
+   "Phoenix.infer_isolation_aligned",
+   "Phoenix.request_isolation_train",
+   "Phoenix.request_isolation_infer",
+   "Phoenix.slot_invariance",
+   "Phoenix.train_eq_infer",
+   "Phoenix.unaligned_output_changes",
+   "Phoenix.padded_history_changes_output",
+   "Phoenix.tame_is_needed",
+   "Phoenix.scores_congr",
+   "Phoenix.col_injective"
+  ],
+  "sources": {
+   "phoenix/xrex/models/transformer.py": [
+    "DecoderLayer",
+    "FFNLayer",
+    "DenseBlock"
+   ],
+   "phoenix/xrex/models/layers.py": [
+    "rope_angles",
+    "apply_rope",
+    "_split_merged_qkv"
+   ],
+   "phoenix/xrex/models/normalization.py": [
+    "rms_norm_fn"
+   ]
+  },
+  "says": "In the modelled network a candidate's output does not depend on the other candidates, through every layer. This holds for any boundary in training, and in serving when the history region ends on a block boundary and padded slots hold the same content. Two examples show outputs changing when those conditions fail.",
+  "gaps": "Read by hand and not compared layer by layer. Operations are abstract. Needs MaskAbsorbs (a masked weight times a finite value does not depend on that value) and finite value vectors. That float32 meets these is argued, not proved. Token embeddings are inputs. slot_invariance and train_eq_infer also need no NaN or infinity and left-to-right sums. Gated feed-forward, output gates, separate projections, biases, post-norm-only layers, mixed precision and sharding are not modelled."
+ },
+ {
+  "id": "multihot-loss",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.padded_row_loss",
+   "Phoenix.multihot_padding",
+   "Phoenix.masked_head",
+   "Phoenix.multihot_nonneg",
+   "Phoenix.multihot_empty",
+   "Phoenix.multihot_sums_heads",
+   "Phoenix.microbatch_sum",
+   "Phoenix.microbatch_mean_differs"
+  ],
+  "sources": {
+   "phoenix/xrex/models/loss_recsys.py": [
+    "multihot_loss_weights",
+    "multihot_loss_compute"
+   ]
+  },
+  "says": "Padded rows and masked heads add nothing, and the loss is nonnegative. It is a sum over actions, divided by the number of candidates. Microbatch losses add up only with a shared normalizer.",
+  "gaps": "Exact rationals. The binary cross-entropy values are inputs, so optax's log-sigmoid is not covered. Compared on 40 random batches of up to 4 rows and 3 heads. No gradients.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "continuous-loss",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.weighted_bounds",
+   "Phoenix.weighted_guard",
+   "Phoenix.label_range",
+   "Phoenix.huber_bounds"
+  ],
+  "sources": {
+   "phoenix/xrex/models/loss_recsys.py": [
+    "continuous_loss_weights",
+    "continuous_loss_compute"
+   ]
+  },
+  "says": "The clipped, scaled label is between 0 and 1. Huber is nonnegative and at most the size of its input. The weighted mean stays between 0 and any bound on its terms. Below a total weight of 1 it shrinks.",
+  "gaps": "Exact rationals, Huber branch with one scale setting. Compared on 40 random batches of up to 4 rows. Other loss types and gradients are not covered.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "relative-label",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.relative_sum_zero"
+  ],
+  "sources": {
+   "phoenix/xrex/models/loss_recsys.py": [
+    "request_relative"
+   ]
+  },
+  "says": "Request-relative labels sum to zero when every row is valid and there are at least two.",
+  "gaps": "Exact rationals, one user, 40 random batches of up to 4 rows. Only the first row's label is compared with Lean.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "cread-decode",
+  "level": "differential",
+  "theorems": [
+   "Phoenix.cread_bounds",
+   "Phoenix.cread_targets_nested"
+  ],
+  "sources": {
+   "phoenix/xrex/models/recsys_model.py": [
+    "_decode_cread"
+   ]
+  },
+  "says": "The CREAD decode stays between 0 and the top threshold when each head is between 0 and 1 and the thresholds are sorted.",
+  "gaps": "Compares two statements of the method at power 1 and scale 1, on 40 random cases with 4 thresholds. The sigmoid, other powers and the loss are not covered.",
+  "check": "checks/Phoenix.py"
+ },
+ {
+  "id": "logit-cap",
+  "level": "model",
+  "theorems": [
+   "Phoenix.softSign_bound",
+   "Phoenix.softSign_strict"
+  ],
+  "sources": {
+   "phoenix/xrex/models/attention.py": [
+    "_cap_attention_logits"
+   ]
+  },
+  "says": "The soft-sign cap stays within its limit and keeps logit order.",
+  "gaps": "Exact rationals. Read by hand. Rounding can merge nearby logits. The tanh cap is not covered. The quickstart config uses no cap."
+ },
+ {
+  "id": "training-step",
+  "level": "model",
+  "theorems": [
+   "Phoenix.invalid_step_keeps_state",
+   "Phoenix.dense_reject_still_writes"
+  ],
+  "sources": {
+   "phoenix/reference/train_step.py": [
+    "recsys_train_step"
+   ]
+  },
+  "says": "A step rejected by both gates keeps all state. The dense and embedding gates are separate.",
+  "gaps": "Models only the gating. The new values are inputs. Gradients, the validity test, sharding and counters are not modelled."
+ },
+ {
+  "id": "sparse-adagrad",
+  "level": "model",
+  "theorems": [
+   "Phoenix.untouched_rows",
+   "Phoenix.adagrad_step_bound",
+   "Phoenix.adagrad_descends"
+  ],
+  "sources": {
+   "phoenix/xrex/optimizers/recsys/rowwise_adagrad.py": [
+    "sparse_update"
+   ]
+  },
+  "says": "Rows not in the update stay fixed. One Adagrad step moves an entry by at most the learning rate times the square root of the row width.",
+  "gaps": "Exact rationals. The square root is an input with s * s equal to its argument. Accumulator decay, stochastic rounding and asynchronous gating are not modelled."
+ },
+ {
+  "id": "gradient-clip",
+  "level": "model",
+  "theorems": [
+   "Phoenix.clipped_norm"
+  ],
+  "sources": {
+   "phoenix/xrex/optimizers/optim.py": [
+    "clip_by_global_norm_partitioned"
+   ]
+  },
+  "says": "The scaled norm does not exceed the cap.",
+  "gaps": "One group with its norm given as an input. Exact rationals. Grouping by path and norm computation are not modelled."
+ },
+ {
+  "id": "candidate-set",
+  "level": "model",
+  "theorems": [
+   "Phoenix.candidate_set_couples",
+   "Phoenix.candidate_set_initial",
+   "Phoenix.candidate_set_trained"
+  ],
+  "sources": {
+   "phoenix/xrex/models/candidate_set_block.py": [
+    "candidate_set_mask"
+   ]
+  },
+  "says": "The optional block lets candidates read each other. It starts as the identity.",
+  "gaps": "Covers the mask and residual scale only. Off by default and in the quickstart config."
+ }
+]

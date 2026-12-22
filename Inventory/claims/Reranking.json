@@ -1,0 +1,466 @@
+[
+ {
+  "id": "greedy-dpp",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.greedy_valid",
+   "ForYou.Rerank.greedy_budget",
+   "ForYou.Rerank.rescore_picks",
+   "ForYou.Rerank.kernel_symm",
+   "ForYou.Rerank.scan_max",
+   "ForYou.Rerank.greedy_is_cholesky",
+   "ForYou.Rerank.copies_never_follow",
+   "ForYou.Rerank.twins_not_both",
+   "ForYou.Rerank.top_post_first"
+  ],
+  "sources": {
+   "vm-ranker/dpp.rs": [
+    "greedy_dpp",
+    "rescore"
+   ],
+   "vm-ranker/helpers.rs": [
+    "dot_product_scalar"
+   ]
+  },
+  "says": "Greedy DPP returns distinct valid picks within its budget. In exact arithmetic it is a pivoted Cholesky run, and two posts with the same usable embedding are never both picked.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. top_post_first needs an unseeded run and the largest kernel entry at the first post. Rounded DPP may pick differently in close cases. SIMD dot products are not tested. NaN scores in partial_cmp sorts are left out.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "dpp-theta",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.theta_saturates",
+   "ForYou.Rerank.theta_bounds"
+  ],
+  "sources": {
+   "vm-ranker/dpp.rs": [
+    "rescore"
+   ]
+  },
+  "says": "Theta above 1 - 1e-6 gives the same picks as any other such theta, for every rounding. In exact arithmetic the score weight stays between 0 and 499999.5 and never falls as theta grows.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. The bounds do not say how picks change with theta.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "sliding-window",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.window_fills",
+   "ForYou.Rerank.window_gain_bounds",
+   "ForYou.Rerank.window_twin_gain_zero",
+   "ForYou.Rerank.window_history_recent"
+  ],
+  "sources": {
+   "vm-ranker/dpp.rs": [
+    "window_greedy",
+    "cosine"
+   ],
+   "vm-ranker/scoring/dpp_model.rs": [
+    "window_history",
+    "build_history_inputs"
+   ]
+  },
+  "says": "The window variant always fills its quota. Each penalty factor lies in [0,1], and an adjacent copy has gain zero. History is at most ten minutes old.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. The gain theorems assume pow and lambda are not negative.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "dpp-serving",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.serve_reassigns",
+   "ForYou.Rerank.serve_default_keeps_scores",
+   "ForYou.Rerank.served_scores_descend",
+   "ForYou.Rerank.unstable_sort_harmless",
+   "ForYou.Rerank.dpp_zeroes_the_rest",
+   "ForYou.Rerank.unscored_gets_zero"
+  ],
+  "sources": {
+   "vm-ranker/dpp.rs": [
+    "serve"
+   ],
+   "vm-ranker/scoring/dpp_model.rs": [
+    "build_dpp_inputs",
+    "build_seed_input",
+    "rank_with_memo",
+    "random_unit_embedding"
+   ]
+  },
+  "says": "How DPP hands out scores. At most top_k IDs keep a score and every other candidate gets zero.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. The random vector for a missing embedding is an arbitrary input. The embedding store and semantic ID client are stand-ins.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "content-dedup",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.dedup_keeps_or_drops",
+   "ForYou.Rerank.dedup_reason",
+   "ForYou.Rerank.dedup_survivors_disjoint"
+  ],
+  "sources": {
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "Dedup only removes scores, each removal has a better scored survivor that shares a key, and survivors share no key.",
+  "gaps": "Agreement with Rust is tested on finite inputs. Payload decoding is a stand-in. dedup_reason needs a total order, which is proved for Float.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "negativity-demotion",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.demotion_spec",
+   "ForYou.Rerank.demotion_only_lowers"
+  ],
+  "sources": {
+   "vm-ranker/scoring/negativity_demotion.rs": [
+    "from_params",
+    "apply",
+    "demote",
+    "median"
+   ]
+  },
+  "says": "Which posts are demoted, and that a multiplier from 0 to 1 never raises a score.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "critic",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.critic_touches",
+   "ForYou.Rerank.critic_off",
+   "ForYou.Rerank.critic_zero_sum",
+   "ForYou.Rerank.critic_prefers_higher"
+  ],
+  "sources": {
+   "vm-ranker/scoring/critic.rs": [
+    "apply",
+    "std_dev"
+   ]
+  },
+  "says": "Which scores the critic may change, when it is off, and the exact effect of its formula.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. critic_zero_sum and critic_prefers_higher hold before the source raises results to at least 1e-6. The critic network is an input.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "ranker-stages",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.removed_stays_removed",
+   "ForYou.Rerank.rank_aligned",
+   "ForYou.Rerank.removed_ends_at_zero"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "dpp_enabled",
+    "apply_dpp_overrides"
+   ]
+  },
+  "says": "The reply lists every candidate once in request order. A post removed by an earlier stage ends with score zero.",
+  "gaps": "The value model is a stand-in with arbitrary scores, and head selection is left out. removed_ends_at_zero needs distinct IDs. The server starts with DPP and config sync off, so the switch defaults apply only when it is started with them.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "debias-heads",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.published_heads",
+   "ForYou.Rerank.fallback_heads",
+   "ForYou.Rerank.bookmark_has_no_field",
+   "ForYou.Rerank.published_unlisted_heads",
+   "ForYou.Rerank.published_head_recentered",
+   "ForYou.Rerank.debias_scope"
+  ],
+  "sources": {
+   "vm-ranker/scoring/debias.rs": [
+    "DEFAULT_HEADS",
+    "heads",
+    "recenter",
+    "select_model",
+    "is_stale",
+    "apply",
+    "head_field"
+   ],
+   "vm-ranker/params.rs": [
+    "UserDebiasHeads"
+   ],
+   "xai-value-model/phoenix_scores.rs": [
+    "PhoenixScores"
+   ]
+  },
+  "says": "The published setting recenters eight heads and leaves the other 15 as predicted. The built-in list is used only for an empty setting. Its bookmark entry has no field in the ranker.",
+  "gaps": "Agreement with Rust is tested on finite inputs. The artifact, its outputs and the result of reading the viewer's history are inputs. The server has no debias artifact by default, and then nothing is recentered.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "debias-settings",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.malformed_entry_disables",
+   "ForYou.Rerank.invalid_strength_disables"
+  ],
+  "sources": {
+   "vm-ranker/scoring/debias.rs": [
+    "from_params",
+    "strength",
+    "default_strength",
+    "head_values",
+    "csv_list"
+   ]
+  },
+  "says": "One unreadable or invalid entry in a per-head setting turns debias off for every head.",
+  "gaps": "The float parser is a parameter. The check compares a table of 20 texts with Rust's parser. A later entry for the same head replaces an earlier one, so an invalid but readable value counts only if it is the last.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "debias-formula",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.recenter_passes_extremes",
+   "ForYou.Rerank.debias_closed_form",
+   "ForYou.Rerank.recenter_stays_probability",
+   "ForYou.Rerank.recenter_direction",
+   "ForYou.Rerank.recenter_keeps_order",
+   "ForYou.Rerank.recenter_identity",
+   "ForYou.Rerank.shift_clipped"
+  ],
+  "sources": {
+   "vm-ranker/scoring/debias.rs": [
+    "recenter_probability"
+   ],
+   "phoenix/crates/x-product/xai-user-debias/src/lib.rs": [
+    "debiased_probability"
+   ]
+  },
+  "says": "Recentering is a clipped shift in log odds. It stays a probability, moves in the stated direction and keeps order within a head.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. ExpLaws is assumed for exp and ln. Feature extraction and the debias model are not covered.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "cold-start",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.cold_start_outcome",
+   "ForYou.Rerank.cold_start_gates",
+   "ForYou.Rerank.small_pool_no_lift",
+   "ForYou.Rerank.default_slot_fixed",
+   "ForYou.Rerank.thompson_without_room",
+   "ForYou.Rerank.thompson_pick_drew_well",
+   "ForYou.Rerank.thompson_skips_the_last",
+   "ForYou.Rerank.thompson_tie_prefers_later",
+   "ForYou.Rerank.lift_reaches_slot",
+   "ForYou.Rerank.posterior_counts"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "cold_start_target",
+    "cold_start_base_eligible",
+    "cold_start_corpus_eligible",
+    "author_corpus",
+    "pick_by_score",
+    "pick_thompson",
+    "sample_reward",
+    "positions_among_nonzero",
+    "readable_by_viewer",
+    "viewer_languages",
+    "viewer_arm"
+   ]
+  },
+  "says": "Cold start lifts at most one post, only an eligible one, for every draw. States when the draws matter and how score ties are broken.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. The slot and Beta draws are arbitrary inputs, so the Beta sampler is not covered. This is Home Mixer's lift. The ranker's own lift is separate.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "page-decode",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.page_decode_permutes",
+   "ForYou.Rerank.page_decode_assigns",
+   "ForYou.Rerank.page_decode_serves_order"
+  ],
+  "sources": {
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "decoded_on_top",
+    "by_score_desc"
+   ]
+  },
+  "says": "Page decode permutes scores so that sorting serves the decoded order.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. Off by default.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "page-exploration",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.explore_permutes",
+   "ForYou.Rerank.explore_leaves_the_rest",
+   "ForYou.Rerank.explore_skipped",
+   "ForYou.Rerank.choose_is_inverse_cdf",
+   "ForYou.Rerank.slot_propensities",
+   "ForYou.Rerank.slot_odds"
+  ],
+  "sources": {
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "sample_plackett_luce",
+    "top_k_by_score",
+    "explore_top_k"
+   ]
+  },
+  "says": "Exploration permutes the top scores and reports the propensity of each choice.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. Uniform draws are inputs. Off by default.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "reply-merge",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.merge_spec",
+   "ForYou.Rerank.distinct_ids_take_reply",
+   "ForYou.Rerank.ranker_failure_keeps_local",
+   "ForYou.Rerank.dpp_history_spec"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "dpp_history"
+   ]
+  },
+  "says": "What Home Mixer keeps for each post after the ranker replies, and which served posts it sends as history.",
+  "gaps": "Agreement with Rust is tested on finite inputs. A repeated candidate ID is covered but the feed pipeline filters those out first. The rest of the request is not modeled. Engagement labels, post topics and slate contexts are not compared.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "scorer-stage",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.scorer_errors_change_nothing"
+  ],
+  "sources": {
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ]
+  },
+  "says": "A scorer that errors or returns the wrong number of results changes no post.",
+  "gaps": "Agreement with Rust is tested on finite inputs. Metrics and tracing are stand-ins. Panics and timeouts are left out.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "immersive-video",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.immersive_step_spec",
+   "ForYou.Rerank.immersive_runs_once",
+   "ForYou.Rerank.immersive_off"
+  ],
+  "sources": {
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "ImmersiveVideoScorer",
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "is_enabled",
+    "is_wanted",
+    "ranks_by_immersive_scores",
+    "needs_immersive_scores",
+    "is_carousel_video"
+   ]
+  },
+  "says": "The immersive scorer fills only missing predictions of carousel videos, never changes a ranking score, and a second run changes nothing. It is off at published settings.",
+  "gaps": "Agreement with Rust is tested on finite inputs with scripted replies. Building the request and carousel ranking are left out.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "phoenix-scorer",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.cluster_choice",
+   "ForYou.Rerank.phoenix_failure_or_no_history",
+   "ForYou.Rerank.inline_ranking_shared"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "PhoenixScorer",
+    "resolve_cluster",
+    "is_prod_cluster",
+    "enable",
+    "score",
+    "update",
+    "ranked_by_ranker",
+    "with_home_excursion_heads",
+    "continuous_values",
+    "home_future_time_5m_secs"
+   ]
+  },
+  "says": "Which cluster is called. A failed call keeps old predictions and a missing history clears them. A ranking attached to the reply is shared by every post.",
+  "gaps": "Agreement with Rust is tested on finite inputs with scripted replies. The Phoenix client, cluster-name parsing and request building are stand-ins. One head stands for the rest. Backbone scores and slate context are not compared.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "ranker-fallback",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.rank_path_order",
+   "ForYou.Rerank.total_failure_serves_local",
+   "ForYou.Rerank.cached_scores_shadow_values"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "VMRanker",
+    "rank",
+    "rank_with_cached_critic",
+    "local_scores",
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/phoenix_scores_ranking_scorer.rs": [
+    "PhoenixScoresRankingScorer",
+    "score",
+    "update"
+   ]
+  },
+  "says": "The order in which VMRanker looks for a ranking. With none it serves every post with local scores, changed by at most one cold-start lift.",
+  "gaps": "Agreement with Rust is tested on finite inputs with scripted clients. The value model and request building are stand-ins. Timeouts and retries are left out.",
+  "check": "checks/Reranking.py"
+ },
+ {
+  "id": "final-cut",
+  "level": "differential",
+  "theorems": [
+   "ForYou.Rerank.selected_iff",
+   "ForYou.Rerank.zero_score_selected_iff",
+   "ForYou.Rerank.zero_score_extremes",
+   "ForYou.Rerank.lift_tie",
+   "ForYou.Rerank.removed_post_selected_iff"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "sort"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "TopKScoreSelector",
+    "select",
+    "score"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ]
+  },
+  "says": "When a post passes the top-50 cut, in particular one that the ranker returned with score zero or one that cold start lifted into a tie.",
+  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. A missing score is assumed to sort below zero. removed_post_selected_iff assumes distinct IDs, a complete reply and both page stages off. Carousel extras and the filters after the cut are left out. NaN scores are not covered.",
+  "check": "checks/Reranking.py"
+ }
+]

@@ -1,0 +1,177 @@
+[
+ {
+  "id": "account-rule-functions",
+  "level": "model",
+  "theorems": [
+   "AccountRules.parseConfig_source",
+   "AccountRules.isRecentPost_source",
+   "AccountRules.normalizeLabel_source",
+   "AccountRules.labelsEqual_source",
+   "AccountRules.safetyLabelFromConfig_source",
+   "AccountRules.userLabelFromConfig_source",
+   "AccountRules.triggeredRules_source",
+   "AccountRules.isExcluded_source",
+   "AccountRules.isMediaOnly_source",
+   "AccountRules.allConditions_source",
+   "AccountRules.maxWindowSize_source",
+   "AccountRules.maxScanSize_source",
+   "AccountRules.needsMediaLookup_source",
+   "AccountRules.parseSafetyLabels_source",
+   "AccountRules.isKnownUserLabel_source",
+   "AccountRules.isValidPostLabelSelector_source",
+   "AccountRules.isValidPostLabelCount_source",
+   "AccountRules.isValidRule_source",
+   "AccountRules.validRules_source",
+   "AccountRules.matchesPostLabelSelector_source",
+   "AccountRules.matchesPostLabelCount_source",
+   "AccountRules.matchesRule_source",
+   "AccountRules.matchingOutputs_source",
+   "AccountRules.evaluateForTest_source",
+   "AccountRules.maxScanSizeForTest_source",
+   "AccountRules.limits_source",
+   "AccountRules.allowedApplyUserLabels_source",
+   "AccountRules.mediaOnlyScanMultiplier_source"
+  ],
+  "sources": {
+   "safety-label-user-agg/postToUserLabelRules.strato": [
+    "parseConfig",
+    "isRecentPost",
+    "normalizeLabel",
+    "labelsEqual",
+    "safetyLabelFromConfig",
+    "userLabelFromConfig",
+    "triggeredRules",
+    "isExcluded",
+    "isMediaOnly",
+    "allConditions",
+    "maxWindowSize",
+    "maxScanSize",
+    "needsMediaLookup",
+    "parseSafetyLabels",
+    "isKnownUserLabel",
+    "isValidPostLabelSelector",
+    "isValidPostLabelCount",
+    "isValidRule",
+    "validRules",
+    "matchesPostLabelSelector",
+    "matchesPostLabelCount",
+    "matchesRule",
+    "matchingOutputs",
+    "evaluateForTest",
+    "maxScanSizeForTest",
+    "maxConfiguredRules",
+    "maxConditionGroups",
+    "maxConditionsPerGroup",
+    "maxConfiguredWindowSize",
+    "maxConfiguredMinimumMatchingPosts",
+    "maxConfiguredPostAgeDays",
+    "maxConfiguredUserLabelTtlDays",
+    "mediaOnlyScanMultiplier",
+    "allowedApplyUserLabels"
+   ]
+  },
+  "says": "Evaluates the parsed file's 25 functions under the assumptions stated in each theorem.",
+  "gaps": "The Strato text is parsed in the kernel, but the meaning given to it is this module's own and is not checked against a Strato runtime, so the level is model. The JSON parser, enum values, lower-casing, Snowflake times and the clock are inputs. The clock is read once per evaluation. maxWindowSize and maxScanSize require windows below 2^29, and maxScanSize also requires positive windows. matchingOutputs requires lifetimes whose negations fit alongside them in signed 32 bits. Valid rules meet those bounds."
+ },
+ {
+  "id": "account-rule-thresholds",
+  "level": "model",
+  "theorems": [
+   "AccountRules.fires_iff",
+   "AccountRules.counted_le",
+   "AccountRules.minimum_le_window",
+   "AccountRules.fires_replicate",
+   "AccountRules.can_fire_iff",
+   "AccountRules.minimum_eleven_never_fires",
+   "AccountRules.ruleFires_iff",
+   "AccountRules.rule_needs_reachable_group",
+   "AccountRules.selects_iff",
+   "AccountRules.recent_iff",
+   "AccountRules.recent_unknown",
+   "AccountRules.outputs_iff",
+   "AccountRules.outputs_nodup",
+   "AccountRules.top_spec"
+  ],
+  "sources": {
+   "safety-label-user-agg/postToUserLabelRules.strato": [
+    "isRecentPost",
+    "matchesPostLabelSelector",
+    "matchesPostLabelCount",
+    "matchesRule",
+    "matchingOutputs"
+   ]
+  },
+  "says": "A condition fires exactly when enough posts in its window count. A valid condition can fire exactly when its minimum is at most its window. A label is output exactly when some rule for it fires, with the longest lifetime among those rules.",
+  "gaps": "The Strato text is parsed in the kernel, but the meaning given to it is this module's own and is not checked against a Strato runtime, so the level is model. can_fire_iff assumes some post ID is recent."
+ },
+ {
+  "id": "account-rule-validation",
+  "level": "model",
+  "theorems": [
+   "AccountRules.validRules_eq",
+   "AccountRules.mem_validRules",
+   "AccountRules.invalid_rule_disables_all",
+   "AccountRules.validCond_bounds",
+   "AccountRules.validRule_parts",
+   "AccountRules.parseConfig_source",
+   "AccountRules.validRules_source",
+   "AccountRules.no_config_no_labels"
+  ],
+  "sources": {
+   "safety-label-user-agg/postToUserLabelRules.strato": [
+    "parseConfig",
+    "isValidPostLabelSelector",
+    "isValidPostLabelCount",
+    "isValidRule",
+    "validRules"
+   ]
+  },
+  "says": "The whole rule list is used or none of it is. An invalid rule turns all rules off even when it is disabled. Text the parser rejects gives no rules, not the published defaults.",
+  "gaps": "The Strato text is parsed in the kernel, but the meaning given to it is this module's own and is not checked against a Strato runtime, so the level is model. Which text the real JSON parser rejects is not known."
+ },
+ {
+  "id": "account-rule-defaults",
+  "level": "model",
+  "theorems": [
+   "AccountRules.defaultRulesJson_source",
+   "AccountRules.default_text",
+   "AccountRules.default_valid",
+   "AccountRules.possiblyNsfw_never",
+   "AccountRules.highPrecision_fires",
+   "AccountRules.default_decision",
+   "AccountRules.default_run"
+  ],
+  "sources": {
+   "safety-label-user-agg/postToUserLabelRules.strato": [
+    "defaultRulesJson",
+    "evaluateForTest"
+   ]
+  },
+  "says": "Gives the exact decision of the published configuration for every event, account and timeline. possibly_nsfw_account never fires. nsfw_high_precision fires at three matching posts among the first five.",
+  "gaps": "The Strato text is parsed in the kernel, but the meaning given to it is this module's own and is not checked against a Strato runtime, so the level is model. Assumes the unpublished enums contain the four label names and that X's parser reads the published JSON as readJson does. default_decision uses the hand-written processor model. The live rules come from an unpublished feature switch."
+ },
+ {
+  "id": "account-rule-processor",
+  "level": "model",
+  "theorems": [
+   "AccountRules.mem_eligible",
+   "AccountRules.maxScan_le",
+   "AccountRules.maxScanSize_valid",
+   "AccountRules.fires_fetched",
+   "AccountRules.written_iff",
+   "AccountRules.written_expires",
+   "AccountRules.other_rule_widens_media_scan"
+  ],
+  "sources": {
+   "safety-label-user-agg/safetyLabelToUserLevelAggregationV2Processor.strato": [
+    "executeOp"
+   ],
+   "safety-label-user-agg/postToUserLabelRules.strato": [
+    "maxScanSize",
+    "needsMediaLookup"
+   ]
+  },
+  "says": "A label is written exactly when an enabled, triggered, non-excluded rule in a valid configuration fires on the fetched posts. The fetch limit does not affect conditions that count every post. It can affect media-only conditions.",
+  "gaps": "The processor is transcribed by hand, not parsed. Its fetches, retries, write and concurrency are not modelled. Missing user data is an input, already defaulted. The Strato text is parsed in the kernel, but the meaning given to it is this module's own and is not checked against a Strato runtime, so the level is model."
+ }
+]

@@ -1,0 +1,184 @@
+[
+ {
+  "id": "thunder-store",
+  "level": "differential",
+  "theorems": [
+   "ForYou.InNetwork.trimStore_spec",
+   "ForYou.InNetwork.popped_expired",
+   "ForYou.InNetwork.trim_round",
+   "ForYou.InNetwork.reach_base",
+   "ForYou.InNetwork.reach_exact"
+  ],
+  "sources": {
+   "thunder/posts/post_store.rs": [
+    "PostStore",
+    "push_capped",
+    "insert_posts",
+    "insert_posts_internal",
+    "mark_as_deleted",
+    "trim_old_posts",
+    "sort_all_user_posts"
+   ],
+   "thunder/config.rs": [
+    "MAX_POSTING_LIST_SIZE",
+    "TRIM_FRACTION",
+    "DELETE_EVENT_KEY"
+   ]
+  },
+  "says": "After any order and repetition of inserts, deletes, startup and trims, deleted posts never return. An author with at most 5,000 posts per timeline in 48 hours, 10 minutes and 5 seconds has no post lost, listed twice or missing from a timeline it belongs on.",
+  "gaps": "Each step is atomic. Assumes one payload per post ID, a clock that never goes back, no author 0, deletion no earlier than creation and a trim of each author at least every gap. Says nothing exact about an author past the cap. Finite inputs. Stand-ins replace dashmap, tokio and generated types, so no real concurrency is run.",
+  "check": "checks/Thunder.py"
+ },
+ {
+  "id": "thunder-reply",
+  "level": "differential",
+  "theorems": [
+   "ForYou.InNetwork.reply_sound",
+   "ForYou.InNetwork.reply_per_author",
+   "ForYou.InNetwork.reply_nodup",
+   "ForYou.InNetwork.omission_explained",
+   "ForYou.InNetwork.reply_newest"
+  ],
+  "sources": {
+   "thunder/thunder_service.rs": [
+    "get_in_network_posts",
+    "score_recent"
+   ],
+   "thunder/posts/post_store.rs": [
+    "get_posts_from_map",
+    "get_all_posts_by_users",
+    "get_videos_by_users"
+   ],
+   "thunder/config.rs": [
+    "MAX_POSTS_TO_RETURN",
+    "MAX_VIDEOS_TO_RETURN",
+    "MAX_INPUT_LIST_SIZE",
+    "MAX_REPLY_POSTS_PER_AUTHOR",
+    "MAX_ORIGINAL_POSTS_PER_AUTHOR",
+    "MAX_VIDEO_POSTS_PER_AUTHOR",
+    "MAX_TINY_POSTS_PER_USER_SCAN"
+   ]
+  },
+  "says": "Every reply is newest first, within its size, and holds only stored, undeleted, unexpired, unexcluded posts by followed, unblocked accounts. For authors within pace there are no repeats, and a missing post is explained by the scan limit, the per-author limit or a full reply.",
+  "gaps": "The read is one atomic step. No reply is proved to hold the newest posts when a per-author or scan limit applies. Sorting is trusted. The Strato follow list, rate limiter and gRPC are stand-ins. Finite inputs. Stand-ins replace dashmap, tokio and generated types, so no real concurrency is run.",
+  "check": "checks/Thunder.py"
+ },
+ {
+  "id": "thunder-limit-effects",
+  "level": "differential",
+  "theorems": [
+   "ForYou.InNetwork.video_overflow_hides",
+   "ForYou.InNetwork.redelivery_repeats",
+   "ForYou.InNetwork.scan_starves",
+   "ForYou.InNetwork.repeat_costs_a_place"
+  ],
+  "sources": {
+   "thunder/posts/post_store.rs": [
+    "push_capped",
+    "insert_posts_internal",
+    "get_posts_from_map"
+   ],
+   "thunder/thunder_service.rs": [
+    "get_in_network_posts"
+   ],
+   "thunder/config.rs": [
+    "MAX_POSTING_LIST_SIZE",
+    "MAX_TINY_POSTS_PER_USER_SCAN"
+   ]
+  },
+  "says": "Reachable states in which the obligations fail: a full video timeline hides an original post, a redelivered repost is returned more than once, and 500 disallowed replies hide an earlier repost. X's Rust does the same at its published limits.",
+  "gaps": "Whether an account can post fast enough to overflow is outside the release. Later removal of repeats by Home Mixer was read, not run. Finite inputs. Stand-ins replace dashmap, tokio and generated types, so no real concurrency is run.",
+  "check": "checks/Thunder.py"
+ },
+ {
+  "id": "thunder-startup",
+  "level": "differential",
+  "theorems": [
+   "ForYou.InNetwork.startup_race_blanks",
+   "ForYou.InNetwork.stale_tail_blanks",
+   "ForYou.InNetwork.stale_tail_stays",
+   "ForYou.InNetwork.bury_reach"
+  ],
+  "sources": {
+   "thunder/posts/post_store.rs": [
+    "finalize_init",
+    "sort_all_user_posts",
+    "push_capped",
+    "get_posts_from_map",
+    "trim_old_posts"
+   ]
+  },
+  "says": "A late post stored between startup's sort and its flag lands on the wrong end of a timeline. Once it expires, the author's other entries are not returned, and trimming leaves it there while the oldest entry is unexpired.",
+  "gaps": "The race was run by inserting at that point on a single-threaded stand-in. How often it happens was not measured. Finite inputs. Stand-ins replace dashmap, tokio and generated types, so no real concurrency is run.",
+  "check": "checks/Thunder.py"
+ },
+ {
+  "id": "thunder-interleaving",
+  "level": "model",
+  "theorems": [
+   "ForYou.InNetwork.micro_safe",
+   "ForYou.InNetwork.micros_safe",
+   "ForYou.InNetwork.delete_micros",
+   "ForYou.InNetwork.concurrent_read_sound",
+   "ForYou.InNetwork.finished_delete_wins",
+   "ForYou.InNetwork.catchup_race_resurrects"
+  ],
+  "sources": {
+   "thunder/posts/post_store.rs": [
+    "mark_as_deleted",
+    "insert_posts_internal",
+    "get_posts_from_map",
+    "finalize_init"
+   ],
+   "thunder/kafka/tweet_events_listener_v2.rs": [
+    "process_tweet_events_v2"
+   ]
+  },
+  "says": "A read that takes one timeline and then looks up each post while single-lock writes run returns only the right author's unexpired, unexcluded posts, none deleted at the moment of lookup.",
+  "gaps": "Only deletes are proved to split into these writes. Inserts, trims and sorts were read. The write premises need the one-permit semaphore, which is not used during startup. DashMap locking, memory ordering and freedom from deadlock are assumed."
+ },
+ {
+  "id": "thunder-intake",
+  "level": "differential",
+  "theorems": [
+   "ForYou.InNetwork.poll_spec",
+   "ForYou.InNetwork.small_batches_wait",
+   "ForYou.InNetwork.original_has_no_parent"
+  ],
+  "sources": {
+   "thunder/kafka/tweet_events_listener_v2.rs": [
+    "deserialize_batch",
+    "process_tweet_events_v2",
+    "spawn_processing_threads_v2",
+    "start_tweet_event_processing_v2"
+   ],
+   "thunder/kafka/utils.rs": [
+    "deserialize_kafka_messages",
+    "create_kafka_consumer"
+   ]
+  },
+  "says": "The consumer neither loses nor reorders events between polling and applying them, but fewer than one batch can wait with no time limit. A reply is recognised from any of three fields.",
+  "gaps": "One thread and one partition were run. Kafka's delivery, ordering, rebalancing and retention are external. Failed polls and undecodable messages are not modelled. Finite inputs. Stand-ins replace dashmap, tokio and generated types, so no real concurrency is run.",
+  "check": "checks/Thunder.py"
+ },
+ {
+  "id": "thunder-feeder",
+  "level": "differential",
+  "theorems": [
+   "ForYou.InNetwork.quoted_delete_removes_quoter",
+   "ForYou.InNetwork.skipped_delete_harmless"
+  ],
+  "sources": {
+   "thunder/kafka/tweet_events_listener.rs": [
+    "is_eligible_video",
+    "process_message_batch",
+    "process_tweet_events",
+    "spawn_processing_threads",
+    "start_tweet_event_processing"
+   ]
+  },
+  "says": "What the feeder sends for each upstream event. Deleting a quoted post deletes the posts quoting it from Thunder. A deletion skipped as too old is for a post the store would refuse.",
+  "gaps": "Thrift decoding and Kafka are stand-ins. Events with missing required fields are not modelled. Batch replay after a failed send was run on one case, not proved. Finite inputs. Stand-ins replace dashmap, tokio and generated types, so no real concurrency is run.",
+  "check": "checks/Thunder.py"
+ }
+]

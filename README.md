@@ -1,16 +1,87 @@
-# What can Lean tell us about growing on X?
+# Lean proofs about X's public For You code
 
-[37 ranking proofs](Ranking.lean) · [9 pipeline proofs](Pipeline.lean) · [Findings and coverage](COVERAGE.md) · [Run the checks](#how-to-check-this-work) · [Download the interactive guide](https://github.com/decocereus/x-algorithm-lean/raw/refs/heads/main/x-proofs.html)
+This project uses [Lean](https://lean-lang.org/doc/reference/latest/) to check claims about [the code X published on December 18, 2026][repo], commit `706805e`.
 
-Two findings reproduced in the pinned Rust functions are [an original dropped after a muted repost and an allocation that shrinks when the budget grows](COVERAGE.md). These are controlled examples, not measured live incidents.
+**The whole algorithm is not verified.** The theorems cover parts of the published code. Most are about Lean models written by hand, and some are about the exact source text. None shows what X runs in production, predicts how a post will do or proves that a tactic grows an account.
 
-Open the downloaded HTML in a browser for the original 37 lessons. Each lesson changes one ranking decision and shows the math behind it. The examples use synthetic inputs and run locally.
+- **New here?** Start with [your first proof](#your-first-proof), or [download the interactive guide](https://github.com/decocereus/x-algorithm-lean/raw/refs/heads/main/x-proofs.html) with the original 37 lessons and open it in a browser.
+- **Looking for results?** [COVERAGE.md](COVERAGE.md) lists every module, its findings and its limits.
+- **Which claims failed?** The [counterexample review](notes/Counterexamples.md) examines 20 proposed guarantees. It distinguishes contradictions from cases where the guarantee needs a clearer definition or an extra assumption.
+- **Checking the work?** [Run it](#how-to-check-this-work), then read [VERIFICATION.md](VERIFICATION.md) for what a passing run means.
+
+## What is in the repository
+
+| Part | What it is |
+| --- | --- |
+| [Ranking.lean](Ranking.lean), [Pipeline.lean](Pipeline.lean) | The original 37 ranking and 9 pipeline theorems, about a simplified feed. The walkthrough below explains them. |
+| `*.lean` in the root | Larger models of retrieval, filters, scoring, visibility, blending, serving, labels and training. [RequestFlow.lean](RequestFlow.lean) and [FeedComposition.lean](FeedComposition.lean) join several of them into one request. |
+| [Bridge/](Bridge/README.md), [PythonSource/](notes/PythonBridge.md), [ScalaSource/](notes/SimClusters.md) | Exact upstream text, parsed inside Lean, with proofs about running it |
+| [notes/](notes) | One page per topic: results, assumptions and gaps |
+| [checks/](checks), [VerifyAll.py](VerifyAll.py) | Comparisons with the upstream source, and the script that runs everything |
+| [Inventory/](Inventory) | The list of upstream files, what each claim covers and what is still open |
+
+## Three kinds of evidence
+
+| Kind | What it shows | What it leaves open |
+| --- | --- | --- |
+| **Model** | A theorem holds for a definition someone wrote by reading the source. | Whether the definition matches the source. |
+| **Differential** | That model also agreed with the original code on a finite set of inputs. | Every other input. |
+| **Parsed source** | A theorem is about the exact upstream text, parsed by Lean's kernel. | Whether the hand-written meaning given to Rust, Python, Scala or Strato is right. |
+
+Lean checks the reasoning in all three. It cannot check that a person translated the code correctly.
+
+## Before you quote a result
+
+- **Server flags come first.** By default the ranker starts with config sync and DPP off and no debias file. It then returns the scores Home Mixer sent. Results about ranker scoring, debias, dedup or DPP apply only if X set the matching flags. Its launch command is not published. See [ranker startup](VERIFICATION.md#ranker-startup).
+- **Passing a filter is not a promise of a place.** It means that a post passed the enabled checks on the data that loaded. A failed lookup can let a post through, and later stages can still drop one. A pushed post skips the organic filters.
+- **Position numbers can change.** The blender numbers the feed, but a filter that is off by default can move items and number them again. [FeedComposition](notes/FeedComposition.md#what-does-not-connect) models this. `RequestFlow` alone does not.
+- **Exact numbers are not floats.** Many theorems use fractions. X uses `f64` and `f32`, where close scores can tie or swap. See [Numerics](notes/Numerics.md).
+
+## How to check this work
+
+You need the Lean version in [lean-toolchain](lean-toolchain), Python 3.12 or later and `rustc` with edition 2024 support. The Lean files import only the standard library and each other. From this directory:
+
+```sh
+python3 -B VerifyAll.py                     # downloads the pinned source
+python3 -B VerifyAll.py --source DIR        # offline, with an unpacked copy
+python3 -B VerifyAll.py --no-source         # Lean only
+```
+
+This takes several minutes and prints the current counts. A pass means that the listed evidence holds, not that the algorithm is verified. `--require-complete` fails while any listed obligation is open. [IntegratedChecks.md](notes/IntegratedChecks.md) covers limits on CPU use and how to read the report.
+
+To run one source comparison:
+
+```sh
+python3 -B checks/Filters.py DIR
+```
+
+### The original two files only
+
+```sh
+lean Ranking.lean
+python3 -B check.py
+python3 -B check.py --rust
+```
+
+The first command checks the original ranking file offline. The second checks both files offline, prints an axiom audit and rejects unexpected axioms or warnings. The third requires Rust with edition 2024 support and fetches 15 source files at the pinned commit, verifies their SHA-256 digests and compiles a small test harness. Use `python3 -B check.py --source /path/to/x-algorithm` instead for a matching local checkout. Scratch files are temporary.
+
+The harness reads weights from the public defaults and their Rust field mapping. It substitutes the standard hash map for FxHashMap and makes the disabled perturbation helper unreachable. It compares the raw weighted sum, converted or cached score and adjusted score on synthetic pools. It uses exact fractions in Lean and f64 in Rust. Handpicked cases include individual inputs, mutual follows, shared authors, cold-start lifts, cached values and network adjustments. Random cases use a fixed seed, and some stress the arithmetic with unrealistic probabilities. They are not user data. Passing is evidence for the transcription on these inputs, not a proof of Rust equivalence.
+
+The original run used Lean 4.37.1 and rustc 1.97.1. All 46 theorems in these two files passed with only the standard axioms propext, Classical.choice and Quot.sound. Across 203 synthetic candidates in 69 pools, all 609 comparisons passed the absolute tolerance of 1e-10. The largest absolute difference was 5.68e-14.
+
+## Third-party code
+
+Some files contain text from X's release, which is under the Apache License 2.0. [THIRD_PARTY.md](THIRD_PARTY.md) lists it and links the license.
+
+## The original 37 lessons
+
+These sections explain the simplified model in [Ranking.lean](Ranking.lean). The theorems still hold for that model. [Later work](#what-later-work-changed) narrows what some of them say about the published code.
+
+The [interactive guide](https://github.com/decocereus/x-algorithm-lean/raw/refs/heads/main/x-proofs.html) has one lesson per theorem. Each lesson changes one ranking decision and shows the math behind it. The examples use synthetic inputs and run locally. To open a lesson directly, add its theorem name to the address of the downloaded file, as in `x-proofs.html#like_interest_delta`.
 
 Start with a claim that could be wrong. "If people are more likely to like my post, will X always give it a higher score?"
 
 Lean checks a mathematical argument. You write down the rule, specify what changes, and ask whether the conclusion follows in every allowed case. If the claim is too broad, one counterexample can settle it. Lean checks the reasoning after you translate the rule. A human still needs to check that translation and whether the rule applies to the feed in question.
-
-This project studies [X's public For You code, December 18, 2026][repo]. It proves properties of a model of selected stages. It does **not** verify the production service, predict an individual post's performance or establish that any tactic grows an account. The [Lean reference][lean] describes how the proof checker works.
 
 ## Your first proof
 
@@ -28,8 +99,8 @@ Now read `more_likes_lower_score`. It fixes those two changes and carries the in
 
 1. For a particular request, retrieval supplies a pool of possible posts. Some come from accounts the viewer follows. Phoenix can retrieve others by similarity. A great post that never enters this pool cannot win a place through this route.
 2. Filters remove candidates. Phoenix estimates how this particular viewer might react. A prediction can change with the viewer even when the post and all its public counters stay the same.
-3. The weighted VM scorer combines predictions, converts the score, and can reuse a cached result. It can lift a selected post to a target score. It counts stronger posts by the same author, then applies author and network factors.
-4. Other ranking and diversity steps can still remove or reorder posts. The ordinary selector takes up to 50 before later visibility and conversation filters. The final Home timeline also blends other sources.
+3. If the ranker runs with config sync, the weighted VM scorer combines predictions, converts the score, and can reuse a cached result. It can lift a selected post to a target score. It counts stronger posts by the same author, then applies author and network factors.
+4. Other ranking and diversity steps can still remove or reorder posts. The ordinary selector takes up to 50. Visibility and conversation filters follow, and at most 35 organic posts remain. The final Home timeline also blends other sources.
 
 Read the [pipeline][pipeline] and [VM scorer][vm] alongside [the shared arithmetic][math]. The public [VM defaults][params] are one configuration. Tests, requests, and the [local fallback][fallback] can use different settings.
 
@@ -97,33 +168,32 @@ Sources include [weighted terms and conversion][math], [mutual-follow eligibilit
 
 Sources include [cold-start selection][cold], [cold-start settings][flags], [score adjustments][math], [content deduplication][dedup], [greedy diversity selection][dpp], [top-K selection][top] and [conversation handling][convos].
 
+## What later work changed
+
+| Original theorems | What to know now | Read |
+| --- | --- | --- |
+| `organic_limit` | Fifty is the cut before visibility and conversation filters. The published pipeline then returns at most 35 organic posts. | [FilterComposition](notes/FilterComposition.md) |
+| `first_three`, `decay`, `different_author_can_win`, `discovery_break_even` | The author and network factors apply only when the ranker computes the value model. Home Mixer's local score has neither. | [Ranker startup](VERIFICATION.md#ranker-startup), [Scoring](notes/Scoring.md) |
+| `open_gain`, `profile_gain`, `centered_gap` | The local score leaves out these three terms. | [Scoring](notes/Scoring.md) |
+| `centered_gap` | The term's own gap stays fixed, but the network factor comes later. A third post can move the mean and swap two very close scores. | [ScoreComposition](notes/ScoreComposition.md) |
+| `offset_order`, `decay` | Both are strict for exact fractions. In `f64`, close scores can tie and the author factor stops falling. | [Numerics](notes/Numerics.md) |
+| `isolated` | This is the documented mask. In one documented ranking setup, the serving kernel lets candidates see each other once a user has 127 valid recent events. | [Phoenix](notes/Phoenix.md) |
+| `shared_id`, `dpp_contrast` | These are single steps of dedup and DPP. The full stages are now modeled, and both need server flags. | [Reranking](notes/Reranking.md) |
+| `cold_limits`, `cold_boundary`, `lift_bound` | The draw and target slot are now modeled. In Home Mixer, a pool of 15 or fewer gets no lift. | [Reranking](notes/Reranking.md) |
+| `hard_gates`, `must_qualify`, `one_per_conversation` | These cover ordinary organic posts in the list model. A pushed post skips those filters and can also appear in a carousel. | [RequestFlow](notes/RequestFlow.md), [FeedComposition](notes/FeedComposition.md) |
+
 ## What remains outside the proof
+
+This section is about the original files only. [COVERAGE.md](COVERAGE.md#limits) lists the limits of the whole project.
 
 The main arithmetic covers all 31 entries of `weighted_terms` at the pinned ordinary weighted defaults. It simplifies zero coefficients and assumes finite inputs. It treats effective predictions after any eligibility masking and user adjustment as inputs. A missing contribution is zero. Future-time centering enters as a supplied value. The list model assumes unique post IDs, known follow status, consistent relationship flags and whole-second ages. Its optional target is supplied for at most one selected candidate. It assumes no extra author bonus, no class overrides, no score changes after the modeled adjustments, and no carousel extras.
 
 The retrieval and attention proofs use the documented mathematical rules. They do not verify the trained neural networks. The cold-start proofs do not verify random sampling. The list model takes remaining filter decisions as inputs. It does not execute the full DPP algorithm, moderation services, ranking experiments, page rerankers, ad blending or the final delivery system. The separate collision, mask and DPP lemmas cover only the indicated steps. The main proof also excludes alternative multiplicative scoring, special request types and the local fallback. X [describes omitted files and runtime configuration][omissions]. Even a proof covering all public code would leave actual audience behavior and follower growth as empirical questions.
 
-## How to check this work
-
-Use Lean 4.37.1. The model imports only Std. Run these commands in this directory.
-
-```sh
-lean Ranking.lean
-python3 -B check.py
-python3 -B check.py --rust
-```
-
-The first command checks the original ranking file offline. The second checks both files offline, prints an axiom audit and rejects unexpected axioms or warnings. The third requires Rust with edition 2024 support and fetches 15 source files at the pinned commit, verifies their SHA-256 digests and compiles a small test harness. Use `python3 -B check.py --source /path/to/x-algorithm` instead for a matching local checkout. Scratch files are temporary.
-
-The harness reads weights from the public defaults and their Rust field mapping. It substitutes the standard hash map for FxHashMap and makes the disabled perturbation helper unreachable. It compares the raw weighted sum, converted or cached score and adjusted score on synthetic pools. It uses exact fractions in Lean and f64 in Rust. Handpicked cases include individual inputs, mutual follows, shared authors, cold-start lifts, cached values and network adjustments. Random cases use a fixed seed, and some stress the arithmetic with unrealistic probabilities. They are not user data. Passing is evidence for the transcription on these inputs, not a proof of Rust equivalence.
-
-The verified run used Lean 4.37.1 and rustc 1.97.1. All 46 named theorems passed with only the standard axioms propext, Classical.choice and Quot.sound. Across 203 synthetic candidates in 69 pools, all 609 comparisons passed the absolute tolerance of 1e-10. The largest absolute difference was 5.68e-14.
-
 ## What to measure next
 
 For discovery, compare pairs of similar topics and randomly alternate which gets a standalone explanation and which gets a reply in a relevant discussion. Keep time windows and formats comparable. Track non-follower impressions if available, profile visits and follows per 1,000 impressions over the same interval. Treat missing analytics as missing. Compare several pairs and record thread audience differences. A large parent account can confound a reply comparison. If only account-level follows are available, avoid attributing them to individual posts. This is a proposed test. No account experiment was run.
 
-[lean]: https://lean-lang.org/doc/reference/latest/
 [repo]: https://github.com/xai-org/x-algorithm/tree/706805eb64838b32149655d53aad106794f71122
 [omissions]: https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/README.md#experiments-and-configuration
 [pipeline]: https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs#L479-L581

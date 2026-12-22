@@ -1,0 +1,204 @@
+[
+ {
+  "id": "f64-all-modes",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreBounds.pool_near",
+   "ForYou.ScoreBounds.pool_ranking",
+   "ForYou.ScoreBounds.base_near",
+   "ForYou.ScoreBounds.fuse_near",
+   "ForYou.ScoreBounds.skip_near",
+   "ForYou.ScoreBounds.offset_near",
+   "ForYou.ScoreBounds.unoffset_near",
+   "ForYou.ScoreBounds.bonus_near",
+   "ForYou.ScoreBounds.net_near",
+   "ForYou.ScoreBounds.scale_near",
+   "ForYou.ScoreBounds.pre_near",
+   "ForYou.ScoreBounds.published_setting",
+   "ForYou.ScoreBounds.bonus_setting",
+   "ForYou.ScoreBounds.pre_setting",
+   "ForYou.ScoreBounds.mult_setting",
+   "ForYou.ScoreBounds.mult_pre_setting",
+   "ForYou.ScoreBounds.bounds"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores",
+    "compute_value_scores_with_adjustment",
+    "fuse_heads",
+    "skip_score",
+    "engage_sum",
+    "time_factor",
+    "multiplicative_score",
+    "weighted_terms",
+    "offset_score",
+    "unoffset_score",
+    "add_exploration_bonus"
+   ],
+   "xai-value-model/weights.rs": [
+    "ValueModelWeights",
+    "offset_negative_sum",
+    "offset_total_sum",
+    "reply_weight_for",
+    "dwell_weight_for"
+   ]
+  },
+  "says": "For pools of any size, every f64 weighted and final score of Scoring.valueScores is finite and within a stated bound of the exact one, in additive, multiplicative and pre-offset modes, with cached scores and bonuses. The ranking is the exact one when exact scores are far enough apart. Final-score bounds: 2^-36 published, 2^-35 with a bonus up to 1, 2^-33 pre-offset, 2^-21 multiplicative, 2^-19 multiplicative with pre-offset.",
+  "gaps": "The Lean definitions are a hand transcription. Bits agree with Rust on finite inputs on one platform, which is not a proof of equivalence. Sufficient conditions, not necessary: ideal sums must stay away from zero and compared ideal scores must differ by more than the bound, so exact ties are excluded. powf accuracy is a hypothesis, met by a model function and tested on one platform. Certificates are checked for the published weights and for one exponent (-1) and bias (0.5) in multiplicative mode. Other weights need their own certificate. Weight perturbation is covered only if the perturbed weights are supplied with one. A user-video weight other than zero is outside the request theorems.",
+  "check": "checks/ScoreBounds.py"
+ },
+ {
+  "id": "class-factors-and-multipliers",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreBounds.post_near",
+   "ForYou.ScoreBounds.oon_near",
+   "ForYou.ScoreBounds.diversity_near",
+   "ForYou.ScoreBounds.multipliers_near",
+   "ForYou.ScoreBounds.counts_eq",
+   "ForYou.ScoreBounds.pool_count_bound",
+   "ForYou.ScoreBounds.class_setting",
+   "ForYou.ScoreBounds.demo_class"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "post_fusion_multipliers",
+    "author_pool_counts",
+    "diversity_multiplier",
+    "oon_applies",
+    "class_factor_score"
+   ],
+   "xai-value-model/inputs.rs": [
+    "ClassFactors",
+    "QueryScoringContext"
+   ]
+  },
+  "says": "The f64 author index equals the exact one once the ordering scores are separated, and the author, network and class-factor steps keep the final score within 2^-34 at published weights with class factors up to 1.",
+  "gaps": "The Lean definitions are a hand transcription. Bits agree with Rust on finite inputs on one platform, which is not a proof of equivalence. Sufficient conditions, not necessary: ideal sums must stay away from zero and compared ideal scores must differ by more than the bound, so exact ties are excluded. powf accuracy is a hypothesis, met by a model function and tested on one platform. ",
+  "check": "checks/ScoreBounds.py"
+ },
+ {
+  "id": "cold-start-lift",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreBounds.totalKey_lt",
+   "ForYou.ScoreBounds.cold_select",
+   "ForYou.ScoreBounds.cold_near",
+   "ForYou.ScoreBounds.lifted"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "apply_cold_start_decisions"
+   ]
+  },
+  "says": "With separated finite scores, the total_cmp sort picks the same target as the exact order. A lift copies the same post's score in both, so it adds no error and keeps the shared order.",
+  "gaps": "The Lean definitions are a hand transcription. Bits agree with Rust on finite inputs on one platform, which is not a proof of equivalence. NaN scores are excluded.",
+  "check": "checks/ScoreBounds.py"
+ },
+ {
+  "id": "session-centring",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreBounds.mean_near",
+   "ForYou.ScoreBounds.centered_near",
+   "ForYou.ScoreBounds.centering_seam_flip"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "set_future_time_5m_centered_secs"
+   ]
+  },
+  "says": "For up to 4,096 posts and times up to an hour, the f64 centred session time is within 2^-27 seconds of the exact one. Non-finite times are dropped as in Rust. Three equal times of 0.1 s give a centred value below zero, and all three posts then lose a comparison that they win by more than 10^-4 in exact arithmetic.",
+  "gaps": "The Lean definitions are a hand transcription. Bits agree with Rust on finite inputs on one platform, which is not a proof of equivalence. The limits of 4,096 posts and 3,600 seconds are mine, not X's. In the example those posts have no other prediction.",
+  "check": "checks/ScoreBounds.py"
+ },
+ {
+  "id": "request-to-order",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreBounds.candidate_near",
+   "ForYou.ScoreBounds.inputs_near",
+   "ForYou.ScoreBounds.request_error",
+   "ForYou.ScoreBounds.request_order",
+   "ForYou.ScoreBounds.demo_published",
+   "ForYou.ScoreBounds.demo_bonus",
+   "ForYou.ScoreBounds.demo_class",
+   "ForYou.ScoreBounds.demo_pre",
+   "ForYou.ScoreBounds.demo_mult",
+   "ForYou.ScoreBounds.demo_mult_pre"
+  ],
+  "sources": {
+   "xai-value-model/proto.rs": [
+    "from_rank_candidate"
+   ],
+   "xai-value-model/scoring.rs": [
+    "set_future_time_5m_centered_secs",
+    "compute_value_scores"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "sort"
+   ]
+  },
+  "says": "Starting from the f64 fields of a request, the bounds and the order hold through input construction, computed centring, scoring and a stable descending sort. All hypotheses hold together on one pool in each of six settings.",
+  "gaps": "The Lean definitions are a hand transcription. Bits agree with Rust on finite inputs on one platform, which is not a proof of equivalence. Sufficient conditions, not necessary: ideal sums must stay away from zero and compared ideal scores must differ by more than the bound, so exact ties are excluded. powf accuracy is a hypothesis, met by a model function and tested on one platform. No debiasing, demotion, content dedup, critic or DPP, all of which run after or around this step. No user-video average. Ineligible heads are covered by the theorem but not by this check.",
+  "check": "checks/ScoreBounds.py"
+ },
+ {
+  "id": "compute-without-debias",
+  "level": "model",
+  "theorems": [
+   "ForYou.ScoreBounds.compute_scores",
+   "ForYou.ScoreBounds.compute_order",
+   "ForYou.ScoreBounds.published_params",
+   "ForYou.ScoreBounds.exact_exclude"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "compute_or_fallback",
+    "weights_from_params",
+    "candidate_inputs",
+    "exclude_ineligible_heads",
+    "set_author_exploration_bonuses"
+   ]
+  },
+  "says": "When debiasing returns nothing, the modelled compute_or_fallback ranks as request_order says. The published mode parameters leave the published weights unchanged.",
+  "gaps": "Debiasing is on by default, and its exp and ln are not bounded. This check does not compile compute_or_fallback itself. checks/Scoring.py compares that routine with the Lean definition."
+ },
+ {
+  "id": "f32-narrowing",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreBounds.narrow_rounds",
+   "ForYou.ScoreBounds.narrow_mono",
+   "ForYou.ScoreBounds.narrow_strict",
+   "ForYou.ScoreBounds.served_order"
+  ],
+  "sources": {
+   "home-mixer/scored_posts_server.rs": [
+    "candidates_to_scored_posts"
+   ]
+  },
+  "says": "Narrowing to f32 rounds to a nearest binary32 value and never reverses two finite scores below 2^127. It keeps them strictly ordered when they differ by more than the stated f32 rounding error.",
+  "gaps": "Only the score cast. The check compares f32 bits of final scores with the same Rust cast, but does not run candidates_to_scored_posts. Narrowing can still merge close scores. Other fields and item order are not covered.",
+  "check": "checks/ScoreBounds.py"
+ },
+ {
+  "id": "bonus-and-offset-round-trip",
+  "level": "differential",
+  "theorems": [
+   "ForYou.ScoreBounds.bonus_seam_flip",
+   "ForYou.ScoreBounds.pre_offset_jump"
+  ],
+  "sources": {
+   "xai-value-model/scoring.rs": [
+    "add_exploration_bonus",
+    "unoffset_score",
+    "offset_score",
+    "compute_value_scores_with_adjustment"
+   ]
+  },
+  "says": "Undoing and redoing the offset in f64 can move a sum from just below zero to zero or above. One example reverses two posts when a bonus of 0.1248 cancels P(block) = 0.004. The other raises a score by more than 10^-4 only because multipliers, all equal to 1, are applied before the offset.",
+  "gaps": "Constructed examples in settings that are off by default. They need an almost exact cancellation. No frequency is claimed.",
+  "check": "checks/ScoreBounds.py"
+ }
+]

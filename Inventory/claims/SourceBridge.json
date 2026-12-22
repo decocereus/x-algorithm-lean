@@ -1,0 +1,29 @@
+[
+ {
+  "id": "final-scores",
+  "level": "source",
+  "theorems": [
+   "Bridge.final_scores"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "weights_from_params"
+   ],
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores",
+    "compute_value_scores_with_adjustment",
+    "apply_cold_start_decisions",
+    "post_fusion_multipliers",
+    "author_pool_counts",
+    "fuse_heads",
+    "compute_weighted_score",
+    "weighted_terms",
+    "offset_score",
+    "diversity_multiplier",
+    "oon_applies"
+   ]
+  },
+  "says": "With the published ranker defaults and exact numbers, every post in a pool of any size gets ForYou.adjusted of its ForYou.base at its rank within its author.",
+  "gaps": "Relies on the Rust meaning in Bridge/Semantics.lean, which is not proved against rustc. Record fields are checked against the parsed struct declarations in Bridge/ValueTypes.lean. Exact rationals replace f64, so rounding, overflow and NaN are not covered. Assumes no exploration bonus, cold-start lift or class factors, known network membership and fewer than 128 posts per author. The network weight 0.75 is an input. Later ranker stages such as debias, dedup and DPP are not covered, nor is the served feed."
+ }
+]

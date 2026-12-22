@@ -1,0 +1,75 @@
+[
+ {
+  "id": "feed-composition-blend",
+  "level": "differential",
+  "theorems": [
+   "ForYou.FeedComposition.select_bag",
+   "ForYou.FeedComposition.blend_bag",
+   "ForYou.FeedComposition.blend_selects",
+   "ForYou.FeedComposition.blend_view",
+   "ForYou.FeedComposition.blend_only",
+   "ForYou.FeedComposition.blend_modules",
+   "ForYou.FeedComposition.blend_ads_only",
+   "ForYou.FeedComposition.blend_not_added"
+  ],
+  "sources": {
+   "home-mixer/selectors/blender_selector.rs": ["select", "partition_feed_items", "insert_prompts", "insert_who_to_follow", "insert_video_carousel", "drop_carousel_if_who_to_follow_present", "pin_push_to_home", "insert_frames", "insert_planned_frames", "insert_feed_survey"],
+   "home-mixer/selectors/mod.rs": ["select_ads_only"],
+   "home-mixer/frames/plan.rs": ["plan", "plan_in"],
+   "home-mixer/params/config.rs": ["PROMPTS_POSITION", "WHO_TO_FOLLOW_POSITION", "FEED_SURVEY_POSITION"]
+  },
+  "says": "On wire items, the modelled For You blender uses each input item at most once, edits none, and matches the feed that Delivery.lean reasons about item by item. It shows at most one push, one survey, one Who To Follow row or carousel, and eight frames. In ads-only mode it shows every ad and nothing else.",
+  "gaps": "Finite random feeds with finite scores. least_movement is not run here. Protobuf types and external crates are stand-ins. Items that look alike to the blender can trade places. Ad facts, tokenizer and ad load are parameters. A NaN score is read as 0.",
+  "check": "checks/FeedComposition.py"
+ },
+ {
+  "id": "feed-composition-neighbours",
+  "level": "differential",
+  "theorems": [
+   "ForYou.FeedComposition.compatible_agrees",
+   "ForYou.FeedComposition.settle_linked",
+   "ForYou.FeedComposition.served_filter_linked",
+   "ForYou.FeedComposition.positions_do_not_connect"
+  ],
+  "sources": {
+   "home-mixer/ads/neighbours.rs": ["NeighbourChecker", "fit"],
+   "home-mixer/filters/ad_adjacent_served_filter.rs": ["filter", "find_swap_in_candidate", "insert_eligible_neighbour"]
+  },
+  "says": "The blender model and the served-post filter model agree on which posts an ad may touch. The filter keeps that rule for all neighbours. When it moves or drops anything it writes new positions, which RequestFlow.Connected leaves out.",
+  "gaps": "Covers direct neighbours, not the gap in posts between ads. Only organic posts are checked against ads. Finite random feeds. The keyword matcher is a stand-in.",
+  "check": "checks/FeedComposition.py"
+ },
+ {
+  "id": "feed-composition-response",
+  "level": "model",
+  "theorems": [
+   "ForYou.FeedComposition.compose_composed",
+   "ForYou.FeedComposition.composed_connected",
+   "ForYou.FeedComposition.serves_connected",
+   "ForYou.FeedComposition.timeline_connected",
+   "ForYou.FeedComposition.response_fetched",
+   "ForYou.FeedComposition.response_counts",
+   "ForYou.FeedComposition.response_ads_fit",
+   "ForYou.FeedComposition.response_avoids_served",
+   "ForYou.FeedComposition.response_author_ads",
+   "ForYou.FeedComposition.response_push",
+   "ForYou.FeedComposition.response_ads_only",
+   "ForYou.FeedComposition.response_posts",
+   "ForYou.FeedComposition.response_exclusions",
+   "ForYou.FeedComposition.response_in_network",
+   "ForYou.FeedComposition.timeline_posts",
+   "ForYou.FeedComposition.request_gets_feed",
+   "ForYou.FeedComposition.full_response",
+   "ForYou.FeedComposition.push_repeats_in_carousel"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": ["build"],
+   "home-mixer/selectors/blender_selector.rs": ["select"],
+   "home-mixer/filters/ad_adjacent_served_filter.rs": ["filter"],
+   "home-mixer/filters/organic_same_author_ad_filter.rs": ["filter"],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": ["filter"]
+  },
+  "says": "The RequestFlow results hold with the modelled X blender and no blender contract. A response has at most 48 items besides server frames, at most 35 distinct organic posts and at most one push. With a blender that checks neighbours, no two ads touch and every organic post beside an ad fits it.",
+  "gaps": "The Thunder and muted-word assumptions of RequestFlow remain. safe_gap and least_movement are outside the neighbour result. A pushed post can repeat in the carousel. Ads beside pushed posts or carousels are not checked. Remote answers are arbitrary. The whole request is not run against Rust. It closes no obligation."
+ }
+]
