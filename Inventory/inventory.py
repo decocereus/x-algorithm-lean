@@ -136,6 +136,44 @@ class Rust:
         out.append((begin, self.text[begin:end]))
         return [(self.line(b + len(t) - len(t.lstrip())), t.strip()) for b, t in out if t.strip()]
 
+    def module_level(self, pattern):
+        """(match, whether it is conditional) for each match of pattern in the code outside every brace."""
+        for m in re.finditer(pattern, self.mask):
+            before = self.mask[:m.start()]
+            if before.count("{") == before.count("}"):
+                yield m, "cfg" in before[max(before.rfind(";"), before.rfind("}")) + 1:]
+
+    def uses(self):
+        """(name, path, whether it is conditional) of every module-level import. The name of a glob import is `*`."""
+        out = []
+
+        def walk(prefix, tree, conditional):
+            head, brace, _ = tree.partition("{")
+            if brace:
+                for _, part in Rust(tree).items(len(head)):
+                    walk(prefix + head, part, conditional)
+                return
+            path, _, name = (prefix + tree).partition(" as ")
+            path = path.removesuffix("::self")
+            out.append((name or path.split("::")[-1], path, conditional))
+        for m, conditional in self.module_level(r"\buse\s+([^;]+);"):
+            walk("", re.sub(r"\s*(::|[{},])\s*", r"\1", squash(m[1])), conditional)
+        return out
+
+    def binding(self, name):
+        """What name means at module level: ("const", value) or ("use", path). It must be declared there exactly once,
+        without a `cfg`. A glob import is never followed: an explicit declaration hides it, and without one the meaning is unclear."""
+        found = [("use", path, conditional) for n, path, conditional in self.uses() if n == name]
+        for m, conditional in self.module_level(rf"\b(const|static|fn|mod|struct|enum|union|trait|type|crate)\s+{name}\b"):
+            constant = re.compile(r"\s*:\s*usize\s*=(?!=)").match(self.mask, m.end())
+            if m[1] == "const" and constant:
+                found.append(("const", squash(self.text[constant.end():self.item_end(m.start()) - 1]), conditional))
+            else:
+                found.append((m[1], "", conditional))
+        if len(found) != 1 or found[0][2]:
+            raise ValueError(f"{name} has {len(found)} explicit declarations, {sum(f[2] for f in found)} of them conditional")
+        return found[0][:2]
+
 
 # --- Python and Scala items ----------------------------------------------------
 # Used only to decide whether a text that Lean parsed is a whole upstream item. Anything
@@ -633,8 +671,6 @@ class Source:
 
     def pipelines(self):
         impls, params = self.implementations(), self.params()
-        constants = dict(re.findall(r"const (\w+): \w+ =\s*([^;]+);",
-                                    self.rust["home-mixer/params/config.rs"].text))
         out, wired = {}, set()
 
         def component(name, line):
@@ -678,11 +714,7 @@ class Source:
                     raise ValueError(f"{path}: expected one list for {stage}, found {len(lists)}")
                 stages[stage] = [component(self.resolve(src, item, impls), line)
                                  for line, item in src.items(lists[0].end() - 1)]
-            size = squash(src.body("result_size", impl.start())[1])
-            value = constants.get(size.removeprefix("params::")) or re.search(
-                rf"const {size}: usize = ([^;]+);", src.text)
-            value = value if isinstance(value, str) else value[1]
-            out[impl[1]] = {"file": path, "result_size": f"{size} = {squash(value)}", "stages": stages}
+            out[impl[1]] = {"file": path, "result_size": self.limit(path), "stages": stages}
 
         folders = ("sources", "query_hydrators", "candidate_hydrators", "filters", "scorers",
                    "selectors", "side_effects")
@@ -690,6 +722,61 @@ class Source:
                          if n not in wired and i["file"].split("/")[1] in folders)
         return {"commit": COMMIT, "stage_order": STAGES, "pipelines": out,
                 "implemented_but_not_wired": unwired}
+
+    def limit(self, path):
+        """`NAME = value` for the constant that `result_size` of the pipeline in path returns, under the name it has there.
+
+        A bare name is a constant or an import of that file. `params::NAME` and imports from `crate::params` are constants
+        of params/config.rs, whatever the file itself declares. Everything else is refused, not guessed."""
+        src = self.rust[path]
+        try:
+            impls = list(re.finditer(r"\bimpl\s+CandidatePipeline<[^{]*?>\s+for\s+\w+\s*{", src.mask))
+            if len(impls) != 1:
+                raise ValueError(f"{len(impls)} pipelines")
+            start, stop = impls[0].start(), close(src.mask, impls[0].end() - 1)
+            getters = re.findall(r"\bfn\s+(result_size\w*)", src.mask[start:stop])
+            if getters != ["result_size"]:
+                raise ValueError(f"the limit comes from {getters}")
+            size = squash(src.body("result_size", start, stop)[1])
+            m = re.fullmatch(r"(?:((?:crate::)?params)::)?([A-Z][A-Z0-9_]*)", size)
+            if not m:
+                raise ValueError(f"{size!r} is not the name of a constant")
+            if not m[1]:
+                kind, value = src.binding(m[2])
+                if kind == "const":
+                    return f"{size} = {self.arithmetic(value)}"
+                if kind != "use" or not re.fullmatch(r"crate::params::[A-Z][A-Z0-9_]*", value):
+                    raise ValueError(f"{size} is `{kind} {value}`")
+                return f"{size} = {self.shared(value.split('::')[-1])}"
+            if m[1] == "params" and src.binding("params") != ("use", "crate::params"):
+                raise ValueError(f"params is {src.binding('params')}")
+            return f"{size} = {self.shared(m[2])}"
+        except ValueError as e:
+            raise ValueError(f"{path}: cannot follow result_size: {e}") from None
+
+    def shared(self, name):
+        """The value of `crate::params::name`, a constant of params/config.rs."""
+        exports = "mod config; mod param; pub use config::*; pub use param::*;"
+        if squash(self.rust["home-mixer/params/mod.rs"].mask) != exports:
+            raise ValueError("params/mod.rs exports something else")
+        if re.search(rf"\b{name}\b", self.rust["home-mixer/params/param.rs"].mask):
+            raise ValueError(f"params/param.rs also names {name}")
+        kind, value = self.rust["home-mixer/params/config.rs"].binding(name)
+        if kind != "const":
+            raise ValueError(f"{name} is `{kind} {value}` in params/config.rs")
+        return self.arithmetic(value, self.shared)
+
+    @staticmethod
+    def arithmetic(value, constant=None):
+        """value, if it is a sum, difference or product of numbers and of names that `constant` accepts."""
+        if not re.fullmatch(r"\w+(?: [-+*] \w+)*", value):
+            raise ValueError(f"cannot read the value {value!r}")
+        for term in re.findall(r"\w+", value):
+            if not re.fullmatch(r"\d[\d_]*", term):
+                if not constant or not re.fullmatch(r"[A-Z][A-Z0-9_]*", term):
+                    raise ValueError(f"cannot read {term} in the value {value!r}")
+                constant(term)
+        return value
 
     @staticmethod
     def resolve(src, item, impls):

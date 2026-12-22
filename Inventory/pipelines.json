@@ -2365,7 +2365,7 @@
   },
   "PhoenixScoresPipeline": {
    "file": "home-mixer/candidate_pipeline/phoenix_scores_pipeline.rs",
-   "result_size": "RESULT_SIZE = 35",
+   "result_size": "RESULT_SIZE = 2800",
    "stages": {
     "query_hydrators": [
      {
