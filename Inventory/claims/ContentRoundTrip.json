@@ -1,0 +1,121 @@
+[
+ {
+  "id": "content-round-trip",
+  "level": "differential",
+  "check": "checks/ContentRoundTrip.py",
+  "theorems": [
+   "ContentRoundTrip.round",
+   "ContentRoundTrip.nobody_says",
+   "ContentRoundTrip.service"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "home-mixer/scorers/vm_ranker_debias_payload.rs": [
+    "candidate_payload"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "compute"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "The parsed VMRanker::score runs with the parsed gRPC method as its network, and in that method the parsed rank calls the parsed content_dedup::apply on the request of the same run. The server has a config, no DPP, no debias models, demotion off, an idle critic and content dedup on. The stage returns, no fallback is recorded, and each post ends with the weighted score of the ranker's value model for it. Its final score is 0 if a better post keeps its own score and shares a key with it, and that of the value model otherwise. What content dedup does is no assumption here, and the parameter for it in RankRoundTrip.lean has no effect.",
+  "gaps": "The Rust meaning is written by hand in several evaluators and compared with rustc on samples. It is not proved against Rust. The bytes between the two programs are not modeled: the message is handed over as it is, and decode is assumed to give back what encode_to_vec wrote. Assumed: the conditions of RankRoundTrip.with_config without the one that content dedup changes nothing. These are no attached reply, no use of the cached critic, no repeated id, a route that is up, the same value-model parameters in both programs, no weight perturbation, author diversity on, fewer than 128 posts of one author, no NaN in the sorts, and a sort for the log line that ends. A config is off by default in args.rs, and what X deploys is not published. The stages after VMRanker, the final feed and the reach of a post are not part of it. The first build stopped in Trip.lean. The repair has not been compiled, and the comparison with rustc has not run."
+ },
+ {
+  "id": "content-round-trip-keys",
+  "level": "model",
+  "check": "checks/ContentRoundTrip.py",
+  "theorems": [
+   "ContentRoundTrip.which_repeat",
+   "ContentRoundTrip.switch_off",
+   "ContentRoundTrip.one_quote_stays"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "candidate"
+   ],
+   "home-mixer/scorers/vm_ranker_debias_payload.rs": [
+    "candidate_payload"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "Which posts share a key, in the fields of the candidates and the switches of the request. With VMRankerSendContentDedupInputs off, no debias inputs and no two posts of one original, no post loses its score. The quoted id is also sent with that switch off if debias inputs are sent. So of two quotes of one post with finite scores one ends with 0 if either lets the id through. Media and digests are sent only with VMRankerSendContentDedupInputs.",
+  "gaps": "These are statements about the model of the request and the rule. That the texts follow them is content-round-trip, with its limits. Assumed: the media of a quoted post are given only with its id. Digests and media ids are only compared for equality. How often two candidates share a key is not known. That RetweetDeduplicationFilter leaves one post of each original is read from the source and not used as a proof. The first build stopped in Trip.lean. The repair has not been compiled, and the comparison with rustc has not run."
+ },
+ {
+  "id": "content-round-trip-missing-row",
+  "level": "model",
+  "check": "checks/ContentRoundTrip.py",
+  "theorems": [
+   "ContentRoundTrip.row_counts",
+   "ContentRoundTrip.row_left_out"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "ranked_candidates"
+   ]
+  },
+  "says": "In the merge of score a row counts whatever its score is, so a row with 0 sets the score of its post to 0. A post without a row keeps its local score and is counted as missing.",
+  "gaps": "This is about the model of the merge, for any reply. The published service sends one row for each post, so a missing row needs another service or a changed text. That score records missing_candidate for such a count is compared by the check with one changed text, and is not a theorem here. The first build stopped in Trip.lean. The repair has not been compiled, and the comparison with rustc has not run."
+ },
+ {
+  "id": "content-round-trip-quotes",
+  "level": "differential",
+  "check": "checks/ContentRoundTrip.py",
+  "theorems": [
+   "ContentRoundTrip.distinct",
+   "ContentRoundTrip.two_quotes",
+   "ContentRoundTrip.zero_or_missing"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "home-mixer/scorers/vm_ranker_debias_payload.rs": [
+    "candidate_payload"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "compute"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "One run on f64 at the published values that meets every condition: two posts with different ids and authors that both quote a third post. They go out with 3.5 and 3.3, and the value model gives 2.625 and 3.3, because the first is from out of network. With VMRankerSendContentDedupInputs on they end with 0 and 3.3, and with it off with 2.625 and 3.3. The weighted scores are 3.5 and 3.3 in both runs. The same reply without the row of the first post would leave 3.5 in it.",
+  "gaps": "The posts and scores are made up. The request reuses cached scores. With debias inputs the switch alone would not change the result. powf is a parameter, and the example uses one that is exact where it is needed. That two such posts get through the filters before this scorer is read from the source and not proved. It shows that the case can occur in the model, not how often, and nothing about a feed. The first build stopped in Trip.lean. The repair has not been compiled, and the comparison with rustc has not run."
+ }
+]
