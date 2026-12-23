@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: b8d4ffbad6393e2c7e675d019d535a26a8faa54c
+          ref: e40555b79b4cb4f3c3f87c612b83c91dec2b4698
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -39,10 +39,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse 'HEAD^{tree}')" = 39d133ad68911b4e12a4a53ccb82628818012411
+          test "$(git rev-parse 'HEAD^{tree}')" = eb91a11fec3f14b0bcb9ef14698cab25a9f8972d
           git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
           test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 994
-          echo "7ee01d4fddcaab45084948e2267770303176f7511bb4d3939291a27d3572e5c7  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          echo "b2588ee3fc39c5569183fe736881e769a3a09d2fc98340fa11d0d99f295fa24d  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
           git rev-parse HEAD
           python3 --version
           nproc
@@ -105,7 +105,7 @@ jobs:
               raise SystemExit('No integrated report. Check preceding steps.')
           r = json.loads(p.read_bytes())
           lines = [
-              '### Frozen snapshot b8d4ffb',
+              '### Frozen snapshot e40555b',
               f"- {len(r['lean'])} Lean modules, {sum(v['stated']['written'] for v in r['lean'].values())} written theorems",
               f"- {len(r['checks'])} comparisons, {len(r['problems'])} problems",
               f"- {len(r['closed_obligations'])} closed and {len(r['open_obligations'])} open targets",
