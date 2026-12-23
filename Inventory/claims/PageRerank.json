@@ -1,0 +1,179 @@
+[
+ {
+  "id": "page-order-selected",
+  "level": "source",
+  "check": "checks/PageRerank.py",
+  "theorems": [
+   "PageRerank.rerankers",
+   "PageRerank.who_is_selected",
+   "PageRerank.selected_if_distinct",
+   "PageRerank.decode_order",
+   "PageRerank.explore_order",
+   "PageRerank.rest_untouched",
+   "PageRerank.nothing_lost",
+   "PageRerank.cases_apply",
+   "PageRerank.changed_texts"
+  ],
+  "sources": {
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "by_score_desc",
+    "decoded_on_top",
+    "record_rerank",
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "sample_plackett_luce",
+    "top_k_by_score",
+    "explore_top_k",
+    "record_request",
+    "enable",
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "sort"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ]
+  },
+  "says": "Running the parsed texts of both page scorers and then select, for any switches, posts and draws. Neither scorer moves a post in the list. Each gives the scores that are already there, highest first, to the posts in a chosen order. Page decode chooses the posts with a slot by slot, then the rest by score. Exploration chooses the first topK posts in the order they are drawn, then the rest, and acts only if page decode did not. No post and no score is lost or added. select sorts by the new scores and takes 50, so it uses the chosen order except that posts with equal scores go by their place in the list. A post chosen among the first 50 and not selected lost its place to a post with an equal score that is earlier in the list. Without a tie across the cut exactly the first 50 are selected. If no two scores are equal and no post is carousel-only, the selected order is the chosen one. This is the strongest form of home-scoring-4 that was found, and not the obligation as written.",
+  "gaps": "The Rust meaning in Bridge, OutcomeProof and PageProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. The library sorts are assumed to keep their documented contracts, including that they may panic on an inconsistent order. The random generator is assumed to give a number each time, although rand::rng() can panic when the system gives no seed. rerankers and who_is_selected need that no score is NaN and that no metric call panics. The enable gates of these theorems (World.decodeTurn, World.exploreTurn) are written by hand. page-order-in-pipeline has the parsed ones. The draws and exp are arbitrary, so nothing is said about how likely an order is. Carousel-only posts can take a high score and get no place among the 50. Slots are taken as given. They come from the remote decoder, or from an earlier request if a post is cached. Selected is not shown: later filters, the cut to 35 and the For You mixer are not covered here."
+ },
+ {
+  "id": "page-order-in-pipeline",
+  "level": "source",
+  "check": "checks/PageRerank.py",
+  "theorems": [
+   "PageRerank.published_place",
+   "PageRerank.in_request"
+  ],
+  "sources": {
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "score",
+    "select"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "scorers",
+    "selector",
+    "result_size"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ]
+  },
+  "says": "From the parsed constructor of the Phoenix pipeline: page decode and exploration are the last two of its five scorers, in this order, before TopKScoreSelector, and it keeps 35 posts. In every request of the parsed runner that comes back, whatever the other components do, the first three scorers left some list. If that is a list of posts without a NaN score, the parsed runner asked both parsed enables, ran those that were on, and gave the parsed select the list and scores that page-order-selected describes.",
+  "gaps": "The Rust meaning in Bridge, OutcomeProof and PageProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. The library sorts are assumed to keep their documented contracts, including that they may panic on an inconsistent order. The random generator is assumed to give a number each time, although rand::rng() can panic when the system gives no seed. The answers to the runner's questions to these three components are assumed to be runs of their parsed texts (PageProof.Cast). staged_cast proves that such components exist. Selector::run is taken to be a call of select, which was read and not parsed. Each enable is assumed to give one answer per request, and the default enable of the selector to give true. No metric call panics. Nothing is said about a request that panics or never returns, about what the first three scorers leave, or about the stages after select."
+ },
+ {
+  "id": "page-order-not-kept",
+  "level": "source",
+  "check": "checks/PageRerank.py",
+  "theorems": [
+   "PageRerank.not_in_memory",
+   "PageRerank.decode_order_lost",
+   "PageRerank.explore_order_lost",
+   "PageRerank.membership_lost",
+   "PageRerank.order_is_chosen",
+   "PageRerank.edge_cases"
+  ],
+  "sources": {
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "decoded_on_top",
+    "enable",
+    "score"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "explore_top_k",
+    "sample_plackett_luce",
+    "enable",
+    "score"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ]
+  },
+  "says": "Counterexamples to home-scoring-4 on the parsed texts with binary64. The list in memory keeps its order while the chosen order is another. With two equal scores the selected order differs from the chosen one, for each scorer. With 51 posts and one scorer on, ties change which 50 are selected, for each scorer, and the decoder's first pick can be left out. Compiled Rust selects the same posts on those three pages. Also: a missing score ties with negative infinity, a carousel-only pick takes the top score, NaN can panic the sort, exploration counts a missing score as 0, positive infinity or only negative infinity left makes the recorded probabilities NaN, and a draw of 0 can pick a post without weight.",
+  "gaps": "The Rust meaning in Bridge, OutcomeProof and PageProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. The library sorts are assumed to keep their documented contracts, including that they may panic on an inconsistent order. The random generator is assumed to give a number each time, although rand::rng() can panic when the system gives no seed. The kernel runs use a rounded exp and one sort that panics on every inconsistent order. Real Rust may instead return some order. The runs on 51 posts are derived from the theorems and not computed step by step by the kernel. The pages are made up. That such scores, ties or slots occur in production is not known."
+ },
+ {
+  "id": "page-scorers-alone",
+  "level": "source",
+  "check": "checks/PageRerank.py",
+  "theorems": [
+   "PageRerank.decode_stage",
+   "PageRerank.explore_stage",
+   "PageRerank.recorded",
+   "PageRerank.cache_changes_a_label",
+   "PageRerank.decode_twice"
+  ],
+  "sources": {
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "score",
+    "update",
+    "decoded_on_top",
+    "record_rerank"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "score",
+    "update",
+    "explore_top_k",
+    "sample_plackett_luce",
+    "record_request"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ]
+  },
+  "says": "Each scorer by itself, with any scores. In the model it panics only if a score is NaN or a metric call panics. If it returns, it returns every post and every score, also with NaN. Exploration records for each drawn post the weight it had over the total at that moment, and overwrites the field with none for all others. Cached posts change one metric label only. Decoding a decoded page again changes no score if no two scores are equal.",
+  "gaps": "The Rust meaning in Bridge, OutcomeProof and PageProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. The library sorts are assumed to keep their documented contracts, including that they may panic on an inconsistent order. The random generator is assumed to give a number each time, although rand::rng() can panic when the system gives no seed. So the list of causes for a panic is that of the model. The recorded number is the one the code computes in floating point. That it is the probability of the draw is not proved. decode_twice is about the score list and not about a full second request."
+ },
+ {
+  "id": "page-scorers-default-off",
+  "level": "differential",
+  "check": "checks/PageRerank.py",
+  "theorems": [
+   "PageRerank.off_by_default"
+  ],
+  "sources": {
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable"
+   ],
+   "home-mixer/params/param.rs": [
+    "EnablePageDecodeRerank",
+    "EnablePageRlExploration",
+    "PageRlExplorationTemperature",
+    "PageRlExplorationTopK"
+   ]
+  },
+  "says": "At the declared defaults both scorers are off and leave the list as it is. The temperature is 0.2 and topK is 64.",
+  "gaps": "The Rust meaning in Bridge, OutcomeProof and PageProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. The library sorts are assumed to keep their documented contracts, including that they may panic on an inconsistent order. The random generator is assumed to give a number each time, although rand::rng() can panic when the system gives no seed. The enable gates of this theorem are written by hand. Declared defaults are not X's deployed values. The level is differential because the release rules cannot tie a param! text to a theorem."
+ }
+]

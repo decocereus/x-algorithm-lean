@@ -3828,8 +3828,8 @@ private theorem optOrder_sorted (scores : List (Option K)) :
     have := Nat.le_total a b
     grind
 
-/-- Exact. After page decode, sorting by score serves the decoded order: scores never increase
-along it. -/
+/-- Exact. Scores never increase along the decoded order. Equal scores can appear
+in a different order when the selector breaks ties. -/
 theorem page_decode_serves_order (scores : List (Option K)) (slots : List (Option Nat))
     (h : slots.length = scores.length) (hs : slotPicks slots ≠ []) :
     (@decodeOrder K (ex F) scores slots).Pairwise fun a b =>

@@ -12,6 +12,8 @@ This is not a proof that the Rust is correct. The Lean programs were written by 
 
 These follow from the published code and defaults. They are not observations of production.
 
+**Ties can undo a decoder pick.** The theorem `page_decode_serves_order` proves that each score in the chosen order is at least as high as the next one. That allows ties. In a [two-post example](../PageProof/Examples.lean), the decoder picks post 2 first. Both scores are 2, so the selector keeps post 1 first. [PageRerank](PageRerank.md) follows both optional scorers through selection. Both are off by default.
+
 **Server flags come first.** The ranker binary starts with `--dpp-enabled` and `--config-sync-enabled` off and no debias artifact. Without config sync it reads no feature switches, so dedup and debias do not run. The switch defaults below, such as theta 0.65 and debias on, matter only if the server is started with those flags. This release does not show how X starts it.
 
 1. **A post that DPP or dedup drops is returned with score 0, not removed.** Home Mixer then sorts all posts and keeps 50. The dropped post is kept exactly when the posts with a positive score, plus the zero-score posts before it in the input, number fewer than 50. It always beats a negative score. In a pool of 50 or fewer nothing is cut. Later visibility filters and the final 35 can still remove it. A post that the reply leaves out is different: it keeps its local score. `removed_post_selected_iff`, `zero_score_selected_iff`, `zero_score_extremes`, `distinct_ids_take_reply`

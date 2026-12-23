@@ -876,12 +876,15 @@ def main():
         env = {**os.environ, "LEAN_PATH": str(lib)}
         RunnerComposition.TOP = "ServerPath"
         read = patterns(up, tmp, env)
-        with ThreadPoolExecutor(WORKERS) as pool:
+        # `other` runs compile_all, which only waits for its jobs in `pool`. In `pool` it would hold the only worker on one CPU.
+        with ThreadPoolExecutor(WORKERS) as pool, ThreadPoolExecutor(1) as other:
+            # Compiled Rust takes a worker too, so at most WORKERS processes run.
+            answers = lambda *args: pool.submit(Entry.answers, *args).result()
             pinned = pool.submit(build_rust, tmp / "pinned", files, env, True)
             built = [pool.submit(build_rust, tmp / f"edit{i}", changed, env, False) for i, (changed, _) in enumerate(mutants)]
             joined = pool.submit(build_rust, tmp / "joined", files, env, True, True)
             joined_built = [pool.submit(build_rust, tmp / f"joined{i}", changed, env, False, True) for i, (changed, _) in enumerate(joined_mutants)]
-            modules = pool.submit(RunnerComposition.compile_all, pool, lib)
+            modules = other.submit(RunnerComposition.compile_all, pool, lib)
             labels = pinned.result()
             cases = requests(labels)
             (lib / "Driver.lean").write_text(driver(labels))
@@ -906,7 +909,7 @@ def main():
             joined_leans = [pool.submit(lean_run, "joined", f"both{k}.txt", "-", "-") for k in range(WORKERS)]
             followed = [i for i, e in enumerate(JOINED_EDITS) if e[3]]
             joined_edits = pool.submit(lean_run, "joined", "some.txt", *(x for i in followed for x in (JOINED_EDITS[i][3], f"joined{i}.txt")))
-            rust = Entry.answers([tmp / "pinned/pinned"], tmp, env, cases)
+            rust = answers([tmp / "pinned/pinned"], tmp, env, cases)
             coverage(cases, rust, REACHED)
             for k, job in enumerate(leans):
                 agree("published text", parts[k], rust[k::WORKERS], job.result())
@@ -914,19 +917,19 @@ def main():
             lean = {i: job.result()[n * len(some):(n + 1) * len(some)] for g, job in zip(groups, edits) for n, i in enumerate(g)}
             for i, edit in enumerate(EDITS):
                 built[i].result()
-                out = Entry.answers([tmp / f"edit{i}/pinned"], tmp, env, some)
+                out = answers([tmp / f"edit{i}/pinned"], tmp, env, some)
                 changes.append(sum(a != b for a, b in zip(rust, out)))
                 need(changes[-1], f"compiled Rust does not show the edit {edit}")
                 agree(f"edit {edit}", some, out, lean[i])
             joined.result()
-            whole = Entry.answers([tmp / "joined/pinned"], tmp, env, both)
+            whole = answers([tmp / "joined/pinned"], tmp, env, both)
             coverage(both, whole, JOINED_REACHED)
             for k, job in enumerate(joined_leans):
                 agree("server and runner", both[k::WORKERS], whole[k::WORKERS], job.result())
             joined_changes, out_of = [], joined_edits.result()
             for i, edit in enumerate(JOINED_EDITS):
                 joined_built[i].result()
-                out = Entry.answers([tmp / f"joined{i}/pinned"], tmp, env, some)
+                out = answers([tmp / f"joined{i}/pinned"], tmp, env, some)
                 joined_changes.append(sum(a != b for a, b in zip(whole, out)))
                 need(joined_changes[-1], f"the joined program does not show the edit {edit}")
                 if i in followed:

@@ -9,7 +9,7 @@ LEAN_NUM_THREADS=2 PYTHON_CPU_COUNT=2 \
 python3 -B VerifyAll.py --source DIR --jobs 2 --check-jobs 1 --json report.json
 ```
 
-These are also the defaults. Run one at a time. Allow tens of minutes for a full run. The 164-module snapshot took about 37 minutes on a 12-core Mac while other builds were running.
+These are also the defaults. Run one full check at a time. For reference, the [499-module snapshot](https://github.com/decocereus/x-algorithm-lean/commit/475d9ddac770e7bd0056acd1537d9d1f5be0574d) took about 89 minutes with `--jobs 1 --check-jobs 1` and both environment variables set to 2.
 
 | Setting | Limits | Does not limit |
 | --- | --- | --- |
@@ -21,6 +21,16 @@ These are also the defaults. Run one at a time. Allow tens of minutes for a full
 `--jobs` and `--check-jobs` run side by side, so 2 and 1 means two Lean commands plus one comparison. Both must be positive. A timeout, Ctrl-C or `kill` ends every process the run started and removes its builds.
 
 To check one folder, copy it with its imports, `VerifyAll.py`, `lean-toolchain` and `Inventory/{Audit.lean,inventory.py,areas.json}` to an empty folder and run `VerifyAll.py --no-source` there.
+
+## Test the worker limit
+
+With Python 3.13 or later, run the [scheduling test](../Inventory/test_worker_count.py) against a local copy of the pinned source.
+
+```sh
+python3 -B Inventory/test_worker_count.py DIR
+```
+
+The test runs `HandlerQueries` and `ServerPath` with one worker and then two. It replaces compilation with short waits and checks that each module is scheduled once and the number of concurrent jobs stays within the limit. Previously, the only worker could wait forever for a build it had queued for itself. A separate thread now coordinates the build. Run the full check above to compare actual Rust and Lean results.
 
 ## Default and `--require-complete`
 

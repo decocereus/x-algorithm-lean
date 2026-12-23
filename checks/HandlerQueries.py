@@ -465,10 +465,13 @@ def main():
         os.environ["LEAN_NUM_THREADS"] = "1"
         env = {**os.environ, "LEAN_PATH": str(lib)}
         RunnerComposition.TOP = "HandlerQueries"
-        with ThreadPoolExecutor(WORKERS) as pool:
+        # `other` runs compile_all, which only waits for its jobs in `pool`. In `pool` it would hold the only worker on one CPU.
+        with ThreadPoolExecutor(WORKERS) as pool, ThreadPoolExecutor(1) as other:
+            # Compiled Rust takes a worker too, so at most WORKERS processes run.
+            answers = lambda *args: pool.submit(Entry.answers, *args).result()
             pinned = pool.submit(build_rust, tmp / "pinned", files, env)
             built = [pool.submit(build_rust, tmp / f"edit{i}", changed, env) for i, (changed, _) in enumerate(mutants)]
-            modules = pool.submit(RunnerComposition.compile_all, pool, lib)
+            modules = other.submit(RunnerComposition.compile_all, pool, lib)
             labels = pinned.result()
             cases = requests(labels)
             some = cases[:EDIT_CASES]
@@ -485,7 +488,7 @@ def main():
             leans = [pool.submit(lean_run, f"part{k}.txt", "-") for k in range(WORKERS)]
             groups = [range(k, len(GROUPS), WORKERS) for k in range(WORKERS)]
             edits = [pool.submit(lean_run, "some.txt", *(f"edit{i}.txt" for i in g)) for g in groups]
-            rust = Entry.answers([tmp / "pinned/pinned"], tmp, env, cases)
+            rust = answers([tmp / "pinned/pinned"], tmp, env, cases)
             coverage(cases, rust)
             for k, job in enumerate(leans):
                 ServerPath.agree("published text", cases[k::WORKERS], rust[k::WORKERS], job.result())
@@ -493,7 +496,7 @@ def main():
             changes = []
             for i, group in enumerate(GROUPS):
                 built[i].result()
-                out = Entry.answers([tmp / f"edit{i}/pinned"], tmp, env, some)
+                out = answers([tmp / f"edit{i}/pinned"], tmp, env, some)
                 moved = [sum(a != b for a, b in zip(rust[e:len(some):12], out[e::12])) for e in range(12)]
                 for edit in group:
                     need(all(moved[e] for e in edit[3]), f"compiled Rust does not show the edit {edit}: {moved}")

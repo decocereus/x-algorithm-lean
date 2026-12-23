@@ -1,0 +1,224 @@
+[
+ {
+  "id": "rank-reply-switches",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.params_source",
+   "RankReplyPath.dpp_switch"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "resolve_params",
+    "dpp_enabled"
+   ]
+  },
+  "says": "Running the parsed resolve_params and dpp_enabled: the ranker has no parameters exactly if it has no config. With a config a request without a viewer gets those of resolve_anonymous. DPP is allowed if there are no parameters. With parameters it needs DppEnabled, and on a topic request also TopicDppEnabled.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. What RankingConfig::resolve and resolve_anonymous put into the parameters is arbitrary."
+ },
+ {
+  "id": "rank-reply-rows",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.rows_source",
+   "RankReplyPath.row_of_post",
+   "RankReplyPath.one_row_each",
+   "RankReplyPath.rows_by_id"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "ranked_candidates"
+   ]
+  },
+  "says": "For any posts, any list of final scores and any value-model output, the parsed ranked_candidates gives row i the id of post i, final score i, and the value model's weighted score and heads i. There is one row for each post, in the order of the request, exactly if there are at least as many scores as posts. A shorter list cuts off the last posts without an error. With enough scores an id has as many rows as the request has posts with it, so there is one row for each id only if no id was sent twice. It panics exactly if the value model has too few weighted scores, or too few lists of heads, for the rows.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. RankRequest and RankedCandidate come from a schema that is not in the release."
+ },
+ {
+  "id": "rank-reply-default",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.release_default",
+   "RankReplyPath.unscored_row"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "resolve_params",
+    "dpp_enabled",
+    "ranked_candidates",
+    "served_pre_dpp_scores"
+   ]
+  },
+  "says": "In a server without a config and without DPP the parsed rank answers every request with one row for each post, in order. The score is the one that was sent, or 0.0 if none was, so a post without a score is in the reply and not missing. There is no weighted score and there are no heads, also if the request asks for the value model.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. The value model and the three later stages take part with their own texts, for which this claim takes no credit. No config and no DPP are what args.rs has as defaults: the check reads them and the two branches of main.rs as text. How X starts the server is not published."
+ },
+ {
+  "id": "rank-reply-plain",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.rank_source",
+   "RankReplyPath.answers_each",
+   "RankReplyPath.plain_panics",
+   "RankReplyPath.model_panics"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ]
+  },
+  "says": "Without DPP the parsed rank runs the value model, demotion, content dedup and the critic in this order, and serves the scores after them, with 0.0 for a post without one. If the stages end and keep the length of their slice, and the value model has a number for each post, there is one row for each post. If the value model panics there is no answer. After it there is none exactly if a stage panics or the value model is too short for the rows. With DPP a panic in the value model is an Err.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. What the three stages do after their switches is an arbitrary function. That they keep the length of the slice is a hypothesis, which their Rust type gives. When the value model panics is not said."
+ },
+ {
+  "id": "rank-reply-stage-switches",
+  "level": "differential",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.rank_source"
+  ],
+  "sources": {
+   "vm-ranker/scoring/negativity_demotion.rs": [
+    "apply",
+    "from_params"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ],
+   "vm-ranker/scoring/critic.rs": [
+    "apply"
+   ],
+   "vm-ranker/ranking_config.rs": [
+    "author_rules"
+   ]
+  },
+  "says": "When each stage after the value model runs is read from its text: the parsed apply is run up to the end of its switches. Without parameters none of them runs. Demotion also needs its author rules and settings, which from_params reads.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. Only the first statements of each apply are run. The rest is an arbitrary function here, and Reranking.lean models it. In the comparison its result is recorded from rustc and given to the evaluator, which must ask for exactly the recorded scores. author_rules only returns a field, and has no edited copy."
+ },
+ {
+  "id": "rank-reply-config",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.with_config",
+   "RankReplyPath.round_example"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ]
+  },
+  "says": "With a config and without DPP the parsed rank answers with the value model of ScoringInputs.lean on the pool of the request: one row for each post in order, with its final score, its weighted score, and its heads if the request asks for them. The conditions hold together at the published parameters for each pool of fewer than 16 posts without a NaN.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. Values lists the conditions. They include those of LocalValue.ranker_source, no DPP, no debias, and that demotion, content dedup and the critic change nothing. DPP and content dedup are on in the published parameters, so this needs a server without DPP, which is the default of its flag, and a pool without repeats. That the request holds the pool is a hypothesis. This claim takes no credit for the text of the value model."
+ },
+ {
+  "id": "rank-reply-dpp",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.dpp_source",
+   "RankReplyPath.dpp_answer",
+   "RankReplyPath.dpp_errors"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "dpp_enabled",
+    "apply_dpp_overrides",
+    "ranked_candidates"
+   ]
+  },
+  "says": "With DPP the parsed rank changes the settings of the server by the parameters, or without parameters by the overrides of the request that are not zero, asks for semantic codes only with a client, a window and a positive weight, and serves the list that DPP returns. There is one row for each post exactly if that list is long enough. After the value model a panic in the blocking task, or a task that the runtime gives up, makes rank return an Err.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. What DPP computes, the history, the semantic codes and the runtime are parameters. The history and the codes are read before the blocking task and are total functions here, so nothing is said about a panic in them. spawn_blocking is a hand-written model of tokio in a build that unwinds."
+ },
+ {
+  "id": "rank-reply-dpp-length",
+  "level": "differential",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.dpp_closing"
+  ],
+  "sources": {
+   "vm-ranker/scoring/dpp_model.rs": [
+    "rank_with_memo"
+   ]
+  },
+  "says": "The closing expression of rank_with_memo, run on any scores by id, gives one score for each post of the request, in order, and 0.0 for a post that is not among them. If DPP returns such a list, rank answers with one row for each post.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. Only the closing expression is parsed, under a signature that is not in the release. The check reads as text that it is the end of the function and that no return or ? comes before it. That the code before it ends, and with which scores, is not proved."
+ },
+ {
+  "id": "rank-reply-service",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.service_source",
+   "RankReplyPath.service_answers",
+   "RankReplyPath.service_default",
+   "RankReplyPath.service_refuses",
+   "RankReplyPath.service_fails"
+  ],
+  "sources": {
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ]
+  },
+  "says": "The parsed gRPC method refuses with resource_exhausted if the semaphore has no permit, sends an Err of rank as an internal error, and else sends the rows of rank unchanged, in the order of the request, if the sort for its log lines ends. It sorts the rows for those lines only. If that sort panicked there would be no reply. In the release default the RankResponse has the copied scores.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. Tonic, the semaphore, metrics, logs, the sort and the debias stores are stand-ins or parameters. That the sort panics is a hypothesis, and no claim about the real service. The size limits of 20 MiB, compression, deadlines and the network are outside the text."
+ },
+ {
+  "id": "rank-reply-round",
+  "level": "differential",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.off_round",
+   "RankReplyPath.off_stage",
+   "RankReplyPath.on_round",
+   "RankReplyPath.orders_change"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ]
+  },
+  "says": "The two replies that LocalValue assumed are what the parsed rank gives for the pool. Without a config and DPP the home mixer has the same posts in the same order, with the same scores, after that reply as after a failed call. With a config, on f64, it has the local scores after an error and the scores of the ranker's value model after the answer. On three made-up pools at the published parameters two posts change their order.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. That the request holds the pool is a hypothesis: RequestShape::build is not parsed here, and RankRequestPath.lean is not joined to this by a theorem. The ids are distinct. off_stage also needs that no reply is attached and that the cached critic is not used. on_round has the conditions of with_config. The reply is passed on as a value, so the wire format is assumed to keep it. The predictions in the pools are made up. home-scoring-1 is not discharged."
+ },
+ {
+  "id": "rank-reply-examples",
+  "level": "model",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankReplyPath.examples",
+   "RankReplyPath.log_sort_nan",
+   "RankReplyPath.changed_texts"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "dpp_enabled",
+    "resolve_params",
+    "apply_dpp_overrides",
+    "ranked_candidates"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ],
+   "vm-ranker/scoring/critic.rs": [
+    "apply"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ]
+  },
+  "says": "Small calls with a made-up value model and DPP: each branch of rank is taken, a DPP list with one score gives one row for three posts, and the same panic in the value model is no answer without DPP and an Err with it. The comparison in the log sort is no order if there is a NaN. Eight texts with one change give other results.",
+  "gaps": "The answers of the value model, the stages and DPP are made up. log_sort_nan has the closure of the text, and its meaning is written by hand. That sort_by of the rustc used here panics on some made-up NaN scores is seen in the test harness only. Whether a NaN reaches the sort on the real service is not known."
+ }
+]

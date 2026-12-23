@@ -1,0 +1,217 @@
+[
+ {
+  "id": "prediction-stage-results",
+  "level": "source",
+  "check": "checks/PredictionAttach.py",
+  "theorems": [
+   "PredictionAttach.phoenix_source",
+   "PredictionAttach.immersive_source",
+   "PredictionAttach.stage_source",
+   "PredictionAttach.pipeline_source",
+   "PredictionAttach.possible_results",
+   "PredictionAttach.nothing_lost",
+   "PredictionAttach.returns_if_answered",
+   "PredictionAttach.silence_gives_no_list",
+   "PredictionAttach.no_sequence_erases",
+   "PredictionAttach.off_keeps",
+   "PredictionAttach.phoenix_is_off",
+   "PredictionAttach.immersive_is_off",
+   "PredictionAttach.failure_keeps",
+   "PredictionAttach.immersive_keeps_marks",
+   "PredictionAttach.settings_exist",
+   "PredictionAttach.examples",
+   "PredictionAttach.changed_texts"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable",
+    "score",
+    "update",
+    "ranked_by_ranker",
+    "with_home_excursion_heads",
+    "continuous_values",
+    "home_future_time_5m_secs"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "is_enabled",
+    "is_wanted",
+    "ranks_by_immersive_scores",
+    "needs_immersive_scores",
+    "is_carousel_video"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_original_tweet_id"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "score"
+   ],
+   "home-mixer/models/query.rs": [
+    "reuses_cached_scores"
+   ]
+  },
+  "says": "Running the parsed scorer stage of the pipeline with PhoenixScorer and ImmersiveVideoScorer. Whatever the outside answers, a run that returns gives the same posts in the same order, and only nine Phoenix fields and immersive_scores can differ. Without a scoring_sequence, which is None and not an empty history, the nine fields of every post are reset to defaults, only the clock is read, and no video is asked about. If PhoenixScorer is off, or if the call fails, the fields stay. A failure of the second call leaves what the first scorer wrote. The stage returns if everyone who is asked answers, even with an error. If Phoenix never answers and its scorer has something to ask, the stage never returns. Later scorers get what these two left.",
+  "gaps": "The Rust meaning in AttachProof/Eval.lean and OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in AttachProof/Model.lean, and CarouselScoring::from_query from two of its lines. The clock, author_counts_for, both request builders, record_sent_post_engagers and predict may answer anything, panic or stay silent. The decider, resolve_cluster, page_decode_params, ranker_vm_rank_spec, RankResponse::decode, SlateContext::from and the methods of PredictNextActions are arbitrary functions that always return. Nothing is said about what Phoenix predicts, about scores of an id that it does not have, or about time limits. no_sequence_erases needs that a default PhoenixScores, which is not published, has no video_open_score. Needs each switch in the table with its declared type. Metrics are calls without an effect. The StageStats calls of the pipeline are values without an effect. The compiled pipeline stage uses an enum in place of dyn Scorer. When cached posts reach this stage, and that a successful lookup of an empty history is Some, was read, not proved. changed_texts also has a part about VMRanker, which the second agent added and nobody else read. The rest was reviewed by that agent, and by no person."
+ },
+ {
+  "id": "prediction-per-post",
+  "level": "source",
+  "check": "checks/PredictionAttach.py",
+  "theorems": [
+   "PredictionAttach.phoenix_source",
+   "PredictionAttach.immersive_source",
+   "PredictionAttach.possible_results",
+   "PredictionAttach.same_original",
+   "PredictionAttach.other_ids_unused",
+   "PredictionAttach.same_for_all",
+   "PredictionAttach.last_pick",
+   "PredictionAttach.no_pick",
+   "PredictionAttach.slot_of_pick",
+   "PredictionAttach.existing_kept",
+   "PredictionAttach.asked_gets",
+   "PredictionAttach.asked_after_phoenix",
+   "PredictionAttach.examples",
+   "PredictionAttach.changed_texts"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "score",
+    "with_home_excursion_heads",
+    "continuous_values",
+    "home_future_time_5m_secs"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "score"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "is_carousel_video"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_original_tweet_id"
+   ]
+  },
+  "says": "After an answer, what a post gets from Phoenix depends on its original id only. A repost gets the values of the original, and what the answer has under the repost's own id is not used. Every post gets the new prediction_request_id, also one that the answer does not have. Of several page decode picks with one id the last one counts, with its place cut to 32 bits, and without a pick there is no slot and no probability. An immersive score that is there is never replaced. After an answer of the first call, a post is asked about in the second if that answer has a video_open_score for it, it has a video and at most one medium, is no reply and has no immersive score.",
+  "gaps": "The Rust meaning in AttachProof/Eval.lean and OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in AttachProof/Model.lean, and CarouselScoring::from_query from two of its lines. The theorems about single posts are about marksOf and immersiveOf, which possible_results ties to the parsed texts. HashMap and BTreeMap enter only as maps in which a later insert replaces an earlier one. slot_of_pick needs at most 2^32 picks. f64 as f32 keeps its argument in Lean, and the check compares the rounded value. The methods of PredictNextActions are arbitrary functions of the id and the column, because the type is not published. What candidate_scores gives for an unknown id is left open. Nothing is said about reach. Reviewed by a second agent, and by no person."
+ },
+ {
+  "id": "prediction-ranking-handoff",
+  "level": "differential",
+  "check": "checks/PredictionAttach.py",
+  "theorems": [
+   "PredictionAttach.pipeline_source",
+   "PredictionAttach.first_three",
+   "PredictionAttach.first_three_return",
+   "PredictionAttach.attached_ranking",
+   "PredictionAttach.attached_when",
+   "PredictionAttach.settings_exist",
+   "PredictionAttach.examples"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "ranked_by_ranker",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "score"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ]
+  },
+  "says": "Running the parsed scorer stage with PhoenixScorer, ImmersiveVideoScorer and VMRanker. A run that returns has the same posts in the same order, and each score is explained by OutcomeProof.At on the posts that the first two scorers left, with local scores that satisfy the contract of the parsed cold start on those posts. PhoenixScorer attaches a ranking exactly if EnableRankerVmRank is on and the result has no error, has bytes and they decode. An attached ranking is merged for all posts by their own ids, and no ranking, prediction or label is asked for. The run returns if everyone who is asked answers.",
+  "gaps": "The Rust meaning in AttachProof/Eval.lean and OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in AttachProof/Model.lean, and CarouselScoring::from_query from two of its lines. Has all assumptions of RankerOutcome.lean: ranges of follower counts, a total order for total_cmp, random_range inside its range, and switches with their declared types. Needs that no post arrives with an attached ranking, which #[serde(skip)] suggests and which was read, not proved. The value model is an arbitrary function of the request and the full post. In the comparison with rustc the cold start is off, there is no xDS client and no cached critic, and the ranker sends no topics, history or labels. checks/RankerOutcome.py covers those. The last two scorers are not run. A post and its repost together, as in one example, do not pass the repost filter of the Phoenix candidate pipeline. Which ids Phoenix puts into an attached ranking is not published. The part about the contract of the local scores was added by the second agent and read by nobody else. Reviewed by a second agent, and by no person."
+ },
+ {
+  "id": "prediction-empty-history",
+  "level": "differential",
+  "check": "checks/PredictionAttach.py",
+  "theorems": [
+   "PredictionAttach.sequence_never_erases",
+   "PredictionAttach.no_sequence_erases",
+   "PredictionAttach.sequence_examples"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/models/query.rs": [
+    "reuses_cached_scores"
+   ]
+  },
+  "says": "With any scoring_sequence, also one without actions, the parsed scorer stage never resets the Phoenix fields: they stay after a failure, or each post has what the answer says. Only a missing sequence resets them. On one request with an empty sequence Phoenix is asked. On rescored cached posts a missing sequence takes the old scores and a failed call keeps them.",
+  "gaps": "The Rust meaning in AttachProof/Eval.lean and OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in AttachProof/Model.lean, and CarouselScoring::from_query from two of its lines. That the hydrator gives Some for a viewer without history, and None only after a failure or with its switch off, was read and pinned, not proved. What Phoenix predicts for an empty history is not published. Needs each switch in the table with its declared type. Written by the second agent and read by nobody else."
+ },
+ {
+  "id": "prediction-lone-repost",
+  "level": "differential",
+  "check": "checks/PredictionAttach.py",
+  "theorems": [
+   "PredictionAttach.own_row_or_local",
+   "PredictionAttach.fallback_value",
+   "PredictionAttach.lone_repost",
+   "PredictionAttach.one_of_each",
+   "PredictionAttach.lone_examples",
+   "PredictionAttach.original_rows_miss",
+   "PredictionAttach.own_rows_hit",
+   "PredictionAttach.changed_texts"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "score"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "With an attached ranking, a post whose id does not occur before it has the score of the last row with its own id, or else its local score. A row for the original of a repost is not used. This holds for a list of one repost through all three scorers. The local score of a post that the cold start does not lift is its cached weighted score or what the value model makes of it. The parsed repost filter leaves at most one post of each original, so such a list is what remains of a post and its repost if the repost comes first. If all rows have original ids, a repost keeps its local score unless its own id is the original of another post. If there is a row for each own id, the lookup never misses.",
+  "gaps": "The Rust meaning in AttachProof/Eval.lean and OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in AttachProof/Model.lean, and CarouselScoring::from_query from two of its lines. The last two statements are conditions. Which ids Phoenix puts into an attached ranking is not published. That the filter runs before the scorers and that nothing adds posts in between was read, and the order is pinned. The filter is parsed and run by Bridge, whose posts are another Lean type, and the two are linked by ids only in the comparison with rustc. Has all assumptions of prediction-ranking-handoff. Says nothing about how often a case occurs, about reach, or that falling back is better or worse. Written by the second agent and read by nobody else."
+ },
+ {
+  "id": "prediction-row-ids",
+  "level": "differential",
+  "check": "checks/PredictionAttach.py",
+  "theorems": [
+   "PredictionAttach.ids_sent",
+   "PredictionAttach.ranker_answers"
+  ],
+  "sources": {
+   "home-mixer/models/candidate.rs": [
+    "as_tweet_info",
+    "get_original_tweet_id"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "candidate"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "ranked_candidates"
+   ]
+  },
+  "says": "as_tweet_info sends Phoenix the original id as tweet_id and the id of a repost as retweeting_tweet_id. RequestShape::candidate sends the ranker the own id as tweet_id and the original as retweeted_tweet_id. The published ranked_candidates gives one row for each candidate that has a score, in order, with the tweet_id of that candidate.",
+  "gaps": "The Rust meaning in AttachProof/Eval.lean and OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in AttachProof/Model.lean, and CarouselScoring::from_query from two of its lines. Of as_tweet_info and candidate only the expressions of two fields each are run, found in the parsed tree. Nothing is said about their other fields. zip and unwrap_or_default are linked by hand. ranker_answers needs an entry of the value model for each candidate. The calls around these functions, the scores and the transport are not in it. That Phoenix's published server repeats the tweet_id it was sent was read and pinned. How PredictNextActions looks up an id, and how Phoenix asks the ranker for an attached ranking, is not published. Written by the second agent and read by nobody else."
+ }
+]

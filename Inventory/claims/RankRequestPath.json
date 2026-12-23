@@ -1,0 +1,248 @@
+[
+ {
+  "id": "request-shape",
+  "level": "source",
+  "check": "checks/RankRequestPath.py",
+  "theorems": [
+   "RankRequestPath.shape_source"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query"
+   ],
+   "home-mixer/models/query.rs": [
+    "reuses_cached_scores"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "eligible",
+    "shows",
+    "shows_exact"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "includes_top_heads"
+   ]
+  },
+  "says": "For any switches and any query, running the parsed from_query gives the nine flags that shapeOf in Model.lean writes out. The parsed reuses_cached_scores, includes_top_heads and shows_exact give theirs, and never panic.",
+  "gaps": "The Rust meaning is the evaluator in Bridge, written by hand and compared with rustc on samples, not proved. That one function calls another by its name is linked by hand. A query is a record with the fields that these texts read. The values of the switches are arbitrary."
+ },
+ {
+  "id": "request-payload",
+  "level": "source",
+  "check": "checks/RankRequestPath.py",
+  "theorems": [
+   "RankRequestPath.payload_source"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker_debias_payload.rs": [
+    "candidate_payload"
+   ]
+  },
+  "says": "For any post, topic, labels and values of the three switches, running the parsed candidate_payload gives the bytes of the payload that sheetOf in Model.lean writes out, or none if no part of it is asked for.",
+  "gaps": "The Rust meaning is the evaluator in Bridge, written by hand and compared with rustc on samples, not proved. The message types are generated from a schema that is not in the release. That decoding undoes encoding, and that a field with its default value takes no bytes, is assumed. content_features::build, build_quoted and content_features_proto are arbitrary functions of the post. u64::try_from is read as an option."
+ },
+ {
+  "id": "request-union",
+  "level": "source",
+  "check": "checks/RankRequestPath.py",
+  "theorems": [
+   "RankRequestPath.union_source"
+  ],
+  "sources": {
+   "home-mixer/models/candidate.rs": [
+    "union"
+   ]
+  },
+  "says": "Running the parsed VideoQualityLabels::union joins two sets of marks one by one, for any marks.",
+  "gaps": "The Rust meaning is the evaluator in Bridge, written by hand and compared with rustc on samples, not proved."
+ },
+ {
+  "id": "request-texts",
+  "level": "differential",
+  "check": "checks/RankRequestPath.py",
+  "theorems": [
+   "RankRequestPath.labels_source",
+   "RankRequestPath.candidate_source",
+   "RankRequestPath.build_source"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "build",
+    "candidate",
+    "viewer_context_proto",
+    "phoenix_scores_proto",
+    "DPP_VALUE_MODEL_ID"
+   ],
+   "home-mixer/scorers/vm_ranker_engagement_labels.rs": [
+    "any"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "is_empty"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_topic_request"
+   ]
+  },
+  "says": "For any switches, query, posts, local results, topics and labels, with four lists of any lengths, running the parsed build gives the request that Model.lean writes out, with every field. The same holds for candidate, viewer_context_proto and the functions that tell whether a label has any mark.",
+  "gaps": "The Rust meaning is the evaluator in Bridge, written by hand and compared with rustc on samples, not proved. The message types are generated from a schema that is not in the release. That decoding undoes encoding, and that a field with its default value takes no bytes, is assumed. Bridge.parseItem refuses build, candidate and PostLabels::any, because each uses a name that is not in the text, so ScoringInputs.readItem reads them. That reader has no filter, so the claim stays at differential. Links between the functions are written by hand. The features of a post, the served history, both request types, the bytes of the request payload, topics and switch values are arbitrary."
+ },
+ {
+  "id": "request-rows",
+  "level": "differential",
+  "check": "checks/RankRequestPath.py",
+  "theorems": [
+   "RankRequestPath.rows_length",
+   "RankRequestPath.rows_order",
+   "RankRequestPath.row_at",
+   "RankRequestPath.labels_reach",
+   "RankRequestPath.topics_reach",
+   "RankRequestPath.dedup_reaches",
+   "RankRequestPath.marks_reach"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "build",
+    "candidate"
+   ],
+   "home-mixer/scorers/vm_ranker_debias_payload.rs": [
+    "candidate_payload"
+   ],
+   "home-mixer/scorers/vm_ranker_engagement_labels.rs": [
+    "any"
+   ]
+  },
+  "says": "In the request of build_source, the number of rows is the smaller of the number of candidates and of local results. The posts are a prefix of the candidates in their order, and all of them if the lengths are equal. Row i is made from place i of each list, a missing topic is no topic and a missing label has no marks. The labels and the topic of a row reach the ranker for any switches, also if no payload is made. With the content dedup switch on, a post that has a quoted id or media of its own sends the quoted id and the ids, md5s and source posts of its own media and then of the quoted post's.",
+  "gaps": "The Rust meaning is the evaluator in Bridge, written by hand and compared with rustc on samples, not proved. The message types are generated from a schema that is not in the release. That decoding undoes encoding, and that a field with its default value takes no bytes, is assumed. The two marks of labels[i] that also stand in the local result, negative sentiment and video quality, are not read by build. Media of a quoted post alone start no payload."
+ },
+ {
+  "id": "request-modes",
+  "level": "differential",
+  "check": "checks/RankRequestPath.py",
+  "theorems": [
+   "RankRequestPath.cached_additive",
+   "RankRequestPath.fresh_or_shown",
+   "RankRequestPath.multiplicative_all",
+   "RankRequestPath.head_flags"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query"
+   ],
+   "home-mixer/models/query.rs": [
+    "reuses_cached_scores"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "eligible",
+    "shows",
+    "shows_exact"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "includes_top_heads"
+   ]
+  },
+  "says": "In the shape of shape_source, a cached request in additive mode without shown heads sends no debias inputs, asks for no engagement labels and keeps cached weighted scores. Every other request follows the two switches. Cached weighted scores are left out in multiplicative mode and only there. Exact heads are asked for only with top heads, and never for a request about the ranking of one post.",
+  "gaps": "The Rust meaning is the evaluator in Bridge, written by hand and compared with rustc on samples, not proved. How feature switches get their values is not covered. A cached request here means reuses_cached_scores: cached posts and no rescoring. CachedPostsQueryHydrator clears the weighted score of cached posts when it asks for rescoring, so in the published pipeline the third flag matters for cached requests only."
+ },
+ {
+  "id": "request-leaves-score",
+  "level": "differential",
+  "check": "checks/RankRequestPath.py",
+  "theorems": [
+   "RankRequestPath.score_request",
+   "RankRequestPath.request_sent",
+   "RankRequestPath.client_rows",
+   "RankRequestPath.every_pool",
+   "RankRequestPath.every_answer",
+   "RankRequestPath.own_ids",
+   "RankRequestPath.unscored_rows",
+   "RankRequestPath.attached_sends_nothing"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score",
+    "local_scores",
+    "rank",
+    "rank_with_cached_critic"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "home-mixer/scorers/vm_ranker_debias_payload.rs": [
+    "candidate_payload"
+   ],
+   "home-mixer/scorers/vm_ranker_engagement_labels.rs": [
+    "any"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "union"
+   ]
+  },
+  "says": "When the parsed from_query, build and union stand in for the open ones of RankerOutcome, each call of the parsed VMRanker::score to the ranker and to Phoenix carries one request. It has one row for each candidate, in order, with the score and lift of the author cold start, the cached weighted score of the candidate, the topic and label at that place, and marks merged from candidate and label. zip cuts nothing, because score makes the local list from the same candidates. A repost is sent under its own id with the original beside it. If no candidate has a weighted score, no row has one. If every service answers, also with an error, such a call is made. If a reply is attached to the first candidate, none is made. The rows are LocalValueProof.rows of the pool that was scored locally, which was a hypothesis of LocalValue.ranker_source. For every list of posts, every value of the switches of the request and any topics and labels there is such a run on f64.",
+  "gaps": "The Rust meaning is the evaluator in Bridge, written by hand and compared with rustc on samples, not proved. The message types are generated from a schema that is not in the release. That decoding undoes encoding, and that a field with its default value takes no bytes, is assumed. Needs RankerOutcome.Setting and that the topic and label services keep to their Rust types. score_request and request_sent need that no reply is attached. The link from RankerOutcome to these texts is written by hand, and the three ineligible marks of a label are arbitrary there. candidate_topics and post_labels are not parsed: that they look up the original of a repost, and which posts they ask for, is written by hand in the check and only compared with rustc. What the network does to the message is not covered. home-scoring-1 is not discharged."
+ },
+ {
+  "id": "request-at-ranker",
+  "level": "differential",
+  "check": "checks/RankRequestPath.py",
+  "theorems": [
+   "RankRequestPath.ranker_reads",
+   "RankRequestPath.handoff",
+   "RankRequestPath.never_new_user"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "build"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "compute",
+    "compute_or_fallback",
+    "scoring_context",
+    "weights_from_params"
+   ]
+  },
+  "says": "The parsed compute of the ranker on this message, with all its fields, gives Scoring.valueScores for the pool of the rows. handoff states this for the message of score_request, with conditions on the query and the candidates in place of those on the message. A message of build does not say how many accounts the viewer follows, so scoring_context does not use the new-user weight for it, whatever the parameters and the age of the account.",
+  "gaps": "The Rust meaning is the evaluator in Bridge, written by hand and compared with rustc on samples, not proved. The message types are generated from a schema that is not in the release. That decoding undoes encoding, and that a field with its default value takes no bytes, is assumed. So a missing viewer_following_count is assumed to be zero. ranker_reads and handoff have the conditions of LocalValue.ranker_source: MultiplierPreOffset off, author diversity on, no weight perturbation, no class factors, no user debias, no NaN among the sorted scores and fewer than 128 posts by one author. handoff also assumes that both sides have the same switch values. That the server hands this message and these parameters to compute is not covered: resolve_params, ranked_candidates and rank are not parsed here. Phoenix can call a ranker with a message that is not made in the release, and never_new_user says nothing about that one. This check does not run the compiled ranker. checks/LocalValue.py does, on a shorter message."
+ },
+ {
+  "id": "request-examples",
+  "level": "model",
+  "theorems": [
+   "RankRequestPath.short_local",
+   "RankRequestPath.long_local",
+   "RankRequestPath.short_answers",
+   "RankRequestPath.wrong_order",
+   "RankRequestPath.label_overridden",
+   "RankRequestPath.cached_default",
+   "RankRequestPath.fresh_default",
+   "RankRequestPath.multiplicative_cached",
+   "RankRequestPath.mode_text",
+   "RankRequestPath.shown_cached",
+   "RankRequestPath.rescored_keeps",
+   "RankRequestPath.empty_payload",
+   "RankRequestPath.quoted_media_alone",
+   "RankRequestPath.media_order",
+   "RankRequestPath.dedup_off",
+   "RankRequestPath.negative_followers",
+   "RankRequestPath.heads_shown"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "home-mixer/scorers/vm_ranker_debias_payload.rs": [
+    "candidate_payload"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "shows_exact"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "includes_top_heads"
+   ]
+  },
+  "says": "Small requests on exact numbers. A shorter local list drops posts, another order gives scores to the wrong posts, and shorter lists of topics and labels lose nothing. A mark that is only in labels[i] is not sent. build alone keeps a weighted score that it is given in a rescored additive request. A post can have a payload without bytes. The media of a quoted post are lost if dedup is on, debias is off, and the post has neither a quoted id nor media of its own.",
+  "gaps": "The posts are made up. score never makes a shorter or reordered local list, and it merges the marks before it calls build, so those four are about other callers. The published pipeline clears weighted scores before a rescored request, so rescored_keeps does not arise there. The lookups of topics and labels give nothing or one entry for each post, so short_answers is about other callers too. The examples are about the values of Model.lean, which build_source and shape_source tie to the texts. How often such posts occur is not known."
+ }
+]

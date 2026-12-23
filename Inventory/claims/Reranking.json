@@ -289,8 +289,8 @@
     "by_score_desc"
    ]
   },
-  "says": "Page decode permutes scores so that sorting serves the decoded order.",
-  "gaps": "Exact theorems use an ordered field, with the needed facts about exp, ln, sqrt and pow as hypotheses. Rust f64 agreement is tested on finite inputs, not proved. Off by default.",
+  "says": "Page decode redistributes the existing scores. With matching list lengths and at least one slot, the exact model assigns scores in nonincreasing order along the decoder's chosen list.",
+  "gaps": "Equal scores permit a different order at selection. The ordering theorem uses exact arithmetic. Agreement with Rust f64 is tested on finite inputs. Page decode is off by default.",
   "check": "checks/Reranking.py"
  },
  {

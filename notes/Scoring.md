@@ -24,15 +24,15 @@ Each formula is written once, in the order the Rust performs it, for any number 
 
 ## Findings
 
-These hold in the model. The published defaults are used unless a row says otherwise.
+These findings use the published parameter values unless a row says otherwise. The ranker's own value model needs config sync enabled. With the published startup flags it [returns the local scores](LocalValue.md#with-and-without-config-sync).
 
 | Behaviour | Lean |
 |---|---|
 | **An unrelated post can swap two others.** Predicted session time is centered on the pool average before scoring, and the out-of-network discount comes after. A third post can move the average enough to reverse two unchanged posts. This needs freshly scored posts and a very small lead. [ScoreComposition.md](ScoreComposition.md) gives the exact condition. | `third_post_flips_order` |
 | **Discounts reward negative scores.** Multiplying a negative score by a discount raises it. Scores are never negative when predictions are in range and the centered term is not negative. The centered term sits outside the normalizer, so a strongly negative one can break this. | `discount_raises_negative`, `default_score_nonneg`, `default_negative_reachable` |
 | **A post with net predicted harm can beat a neutral one.** Discounts apply after the offset, so a neutral out-of-network post, second from its author, falls below an in-network post with a net score of -1. | `post_offset_sign_inversion` |
-| **The fallback uses a different scale.** It drops the video-time, profile-visit and session-time terms, the out-of-network unexplored term, author diversity and the network discount. `local_gap` gives the exact difference in the raw sum. | `local_gap`, `rpc_error_reorders` |
-| **A partial reply would mix the two scales.** A post missing from the ranker's reply keeps its undiscounted local score and could beat an identical post that was returned. The published ranker never sends a partial reply to a default request, so this needs a different server or a setting that is off by default. | `missing_candidate_wins`, `duplicate_id_split` |
+| **Fresh scores can change on fallback.** The local calculation omits the video-time, profile-visit and session-time terms, the out-of-network unexplored term, author diversity and the network discount. A [cached weighted score](LocalValue.md#the-answer) may already include the time terms. | `local_gap`, `rpc_error_reorders` |
+| **A partial reply could mix the two scales.** A post missing from a configured ranker's reply keeps its local score and could beat an identical post that received a discounted score. The [default server path](RankReplyPath.md#the-answer) returns a row for every input post. | `missing_candidate_wins`, `duplicate_id_split` |
 | **An unknown network is treated two ways.** The ranker request turns it into "out of network". The local scorer applies no network rule. | `unknown_network_translated` |
 | **Cached scores ignore new settings.** In additive mode a cached score is used whatever the weights or predictions are now. User debiasing has no effect if every post is cached. | `cache_stale`, `debias_skipped_when_cached` |
 | **Only the first cold-start lift is tried.** If its rank is outside the pool, a valid second lift is ignored. | `lift_blocked` |

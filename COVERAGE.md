@@ -58,9 +58,14 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Finding candidates | [Retrieval](Retrieval.lean), [RetrievalSearch](RetrievalSearch.lean), [Thunder](Thunder.lean) | Model, tested | [Retrieval](notes/Retrieval.md), [search](notes/RetrievalSearch.md), [Thunder](notes/Thunder.md) |
 | Filters and what happens between them | [Filters](Filters.lean), [FilterComposition](FilterComposition.lean) | Model, tested | [Filters](notes/Filters.md), [composition](notes/FilterComposition.md) |
 | Predictions and the ranking server | [Phoenix](Phoenix.lean), [Serving](Serving.lean) | Model, tested | [Phoenix](notes/Phoenix.md), [serving](notes/Serving.md) |
+| How predictions reach posts and the ranking step | [PredictionAttach](PredictionAttach.lean), [AttachProof/](AttachProof) | Parsed scoring loop and prediction lookups. Ranking handoff tested with supplied replies. | [Prediction lookups and failures](notes/PredictionAttach.md) |
+| Which candidates and fields go to the ranker | [RankRequestPath](RankRequestPath.lean), [RequestPathProof/](RequestPathProof) | Parsed request flags, payload and label merge. Compared the full scoring call, including topic and label lookups, against Rust. Message encoding is assumed. | [Ranker request](notes/RankRequestPath.md) |
+| How the ranker builds its response | [RankReplyPath](RankReplyPath.lean), [ReplyPathProof/](ReplyPathProof) | Parsed ranking function, response rows and service handler. Later scoring results and DPP scores are inputs. | [Rows, scores and server settings](notes/RankReplyPath.md) |
 | Value scores | [Scoring](Scoring.lean), [ScoreComposition](ScoreComposition.lean) | Model, tested | [Scoring](notes/Scoring.md), [composition](notes/ScoreComposition.md) |
 | How Home Mixer merges the ranker's scores with local scores | [RankerOutcome](RankerOutcome.lean), [OutcomeProof/](OutcomeProof) | Parsed and tested with supplied service replies and value-model inputs | [Ranker outcomes and limits](notes/RankerOutcome.md) |
+| When local scoring and the ranker's value model disagree | [LocalValue](LocalValue.lean), [LocalValueProof/](LocalValueProof) | Parsed local scorer and unconfigured score path. Comparison tested against Rust with supplied predictions and request data | [Score comparisons and assumptions](notes/LocalValue.md) |
 | DPP, dedup, debias and cold start | [Reranking](Reranking.lean) | Model, tested | [Reranking](notes/Reranking.md) |
+| Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
 | Home and recommendation rules on the same facts | [TimelineRules](TimelineRules.lean), [TimelineProof/](TimelineProof) | Parsed rules, modeled engine, tested | [Visibility levels and their limits](notes/TimelineRules.md) |
@@ -108,19 +113,51 @@ A switch that defaults to true does not mean that a ranker stage runs. The serve
 | DPP only | DPP reorders those local scores with its startup values. |
 | Config sync | The ranker computes its own value model. Dedup is on by default. Debias also needs its file, and DPP its own flag. |
 
-The local score has no author or network factor and leaves out the video-time, profile-visit and session-time terms. X's launch command and live switch values are not published.
+Fresh local scores omit the author and network multipliers and the predicted time spent watching video, visiting a profile or continuing the session. In additive mode, [a cached weighted score](notes/LocalValue.md#the-answer) can carry time predictions from an earlier request into a fallback. X's launch command and live switch values are unknown.
 
-### What happens if the ranker leaves out a post?
+### Can the same predictions put different posts first?
 
-Home Mixer computes local scores before it asks for a ranking. In the [score merge](notes/RankerOutcome.md), if the ranking call returns an error, all candidates keep their local scores. If a reply omits one post ID, the candidate with that ID keeps its local score. The merge preserves the list order. Later steps can sort or remove posts.
+Yes. In a [two-post example](notes/LocalValue.md#orders-that-differ), the model predicts a 50% chance of a like for a post from a stranger and 45% for one from an account the viewer follows. Home Mixer gives the stranger's post the higher score, 0.355 against 0.3196. With config sync enabled and a network factor of 0.75, the ranker's value model reduces the first score to 0.26625. The followed account's post now leads with the same 0.3196.
 
-The [default request path](notes/ScoreComposition.md) normally returns a score for each candidate. The missing-ID rule describes how the client handles an incomplete reply. It does not establish that the deployed ranker sends one.
+In a second example, both authors are followed. The predicted like probabilities are still 50% and 45%. This time the model predicts 0 and 200 more seconds on X after each post. The ranker subtracts the 100-second average from each prediction, then multiplies by 0.000225. The first post loses 0.0225 and the second gains 0.0225. The second post wins by 0.0096. The prediction concerns time on X after the post, separate from time spent reading it.
+
+Lean and compiled Rust agree on which post leads in [11 reversals](LocalValue.lean). These are synthetic examples with the ranker's value model enabled. Under the published startup defaults the ranker returns the local scores unchanged. Later steps can change the order, and these scores do not tell us how many impressions either post would get.
+
+### Does the new-user weight penalize new authors?
+
+This rule checks the **viewer**. It changes how the ranker scores posts from accounts the viewer does not follow. The [published rule](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/value_model.rs#L146-L169) requires a viewer younger than the configured account age limit who also follows at least five accounts. The [default age limit](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/params.rs#L295-L300) is zero seconds, so no account qualifies.
+
+Even if the age limit increases, [Home Mixer's direct request](notes/RankRequestPath.md#the-new-user-weight) omits the number of accounts the viewer follows. If that missing field reads as zero, the request still fails the five-account check. The message schema is unpublished. This rule gives creators no reason to expect a reach boost from following five accounts.
+
+### Does a repost inherit the original's score?
+
+The repost shares the original's prediction lookup and gets its own ranking entry. The [duplicate filter](notes/PredictionAttach.md#a-repost-alone) keeps one copy per original before scoring. Suppose repost 9 survives and original 1 drops out. Phoenix looks up predictions for 1. Home Mixer sends 9 to the ranker, and the [published ranker returns 9](notes/PredictionAttach.md#which-ids-can-come-back). The two lookups use different IDs and both can succeed.
+
+Phoenix can also supply a ranking directly. X has not published how that path chooses IDs, and its switch is off by default. In a test with just the repost, a reply containing only ID 1 left the local score of 7 in place. A reply containing ID 9 supplied the score of 6. The scores are synthetic. Neither the lookup rules nor this example establishes a general repost penalty.
+
+### Does a missing score turn into zero?
+
+It depends on where the score is missing. With config sync and DPP off, the [ranker](notes/RankReplyPath.md#the-answer) returns one row per input post, in input order. It copies each supplied score. If a post arrives without a score, its row gets zero. The [ordinary Home Mixer request](notes/RankRequestPath.md#what-a-row-holds) already supplies a local score for each candidate.
+
+If a whole row is missing from a reply, [Home Mixer keeps that post's local score](notes/RankerOutcome.md). If every ranking call returns an error, it keeps all the local scores. A row that explicitly returns zero replaces the local score. These rules explain how the client handles a reply. They give no evidence that X drops rows in production.
+
+### Can you tell from the scores whether the ranker answered?
+
+Under the published startup defaults, a successful reply and a failed call can leave [the same post IDs in the same order, with identical final and weighted scores](notes/RankReplyPath.md#back-in-the-home-mixer). The proof compares the same posts and cold-start draw, with distinct IDs, no attached ranking and no cached critic. It assumes the server receives the rows the client prepared. This result ends at the scoring step. It makes no prediction about delivery or reach.
 
 ### Can a boost leave a post in the same position?
 
 Yes. In a [Lean example](ColdStartSelection.lean) with 18 posts, the 17th post scores 84 and the 16th scores 85. The cold-start step raises 84 to 85. The posts now tie. If the other post came first in the input, a stable sort leaves the boosted post in 17th place. Reversing their input order puts it in 16th.
 
 The [published defaults](notes/ColdStartSelection.md#the-gates) let this step select at most one eligible post per scoring call. The recorded rank identifies the target score. Later ranking and filtering can still change what the viewer sees. X's live settings are unknown.
+
+### Can the decoder's first pick miss the top 50?
+
+Yes. In [one example](PageProof/Cut.lean), 51 posts each score 1. The decoder picks post 51 first. The reranker gives it the highest available score, which is still 1. The selector resolves ties in input order and takes posts 1 through 50. The decoder's only pick misses the cut.
+
+Even [a single tie at the cutoff](notes/PageRerank.md#who-is-selected) can change which posts advance. In the exploration example, post 51 is drawn for place 50. Post 50 has the same score and comes earlier in the input, so it takes that place. Lean and compiled Rust agree on all three 51-post examples.
+
+Among posts competing for the main list, if no scores tie across the cutoff, the same top 50 advance. Both optional rerankers are off at the published defaults. Input order says nothing about who posted first. Five more filters, a limit of 35 posts and the For You mixer still stand between selection and the feed.
 
 ### Can two scores tie after ranking?
 

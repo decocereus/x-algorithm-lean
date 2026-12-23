@@ -1,6 +1,8 @@
 # From a pool to served scores
 
-[`Scoring.lean`](../Scoring.lean) models each scoring function. `ScoreComposition.lean` joins them at the published settings: Home Mixer's request, the ranker without DPP, and the merge back into the feed. It then answers one question. When can a third post swap two others?
+[`Scoring.lean`](../Scoring.lean) models each scoring function. `ScoreComposition.lean` follows Home Mixer's request through the ranker without DPP and back into the feed. When can a third post swap two others?
+
+The examples assume the ranker has loaded a configuration and uses the published parameter values. The [startup defaults](LocalValue.md#with-and-without-config-sync) leave config sync off. In that case the ranker returns the local scores.
 
 Source: xai-org/x-algorithm `706805eb64838b32149655d53aad106794f71122`.
 
@@ -69,30 +71,30 @@ The older example, `third_post_flips_order`, also survives the full pass (`origi
 
 | Path | Used? | Why |
 |---|---|---|
-| Fresh page, ranker answers | Yes | [`value_model.rs`](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/value_model.rs#L264) centers the prediction because the default weight is 0.000225. |
+| Fresh page, ranker's value model runs | Yes | [`value_model.rs`](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/value_model.rs#L264) centers the prediction because the default weight is 0.000225. |
 | Fresh page, no session prediction | No | It is missing if the Phoenix call fails or is switched off, there is no scoring sequence, or the model returns nothing at that position. A post without one gets 0 for the term. If every post lacks one there is no mean. |
-| Cached page (default) | Not again | Cached scores are reused as they are (`cached_page_ignores_predictions`). They already contain the term from the pool in which they were first scored. |
+| Cached page (default) | Not again | Cached scores are reused as they are (`cached_page_ignores_predictions`). The term can survive if the earlier calculation included it. |
 | Cached page with rescoring on | Yes | `RescoreCachedPostsAlways` clears the cached scores. It is off by default. |
-| Ranker call fails | No | The local scorer sets the weight to 0 and never reads the prediction (`local_ignores_session_time`). If that page is cached, the local score is what gets stored. |
+| Ranker call fails or has no configuration | No fresh calculation | The local scorer sets the weight to 0 and never reads the prediction (`local_ignores_session_time`). In additive mode a cached weighted score can still carry the earlier term. |
 | Topic page | Yes | The term is computed, but the discount is 0.5. These theorems do not cover it. |
 
 A cached page needs at least 500 stored posts, and the store lasts 180 seconds. On such a page all posts come from the cache.
 
 The prediction is output 4 of the model times 300 seconds ([`phoenix_scorer.rs`](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/scorers/phoenix_scorer.rs#L321)). The published training configuration that includes it uses a linear output and a target relative to the request. The code puts **no limit** on its size and it can be negative. A range of about ±300 seconds follows from the five-minute label, not from any check. Whether the deployed model has this output is unknown.
 
-## A partial reply cannot happen by default
+## When the reply covers every candidate
 
-Home Mixer keeps its own local score for any post missing from the ranker's reply. That branch is dead for the published ranker and default settings:
+Home Mixer keeps a post's local score if the reply omits its ID. Three steps explain why an ordinary successful call with the published startup defaults has a match for each candidate.
 
 1. [`drop_duplicates_filter.rs`](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/filters/drop_duplicates_filter.rs) is the first filter, is always on, and leaves distinct post IDs.
 2. [`vm_ranker_request.rs`](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/scorers/vm_ranker_request.rs) sends one entry per post.
-3. [`mod.rs`](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/mod.rs#L167) returns one row per entry, with or without DPP.
+3. [`mod.rs`](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/mod.rs#L167) pairs each entry with a final score. With config sync and DPP off it supplies one score for every entry.
 
-`rank_answers_all` proves step 3 for the path without DPP, at any settings and inputs. `complete_reply_no_fallback` proves that no post then keeps its local score. Steps 1 and 2 are read from the source.
+In this model, `rank_answers_all` proves step 3 without DPP. With distinct IDs, `complete_reply_no_fallback` proves that each resulting score comes from a matching row. The number can equal the local score. [RankRequestPath](RankRequestPath.md) checks step 2 separately, and [RankReplyPath](RankReplyPath.md) follows the server code. If DPP reaches its [final expression](../ReplyPathProof/Closing.lean), it produces one score per candidate in request order. An ID missing from its score map gets zero. Whether DPP reaches this expression is an assumption.
 
-It could still happen with a different ranker, a truncated reply, or `EnableRankerVmRank` and the cached critic. Those two take the reply from the Phoenix engine and are off by default. A failed call is different: every post then keeps its local score, so scales are not mixed within the page.
+An incomplete reply is still an input the client can handle. The [optional attached ranking](PredictionAttach.md#which-ids-can-come-back) comes from Phoenix, whose code for constructing that reply is unpublished. If every ranking call fails, each post keeps its local score.
 
-The new-user discount is also out of reach. It needs a following count of at least 5, and Home Mixer never sends one (`home_requests_never_new_user`).
+The [new-user weight](RankRequestPath.md#the-new-user-weight) depends on the viewer's account age and how many accounts the viewer follows. Home Mixer's direct request omits that count. The model reads the missing field as zero, below the minimum of five (`home_requests_never_new_user`). The message schema is unpublished. The author's follower count plays no part in this check.
 
 ## Evidence
 

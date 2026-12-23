@@ -1,0 +1,133 @@
+[
+ {
+  "id": "local-value-model",
+  "level": "source",
+  "check": "checks/LocalValue.py",
+  "theorems": [
+   "LocalValue.weights_source",
+   "LocalValue.local_source",
+   "LocalValue.threshold_source",
+   "LocalValue.weigh_source"
+  ],
+  "sources": {
+   "home-mixer/scorers/value_model.rs": [
+    "weights_for",
+    "scoring_inputs",
+    "weighted_score",
+    "shared_phoenix_scores"
+   ],
+   "home-mixer/util/candidates_util.rs": [
+    "MAX_FOLLOWERS_THRESHOLD",
+    "vqv_eligible",
+    "quoted_vqv_eligible"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "weights_from_params"
+   ]
+  },
+  "says": "For every parameter table and post, running the parsed text of the home mixer's value scorer gives fuse_heads of the shared crate on the local inputs, in the additive and the multiplicative mode. Its weights are those that the ranker reads from the same table, except for ten fields that weights_for sets itself: post_unexplored_include_out_of_network false, the weights of video_continuation, user_video_continuation, profile_visit_secs and future_time_5m zero, author diversity off with decay and floor 1, no network factor for replies and reposts of followed authors, and multiplier_pre_offset false. RankerOutcome.weigh with these texts is the cached weighted score in additive mode if there is one, and this number otherwise.",
+  "gaps": "The Rust meaning in Bridge is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand. Needs each parameter in the table with its declared type, and the ranker's weight perturbation off. How feature switches fill the table is not covered. That RankerOutcome calls these functions in place of its two open ones follows their names and is not a theorem. applied_weights is not covered."
+ },
+ {
+  "id": "local-value-request",
+  "level": "differential",
+  "check": "checks/LocalValue.py",
+  "theorems": [
+   "LocalValue.request_source"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "candidate",
+    "phoenix_scores_proto"
+   ],
+   "xai-value-model/proto.rs": [
+    "from",
+    "from_rank_candidate"
+   ]
+  },
+  "says": "For any post, shape, topics and labels, the parsed RequestShape::candidate builds one row, and the parsed from_rank_candidate of the ranker reads back all 31 predictions, the author, the flags, the video length, the lift and the cached weighted score, which is left out if the shape says so. An unknown network becomes out of network.",
+  "gaps": "The message types are generated from a schema that is not in the release, so their fields and defaults are assumed. candidate_payload returns any bytes that are not empty, and PostLabels::any any answer. This claim covers a single row. RankRequestPath separately parses RequestShape::from_query and RequestShape::build. Bridge.parseItem refuses the text of candidate for the name of one method, any, so ScoringInputs.readItem reads it. That reader has no filter of its own, so the claim stays at differential. The Rust meaning is compared with rustc on samples and is not proved."
+ },
+ {
+  "id": "local-value-ranker-stage",
+  "level": "differential",
+  "check": "checks/LocalValue.py",
+  "theorems": [
+   "LocalValue.ranker_source",
+   "LocalValue.ranker_example"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "compute",
+    "compute_or_fallback",
+    "weights_from_params"
+   ],
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores",
+    "fuse_heads",
+    "multiplicative_score",
+    "skip_score",
+    "engage_sum",
+    "time_factor"
+   ]
+  },
+  "says": "On the rows of a request the parsed compute of the ranker, with its parsed weights and scorer, gives Scoring.valueScores for the same table, in the additive and the multiplicative mode, with any author bonuses. There is a ranker and a request that meet the conditions, for every pool of fewer than 16 posts without a NaN.",
+  "gaps": "Needs MultiplierPreOffset off and author diversity on, as published. The evaluator cannot run the pre-offset branch. Also needs no user debias, no weight perturbation, no class factors, no NaN among the sorted scores, fewer than 128 posts by one author and integers in range. This theorem assumes the request rows correspond to the local pool. RankRequestPath.client_rows proves that correspondence on the client for the modeled request path. powf is a parameter. top_heads, the author rules and the clock are arbitrary. The Rust meaning is compared with rustc on samples and is not proved. compute_or_fallback is read by ScoringInputs.readItem, which has no filter of its own, so the claim stays at differential, as in ScoringInputs.json."
+ },
+ {
+  "id": "local-against-ranker",
+  "level": "differential",
+  "check": "checks/LocalValue.py",
+  "theorems": [
+   "LocalValue.raw_difference",
+   "LocalValue.weighted_order",
+   "LocalValue.multiplicative_difference",
+   "LocalValue.same_weighted",
+   "LocalValue.fresh_same",
+   "LocalValue.same_final",
+   "LocalValue.published_lead",
+   "LocalValue.answer_or_error",
+   "LocalValue.orders_change",
+   "LocalValue.numbers",
+   "LocalValue.no_difference"
+  ],
+  "sources": {
+   "home-mixer/scorers/value_model.rs": [
+    "weights_for",
+    "scoring_inputs",
+    "weighted_score"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score",
+    "local_scores"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "compute",
+    "weights_from_params"
+   ],
+   "xai-value-model/scoring.rs": [
+    "compute_value_scores"
+   ]
+  },
+  "says": "With one parameter table, and a ranker that has parameters, the local scores are not the ranker's value-model stage. For the published settings the difference is characterised. The raw sums differ by exactly gap: four predictions that only the ranker counts and new-to-you posts out of network, plus what only the local gates drop, less what only the ranker clears from marked posts. In additive mode the weighted scores that are computed are equal exactly when the gap is zero and ordered as it is. In multiplicative mode the gap is in the engagement sum and the other factors are equal. The weighted scores are the same bit for bit if they are cached in additive mode, or if each term that the two sides treat differently is the same for the post. At the published values the second holds for a post without a predicted video time, profile visit or session time, without a new-to-you prediction out of network and without a mark that clears a prediction. If the weighted scores are the same, then on f64 the final score after an answer of the ranker is the one after an error times the author factor and the network factor, for one cold start in both runs. Those factors are 1 if no author repeats and all posts are originals of followed authors. At the published values, with cached weighted scores and no topic, a local lead of 16/3 is never lost, and stays strict for a positive score. On eleven small pools with made-up predictions and cached scores the whole stage orders two posts differently after an error and after the answer that the parsed ranker computes for them, nine in additive mode and two in multiplicative mode. In one of them the lead was 5.3. On one pool both sides agree bit for bit.",
+  "gaps": "home-scoring-1 is not discharged. The comparison leaves out MultiplierPreOffset on, author diversity off in the ranker's text, class factors, a weight perturbation above 0, user debias and author bonuses. raw_difference, weighted_order, multiplicative_difference, same_final, published_lead and numbers are about exact numbers, not f64, so for f64 the size of a difference is not stated. answer_or_error needs distinct ids, no author bonus, MultiplierPreOffset off and a request that meets RankerOutcome.Setting. Its answer has the value-model stage and nothing else: negativity demotion, content dedup, critic and DPP come later in the ranker and are not covered. Content dedup is on by default and gives a repeated post the score 0, so for a pool with repeats the answer of the ranker is another one. RankRequestPath separately parses RequestShape::from_query and RequestShape::build. This comparison still assumes the server receives the same pool and does not execute the full server path. The release starts the ranker without parameters, and then none of these differences appear. Where a cached weighted score comes from is not covered: it can be the ranker's own number. The pools show that an order can change, not how often it does. Nothing is said about the parameters that X runs. fresh_same, the strict part of published_lead, the shared cold start in answer_or_error and three of the pools were written by the reviewer and have had no second review."
+ },
+ {
+  "id": "local-scores-without-config",
+  "level": "source",
+  "check": "checks/LocalValue.py",
+  "theorems": [
+   "LocalValue.config_off"
+  ],
+  "sources": {
+   "vm-ranker/scoring/value_model.rs": [
+    "compute"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "served_pre_dpp_scores"
+   ]
+  },
+  "says": "Without parameters, which is the case without config sync, the parsed compute of the ranker has no output and the parsed served_pre_dpp_scores returns the final scores that the home mixer sent. If the ranker answers with these and no weighted score, every post has the scores that it has after an error.",
+  "gaps": "Needs distinct ids. This theorem assumes the answer has these scores and no weighted score. It does not cover the full server path. The check finds it in compiled Rust on samples. That config sync is off by default is read from the text of args.rs and main.rs by the check and is not a theorem. The Rust meaning is compared with rustc on samples and is not proved. DPP is on without parameters if the server was started with it, and can reorder the posts after this."
+ }
+]
