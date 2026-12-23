@@ -1,0 +1,236 @@
+[
+ {
+  "id": "late-filters-each",
+  "level": "differential",
+  "check": "checks/LateSelection.py",
+  "theorems": [
+   "LateSelection.visibility_filter",
+   "LateSelection.ancillary_filter",
+   "LateSelection.ancestor_filter",
+   "LateSelection.conversation_filter",
+   "LateSelection.carousel_filter",
+   "LateSelection.carousel_cell",
+   "LateSelection.filters_that_run",
+   "LateSelection.run_around"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "is_enabled",
+    "is_wanted",
+    "allowed_source",
+    "was_seen",
+    "shows_carousel_video",
+    "md5_hashes"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "enable",
+    "run",
+    "stat"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE"
+   ]
+  },
+  "says": "What each of the five parsed filters after the selection keeps and removes, for any posts and any scores, NaN included. VFFilter removes a post whose action is Drop, Tombstone or NotEvaluated and keeps one without an action. AncillaryVFFilter removes Some(true). AncestorVideoFilter removes Some(true) and runs only if the request excludes videos. DedupConversationFilter keeps one post for each conversation at the place of the first one, and changes to a later post only if its score is strictly higher, with a missing score as 0. VideoCarouselFilter runs only if the carousel is on. It removes every post with video_carousel_extra and, if it takes from the feed, the posts that show a video of the carousel. It writes the carousel to the query if the cell is empty, and nothing else. The parsed Filter::run returns what filter returned, or a call for statistics or tracing panics.",
+  "gaps": "The Rust meaning in Bridge, SelectorProof, TopKProof, PageProof and LateSelectionProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. excluded_safety_labels, CarouselScoring::from_query and select_videos are parameters. select_videos is assumed to return posts without a side effect, and which posts is open. In the comparison Lean takes its answer from compiled Rust, after it has checked that its own arguments are the same. The posts must have the fields that the filters read, with the declared types, and an action must be one of the published enum. A match on BrandSafetyVerdict is read as comparisons. The macros on Filter::run are not modelled. Nothing is said about what the visibility service or another hydrator answers. The claim is not at source: no source gate has run for it, and no person has reviewed the statements."
+ },
+ {
+  "id": "late-filters-who-is-kept",
+  "level": "differential",
+  "check": "checks/LateSelection.py",
+  "theorems": [
+   "LateSelection.who_is_kept",
+   "LateSelection.one_per_conversation",
+   "LateSelection.nothing_lost",
+   "LateSelection.no_refill",
+   "LateSelection.carousel_off",
+   "LateSelection.carousel_changes_nothing"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter"
+   ]
+  },
+  "says": "The five filters one after the other and the cut to 35. A post is kept if and only if the first three filters let it through, it is the one left of its conversation among those that they let through, and the carousel filter lets it through. Every selected post is kept once or removed once. The result has the first 35 of the kept posts. If fewer are kept it has fewer, and nothing fills the places. With the carousel off the fifth filter does nothing. With it on, copies whose scores count as higher than no selected score do not change what the first four filters keep of the others.",
+  "gaps": "About Rules.after and Rules.result, which are definitions. late-selection-in-request joins them to the parsed texts. The Rust meaning in Bridge, SelectorProof, TopKProof, PageProof and LateSelectionProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. excluded_safety_labels, CarouselScoring::from_query and select_videos are parameters. select_videos is assumed to return posts without a side effect, and which posts is open. In the comparison Lean takes its answer from compiled Rust, after it has checked that its own arguments are the same. The claim is not at source: no source gate has run for it, and no person has reviewed the statements."
+ },
+ {
+  "id": "late-selection-no-backfill",
+  "level": "differential",
+  "check": "checks/LateSelection.py",
+  "theorems": [
+   "LateSelection.only_the_first_fifty",
+   "LateSelection.never_comes_back",
+   "LateSelection.carousel_only_stays_out",
+   "LateSelection.order_kept",
+   "LateSelection.selection_to_result",
+   "LateSelection.binary64"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "is_carousel_only",
+    "moe_source_is_carousel_only",
+    "top_videos_by_carousel_score"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "TOP_K_CANDIDATES_TO_SELECT"
+   ]
+  },
+  "says": "Every post of the result had one of the first 50 places of the selection. If the ids are different, a post after the 50th place is not in the result, however many posts the filters remove, and neither is a post for the carousel only, also with the carousel off. If no selected score is negative, or if the carousel is off and every selected post has a score, the kept posts are in the order of the selection and each conversation keeps its first post that the first three filters let through.",
+  "gaps": "The late posts must be the selected ones at the same places with the same ids, scores and copy flags (Hydrated). late-selection-in-request derives that. Different ids are assumed for never_comes_back, selection_to_result and carousel_only_stays_out, and no theorem here shows that the earlier stages give them. order_kept needs that no competing score is NaN and has the condition on the scores: missing_score_wins and copy_removes_conversation are what happens without it. Copies are identified by video_carousel_extra alone, so a post that arrives with that flag set is removed too when the carousel is on. The library sort is assumed to keep its documented contract. The Rust meaning in Bridge, SelectorProof, TopKProof, PageProof and LateSelectionProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. excluded_safety_labels, CarouselScoring::from_query and select_videos are parameters. select_videos is assumed to return posts without a side effect, and which posts is open. In the comparison Lean takes its answer from compiled Rust, after it has checked that its own arguments are the same. The claim is not at source: no source gate has run for it, and no person has reviewed the statements."
+ },
+ {
+  "id": "late-selection-in-request",
+  "level": "model",
+  "theorems": [
+   "LateSelection.late_order",
+   "LateSelection.hydrators_spare_the_selection",
+   "LateSelection.in_request",
+   "LateSelection.conditions_hold"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "run"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "select",
+    "run_filters",
+    "filter_post_selection"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size"
+   ]
+  },
+  "says": "The parsed constructor lists the five filters in this order and a result size of 35. In every finished run of the parsed execute_stages with that list, where the five scorers, the selector and the five late filters answer with their parsed texts, one query reaches the scorers, select and all five filters. If the list after the first filters and the query have the declared fields, the response has Rules.result of the selected posts after the late hydrators, and those are the selected posts at the same places with the same ids, scores and copy flags. None of the twelve listed hydrators has a text that writes such a field. For every made-up request of one shape that finishes, all conditions hold, and four such requests finish.",
+  "gaps": "At model because no comparison runs the parsed execute_stages of this statement next to compiled Rust. checks/LateSelection.py compares the texts of the five filters and of the selection, and its Lean side has its own loop over the filters. checks/StageRunner.py is about the runner alone. The late hydrators are arbitrary within the fields that their texts may write (Published), which is a condition here. No theorem says that the published sources, hydrators and filters leave a list of this encoding. Each enable is assumed to give one answer per request, and that of the selector to be true. All assumptions of five-scorers-in-pipeline. The four requests have a made-up source, no scorer on, the visibility hydrator only and at most three posts. Nothing is said about a run that panics or never ends, about finalize beyond its published default, or about what the server and the For You mixer do with the result. The Rust meaning in Bridge, SelectorProof, TopKProof, PageProof and LateSelectionProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. excluded_safety_labels, CarouselScoring::from_query and select_videos are parameters. select_videos is assumed to return posts without a side effect, and which posts is open. In the comparison Lean takes its answer from compiled Rust, after it has checked that its own arguments are the same. The claim is not at source: no source gate has run for it, and no person has reviewed the statements."
+ },
+ {
+  "id": "late-selection-examples",
+  "level": "differential",
+  "check": "checks/LateSelection.py",
+  "theorems": [
+   "LateSelection.fifty_one_posts",
+   "LateSelection.fifty_one_through_the_pipeline",
+   "LateSelection.missing_score_wins",
+   "LateSelection.copy_removes_conversation",
+   "LateSelection.flag_from_before",
+   "LateSelection.two_requests_differ",
+   "LateSelection.feed_gets_shorter",
+   "LateSelection.order_of_filters",
+   "LateSelection.small_requests_through_the_pipeline"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "TOP_K_CANDIDATES_TO_SELECT"
+   ]
+  },
+  "says": "Made-up requests on binary64 that the kernel runs. Of 51 posts 50 are selected and the filters remove 19: the result has 31, and the 51st is not in it. A post without a score takes the place of one with a negative score in its conversation. A copy for the carousel can take a whole conversation out of the result. A post that arrives with video_carousel_extra is removed although it is selected first. Taking from the feed makes the result shorter. With the conversation filter first, a reply to a dropped post would go too. The check requires the same lists from compiled Rust for the first, the missing score, the copy, the early flag, taking from the feed and the order.",
+  "gaps": "The posts are made up, and how often such cases occur is not known. The three carousel cases need the carousel on, which is off at the published defaults. What the visibility service and the other hydrators found is part of each example. feed_gets_shorter has a made-up select_videos that picks by id. The check requires upstream's to pick the same three videos, for the same posts with an author each. two_requests_differ gives select and the filters different queries, which the pipeline does not do, and is not compared. The two through_the_pipeline theorems run the parsed execute_stages with stand-ins for all other components, and only the visibility hydrator on. The Rust meaning in Bridge, SelectorProof, TopKProof, PageProof and LateSelectionProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. The claim is not at source: no source gate has run for it, and no person has reviewed the statements."
+ }
+]
