@@ -1,0 +1,127 @@
+name: Phoenix scoring across Linux architectures
+on:
+  push:
+    branches: [ci/five-linux-v1]
+    paths: ['.github/workflows/stage.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ${{ matrix.runner }}
+    name: ${{ matrix.task }} on ${{ matrix.runner }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {task: FiveScorers, runner: ubuntu-24.04}
+          - {task: FiveScorers, runner: ubuntu-24.04-arm}
+          - {task: Kernel, runner: ubuntu-24.04}
+    env:
+      LEAN_NUM_THREADS: '2'
+      PYTHON_CPU_COUNT: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: c99a094ab083810d1b2fe2636a186cfaee4a4d07
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = bcf063309d7336d0f3ea7a450fc81448dcfaf000
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1012
+          echo "60af6c80a66daf4d85af4a8dcd3ad5ed5e7cb3a92b73f89f935ff0c9df2d9443  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          git rev-parse HEAD
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          case "$(uname -m)" in
+            x86_64) platform=linux; hash=dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1 ;;
+            aarch64) platform=linux_aarch64; hash=58a922df91f3ffb084639f0cacc2cf370716c520a41d26c2a4da7e22fc31078f ;;
+            *) exit 1 ;;
+          esac
+          package="lean-4.37.1-$platform"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst "https://github.com/leanprover/lean4/releases/download/v4.37.1/$package.tar.zst"
+          echo "$hash  lean.tar.zst" | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/$package/bin:$PATH"
+          echo "$RUNNER_TEMP/$package/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch X source and verify its Git tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          tmp = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+          root = v.download(tmp)
+          v.require_tree(root)
+          print(v.inventory.COMMIT, v.inventory.TREE)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print(f'UPSTREAM={root}', file=f)
+          PY
+
+      - name: Compare this stage against pinned Rust
+        if: matrix.task != 'Kernel'
+        shell: bash
+        env:
+          STAGE: ${{ matrix.task }}
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v python3 -B "checks/$STAGE.py" "$UPSTREAM"
+      - name: Compile, audit and replay the five scorers and dependencies
+        if: matrix.task == 'Kernel'
+        run: |
+          python3 -B - <<'PY'
+          import shutil, subprocess, sys, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          root = Path.cwd()
+          modules = v.lean_modules(root)
+          wanted = {'FiveScorers'}
+          assert wanted <= modules.keys()
+          pending = list(wanted)
+          while pending:
+              for dep in v.imports(modules[pending.pop()].read_text()):
+                  if dep in modules and dep not in wanted:
+                      wanted.add(dep)
+                      pending.append(dep)
+          with tempfile.TemporaryDirectory() as d:
+              dst = Path(d)
+              for file in [modules[m] for m in sorted(wanted)] + [root / 'VerifyAll.py', root / 'lean-toolchain']:
+                  target = dst / file.relative_to(root)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(file, target)
+              shutil.copytree(root / 'Inventory', dst / 'Inventory')
+              assert set(v.lean_modules(dst)) == wanted
+              print(f'Checking {len(wanted)} modules in the five scorers and their imports only')
+              subprocess.run([sys.executable, '-B', 'VerifyAll.py', '--no-source', '--jobs', '2', '--timeout', '3600'], cwd=dst, check=True)
+          PY
