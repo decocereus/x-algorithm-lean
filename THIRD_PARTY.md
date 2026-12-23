@@ -54,6 +54,7 @@ The Apache License applies to the upstream material below. This file does not gr
 | [LoadProof/Source.lean](LoadProof/Source.lean) | Ad load, query helpers and parameter declarations from `home-mixer/ads/user_load.rs`, `home-mixer/models/query.rs` and `home-mixer/params/param.rs`. The last four helpers are local models of library functions. |
 | [WiringProof/Source.lean](WiringProof/Source.lean) | Constructors and trait implementations from `home-mixer/candidate_pipeline/*.rs`, default methods from `candidate-pipeline/candidate_pipeline.rs` and limits from `home-mixer/params/config.rs` |
 | [Bridge/SourceFilters.lean](Bridge/SourceFilters.lean) | Filters and helpers from `home-mixer/` and `candidate-pipeline/` |
+| [PartitionFilterProof/Source.lean](PartitionFilterProof/Source.lean) | 19 unmodified `impl Filter` blocks from `home-mixer/filters/*.rs`. Each block names its source file. |
 | [StageProof/Source.lean](StageProof/Source.lean) | Pipeline execution methods from `candidate-pipeline/candidate_pipeline.rs` |
 | [RouteProof/Wiring.lean](RouteProof/Wiring.lean) | Source construction in `home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs` and cached-post methods in `home-mixer/sources/cached_posts_source.rs` and `home-mixer/query_hydrators/cached_posts_query_hydrator.rs` |
 | [HydrationProof/Source.lean](HydrationProof/Source.lean) and [HydrationProof/PublishedSource.lean](HydrationProof/PublishedSource.lean) | Source and hydration methods from `candidate-pipeline/` and field updates from `home-mixer/candidate_hydrators/` |
