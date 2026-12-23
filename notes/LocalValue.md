@@ -109,11 +109,11 @@ It reuses `Scoring`, `ScoreComposition`, `MachineBridge`, `Bridge`, `ScoringInpu
 1. **`MultiplierPreOffset` on, and author diversity off.** `ranker_source` needs the published settings. The evaluator cannot run the pre-offset branch.
 2. **Class factors, a weight perturbation above 0, user debias and author bonuses.** They are only in the ranker, and `ranker_source` or the comparison leaves them out.
 3. **The size of the difference on `f64`.** `gap` is exact arithmetic. On `f64` there are only conditions for no difference, and pools.
-4. **From client to server.** [The client proof](RankRequestPath.md#how-the-texts-are-linked) derives the request rows from the local pool and follows them into the value model. [The server proof](RankReplyPath.md#how-the-texts-are-linked) covers `resolve_params`, `rank` and `ranked_candidates`. This comparison still assumes that the server received the same rows the client sent. The release omits the message schema.
+4. **Message encoding and transport.** [RankRoundTrip](RankRoundTrip.md) joins the [client](RankRequestPath.md) and [server](RankReplyPath.md) proofs. The server receives the message built by the client in the same run. The release omits the message schema, so the proof assumes encoding, transport and decoding preserve that message. The configured case also requires later stages, including content deduplication, to leave the scores unchanged.
 
 Not part of the target, and not covered:
 
-- **Content dedup.** It runs in the ranker after the value model and is **on by default**. A post that repeats, quotes or reuses the media of a post with a higher score is served with 0. A fallback skips it, so such posts keep their local scores. No theorem here has this. The pools above have no repeats.
+- **Content deduplication.** The [separate proof](RankContentDedup.md) covers this step after the value model. Its switch defaults to on when a configuration is loaded. The server starts without one by default. A post loses its score here only if it shares a key with an earlier post that kept its score. The pools above have no repeats.
 - Negativity demotion and the critic, which are off by default, and DPP.
 - The values that X uses.
 

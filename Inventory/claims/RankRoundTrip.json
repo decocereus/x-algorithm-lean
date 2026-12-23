@@ -1,0 +1,170 @@
+[
+ {
+  "id": "rank-round-trip-server",
+  "level": "differential",
+  "check": "checks/RankRoundTrip.py",
+  "theorems": [
+   "RankRoundTrip.service_copies"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "resolve_params",
+    "dpp_enabled",
+    "ranked_candidates",
+    "served_pre_dpp_scores"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ]
+  },
+  "says": "In a server with no config and no DPP that has a permit, the parsed gRPC method answers every message of the shape that the home mixer builds with one row for each post, in order, with the id and the score that were sent, or 0.0 if no score was sent. This also holds if the message asks for the value model.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. Assumed: the sort for the log line ends for these rows. The value model and the three later stages take part with their own texts, for which this claim takes no credit. That the home mixer sends such a message is not part of this claim. How X starts the server is not published. The check passes in GitHub Actions run 51442258959 of commit 1e266e6b, on Linux x86-64 only: rustc and Lean agree on 234 runs, 203 of them with a request, and on 85 runs of each of seven edits."
+ },
+ {
+  "id": "rank-round-trip-default",
+  "level": "differential",
+  "check": "checks/RankRoundTrip.py",
+  "theorems": [
+   "RankRoundTrip.there_and_back",
+   "RankRoundTrip.failure_same"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ]
+  },
+  "says": "Running the parsed VMRanker::score with the parsed gRPC method as its network, for a server with no config and no DPP: the request, its rows and the reply are those of this one run and are not assumed. Each post comes back at its place with the score that the cold start gave it, from the row with its own id. No fallback is recorded. If the call fails instead, from the same past, the stage returns the same list with every field of every post, and records the fallback rpc_error.",
+  "gaps": "The Rust meaning is written by hand in three evaluators and compared with rustc on samples. It is not proved against Rust. The request comes from texts that are read without a filter, so this stays at differential. The bytes between the two programs are not modeled: the message is handed over as it is. Timeouts are not modeled. Assumed: no attached reply, no use of the cached critic, no repeated id, the types of the schema, other services that answer if only with an error, DNS up and xDS up or DNS tried after it, a permit, and a sort for the log line that ends. For the comparison with a failed call also: a new post has no heads. The two runs have the same past, so the same clock and the same cold-start draw. Two real requests do not. The metrics differ, and so can the number of calls to the ranker. The stages after VMRanker are not part of it. The check passes in GitHub Actions run 51442258959 of commit 1e266e6b, on Linux x86-64 only: rustc and Lean agree on 234 runs, 203 of them with a request, and on 85 runs of each of seven edits. 46 of the 99 runs without a config and with a request meet the conditions of there_and_back, and in those the compiled programs do what the two theorems say."
+ },
+ {
+  "id": "rank-round-trip-service",
+  "level": "differential",
+  "check": "checks/RankRoundTrip.py",
+  "theorems": [
+   "RankRoundTrip.any_service"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ]
+  },
+  "says": "The same loop for all instances of the service that, if they are up, send one row for each post of the request of this run: the stage returns, every call to the ranker carried one request, the reply is what the parsed method returned for it at that moment, and the posts after the stage are the merge of these rows. No fallback is recorded.",
+  "gaps": "The Rust meaning is written by hand in three evaluators and compared with rustc on samples. It is not proved against Rust. The request comes from texts that are read without a filter, so this stays at differential. The bytes between the two programs are not modeled: the message is handed over as it is. Timeouts are not modeled. Assumed: no attached reply, no use of the cached critic, no repeated id, the types of the schema, other services that answer if only with an error, DNS up and xDS up or DNS tried after it, and one row for each post, which is a condition here. It is proved for two kinds of server in rank-round-trip-default and rank-round-trip-config. For DPP it is not joined. The check passes in GitHub Actions run 51442258959 of commit 1e266e6b, on Linux x86-64 only: rustc and Lean agree on 234 runs, 203 of them with a request, and on 85 runs of each of seven edits. The check does not count which runs meet the condition of this theorem."
+ },
+ {
+  "id": "rank-round-trip-config",
+  "level": "differential",
+  "check": "checks/RankRoundTrip.py",
+  "theorems": [
+   "RankRoundTrip.with_config"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "compute"
+   ]
+  },
+  "says": "With a config, without DPP and debias: the final and the weighted score of each post after the parsed stage are those of the parsed value model of the ranker for the pool that the home mixer scored in the same run. That the request holds this pool is proved and not assumed.",
+  "gaps": "The Rust meaning is written by hand in three evaluators and compared with rustc on samples. It is not proved against Rust. The request comes from texts that are read without a filter, so this stays at differential. The bytes between the two programs are not modeled: the message is handed over as it is. Timeouts are not modeled. Assumed: no attached reply, no use of the cached critic, no repeated id, the types of the schema, other services that answer if only with an error, DNS up and xDS up or DNS tried after it, no perturbation of the weights, demotion, content dedup and the critic change nothing in this pool, the pre-offset is off, author diversity is on, no author has 128 posts, no NaN is sorted, and the parameters of the ranker hold the switches of the home mixer. The bodies of the three later stages are not parsed. Of the 104 runs with a config and a request in the check, 7 meet all of this. In all 104 the result of content dedup is recorded from rustc and not compared. The check passes in GitHub Actions run 51442258959 of commit 1e266e6b, on Linux x86-64 only: rustc and Lean agree on 234 runs, 203 of them with a request, and on 85 runs of each of seven edits."
+ },
+ {
+  "id": "rank-round-trip-met",
+  "level": "model",
+  "check": "checks/RankRoundTrip.py",
+  "theorems": [
+   "RankRoundTrip.every_pool",
+   "RankRoundTrip.config_example"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "compute"
+   ]
+  },
+  "says": "The conditions can be met on 64-bit floats. Without a config there is such a round for any posts with different ids, any switches of the request and any topics, labels and marks. With a config there is one with two ordinary posts in which the reply turns the order: 3.5 and 3.3 go out, and 2.625 and 3.3 come back.",
+  "gaps": "The services, the clock, the draws and the scores are made up. The check asks the compiled programs for the same numbers on two posts with the same ids, authors, network marks and cached scores. The rest of that input differs, and messages, clients and switches are stand-ins. Whether X runs a server with such a config, and how often an order changes, is not said."
+ },
+ {
+  "id": "rank-round-trip-examples",
+  "level": "model",
+  "check": "checks/RankRoundTrip.py",
+  "theorems": [
+   "RankRoundTrip.example_world",
+   "RankRoundTrip.single_repost",
+   "RankRoundTrip.zero_and_missing",
+   "RankRoundTrip.failed_call",
+   "RankRoundTrip.second_route",
+   "RankRoundTrip.edited_lone",
+   "RankRoundTrip.repeated_id",
+   "RankRoundTrip.edited_pair"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ]
+  },
+  "says": "Small runs of the loop that the kernel computes. A repost alone is asked for, answered and merged under its own id. A row with zero ends as zero without a fallback. With a changed text that leaves out the row, the post keeps its local score and a fallback is recorded. After a failed call two posts keep the same scores. If xDS is down, DNS gets the same request and answers. Two posts with one id are merged wrongly. Four texts with one change each give other runs.",
+  "gaps": "The posts are made up, their scores are cached, and the cold start is off. The published service leaves out no row in these runs. In the run with the cleared row the value model gives nothing and the dedup is a stand-in. In the check the compiled dedup clears the second of two ordinary posts with one picture. repeated_id and edited_pair are about lists that two filters before the scorers do not let through. The check has seven edits. Four of them are in these theorems. The other three, a missing score read as 1, a merge by the author's id and one missing row that is not counted, are tested by the script only."
+ }
+]

@@ -1,0 +1,182 @@
+[
+ {
+  "id": "five-scorers-to-selection",
+  "level": "source",
+  "check": "checks/FiveScorers.py",
+  "theorems": [
+   "FiveScorers.request_to_selection",
+   "FiveScorers.one_request",
+   "FiveScorers.who_runs",
+   "FiveScorers.comes_back",
+   "FiveScorers.what_reaches_the_selection",
+   "FiveScorers.every_post_counted",
+   "FiveScorers.runs_are_requests",
+   "FiveScorers.all_five_run",
+   "FiveScorers.all_five_and_a_draw",
+   "FiveScorers.each_scorer_matters",
+   "FiveScorers.repost_selected_first",
+   "FiveScorers.edits_and_order",
+   "FiveScorers.other_ends",
+   "FiveScorers.assumptions_hold"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable",
+    "score",
+    "update",
+    "decoded_on_top"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable",
+    "score",
+    "update",
+    "explore_top_k",
+    "sample_plackett_luce",
+    "top_k_by_score"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "score"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run",
+    "sort",
+    "stat"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ]
+  },
+  "says": "Running the parsed scorer loop over the five listed scorers and then the parsed Selector::run on the value that the loop returned, for one query and one list of posts, whatever the outside answers. The loop runs those of the five whose parsed enable says yes, in the listed order. The run may panic or wait forever, and is never outside the fragment. If it returns, the SelectResult was made from the posts step by step as each text says. The posts, their ids and their order in memory are the same. The nine fields of PhoenixScorer, with video_open_score and page_decode_slot, reach the selection as it left them, and the scores are those that VMRanker left, bit for bit, in another order. select loses no post and invents none. The run returns if everyone who is asked answers, no metric panics and no score that the first three scorers leave is a NaN. In one made-up request all five score bodies run and each leaves a trace, and with any one of them off it ends differently.",
+  "gaps": "The Rust meaning in Bridge, OutcomeProof, AttachProof and PageProof is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. Needs that the switches are in the feature table with their types, that the library sorts keep their documented contracts, that the random generator gives a number each time, and the assumptions of RankerOutcome.lean. Needs that no post arrives with an attached ranking, which #[serde(skip)] suggests and which was read, not proved. CarouselScoring::from_query and score are parameters, except that the immersive scorer takes two weights of from_query. If a NaN score makes the comparison of a sort inconsistent, the library may panic or give any order, and the model has only the panic. The check has 69 such requests of 1,171. They are not comparable and are not counted as agreement: Lean stops in all of them, and compiled Rust returned in 59 and panicked in 10. The other 1,102 agree exactly. These counts are the same on Linux x86-64 and Linux ARM64, in GitHub Actions run 51437841388 of commit c99a094a. The kernel job passes in run 51442212798 of the same commit, on Linux x86-64: FiveScorers.lean and the 185 modules that it imports compile, are replayed by leanchecker and use only Lean's three standard axioms, and their 33 claim files name theorems that exist. That job does not read upstream's source. That the statements reach the cited items was tested before, on a Mac with the same Lean files, and not on GitHub. If a carousel score is a NaN, Rust leaves its sign open and total_cmp sorts by it. The check gives Lean that sign from Rust's output and nothing else, and compares all other bits and the whole answer. So it does not say which sign a machine makes. 7 of the 1,102 rank such a NaN, and in 2 the extras depend on the sign. Lean gives the right answer for both signs in all 7, with one sign for all NaNs of a request. A post must have the same carousel score each time in a request, also the same sign, which Rust does not promise for a NaN. All five score bodies ran in 58 of the 1,171 requests, by what Rust reported. The check does not print how many of those are among the 1,102. By the published defaults only PhoenixScorer and VMRanker can run, so the requests with all five have made-up switches. In no request do both page scorers deal scores, because a slot stops the exploration. Nothing is said about what Phoenix, the ranker or any other service answers, or how a switch is set. Selected is not shown: later filters, the cut to 35 and the For You mixer come after it. Reviewed by agents, and by no person. A second agent added theorems and rewrote the comparison. A third read the changed check, its logs and the theorem statements, and not the proofs."
+ },
+ {
+  "id": "five-scorers-who-is-selected",
+  "level": "source",
+  "check": "checks/FiveScorers.py",
+  "theorems": [
+   "FiveScorers.request_to_selection",
+   "FiveScorers.who_is_selected",
+   "FiveScorers.level_page",
+   "FiveScorers.first_pick_left_out",
+   "FiveScorers.equal_scores",
+   "FiveScorers.explored",
+   "FiveScorers.carousel_only",
+   "FiveScorers.only_popular_source"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "score",
+    "update",
+    "decoded_on_top"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "score",
+    "update",
+    "explore_top_k"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "sort"
+   ],
+   "home-mixer/util/video_carousel.rs": [
+    "is_carousel_only",
+    "moe_source_is_carousel_only"
+   ]
+  },
+  "says": "Running the parsed request, if it returns and the posts that the parsed first three scorers left have no NaN score: the 50 places go by the order that the page scorers choose, except that posts with equal scores go by their place in memory. A post chosen among the first 50 that gets no place lost it to a post with an equal score that is earlier in memory. If no two scores are equal the order is the chosen one. If all scores are equal the page scorers do not matter for the 50 places. On a made-up page of 51 such posts the one that Phoenix picks first gets no place. Posts for the carousel only, by their flag or because the popular videos are their only source, get none of the 50 places, also with the carousel off.",
+  "gaps": "The Rust meaning in Bridge, OutcomeProof, AttachProof and PageProof is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. Needs that the switches are in the feature table with their types, that the library sorts keep their documented contracts, that the random generator gives a number each time, and the assumptions of RankerOutcome.lean. Needs that no post arrives with an attached ranking, which #[serde(skip)] suggests and which was read, not proved. CarouselScoring::from_query and score are parameters, except that the immersive scorer takes two weights of from_query. If a NaN score makes the comparison of a sort inconsistent, the library may panic or give any order, and the model has only the panic. The check has 69 such requests of 1,171. They are not comparable and are not counted as agreement: Lean stops in all of them, and compiled Rust returned in 59 and panicked in 10. The other 1,102 agree exactly. These counts are the same on Linux x86-64 and Linux ARM64, in GitHub Actions run 51437841388 of commit c99a094a. The kernel job passes in run 51442212798 of the same commit, on Linux x86-64: FiveScorers.lean and the 185 modules that it imports compile, are replayed by leanchecker and use only Lean's three standard axioms, and their 33 claim files name theorems that exist. That job does not read upstream's source. That the statements reach the cited items was tested before, on a Mac with the same Lean files, and not on GitHub. If a carousel score is a NaN, Rust leaves its sign open and total_cmp sorts by it. The check gives Lean that sign from Rust's output and nothing else, and compares all other bits and the whole answer. So it does not say which sign a machine makes. 7 of the 1,102 rank such a NaN, and in 2 the extras depend on the sign. Lean gives the right answer for both signs in all 7, with one sign for all NaNs of a request. A post must have the same carousel score each time in a request, also the same sign, which Rust does not promise for a NaN. All five score bodies ran in 58 of the 1,171 requests, by what Rust reported. The check does not print how many of those are among the 1,102. The chosen order is World.pageOrder, which PageRerank.decode_order and PageRerank.explore_order describe. The draws and exp are arbitrary, so nothing is said about how likely an order is. who_is_selected and level_page are about Passed and Selected; request_to_selection ties them to running the texts. For the page of 51 posts the kernel evaluates the first three scorers, and the rest is by the general theorems. By the published defaults only PhoenixScorer and VMRanker can run, so the requests with all five have made-up switches. Nothing is said about what Phoenix, the ranker or any other service answers, or how a switch is set. Selected is not shown: later filters, the cut to 35 and the For You mixer come after it. Reviewed by agents, and by no person. A second agent added theorems and rewrote the comparison. A third read the changed check, its logs and the theorem statements, and not the proofs."
+ },
+ {
+  "id": "five-scorers-in-pipeline",
+  "level": "source",
+  "check": "checks/FiveScorers.py",
+  "theorems": [
+   "FiveScorers.constructor_order",
+   "FiveScorers.in_request",
+   "FiveScorers.through_the_pipeline",
+   "FiveScorers.pipeline_assumptions_hold"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "score",
+    "select"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "scorers",
+    "selector",
+    "result_size"
+   ]
+  },
+  "says": "The parsed constructor of the Phoenix pipeline lists these five scorers in this order, then TopKScoreSelector, and keeps 35 posts. In every finished run of the parsed execute_stages with that list, where the five scorers and the selector answer with their own parsed texts and all other components are arbitrary, the loop turned the list that the filters left into what the selector got. If that list consists of posts in the encoding of FiveProof.Whole and the hydrated query has the switches, this happened as five-scorers-to-selection says. The response has the first 35 posts that the stages after the selection leave of the selected ones. Three such runs with a made-up source are computed by the kernel, two of them with all five scorers on, and for one of these every condition is proved.",
+  "gaps": "The Rust meaning in Bridge, OutcomeProof, AttachProof and PageProof is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. Needs that the switches are in the feature table with their types, that the library sorts keep their documented contracts, that the random generator gives a number each time, and the assumptions of RankerOutcome.lean. Needs that no post arrives with an attached ranking, which #[serde(skip)] suggests and which was read, not proved. CarouselScoring::from_query and score are parameters, except that the immersive scorer takes two weights of from_query. If a NaN score makes the comparison of a sort inconsistent, the library may panic or give any order, and the model has only the panic. The check has 69 such requests of 1,171. They are not comparable and are not counted as agreement: Lean stops in all of them, and compiled Rust returned in 59 and panicked in 10. The other 1,102 agree exactly. These counts are the same on Linux x86-64 and Linux ARM64, in GitHub Actions run 51437841388 of commit c99a094a. The kernel job passes in run 51442212798 of the same commit, on Linux x86-64: FiveScorers.lean and the 185 modules that it imports compile, are replayed by leanchecker and use only Lean's three standard axioms, and their 33 claim files name theorems that exist. That job does not read upstream's source. That the statements reach the cited items was tested before, on a Mac with the same Lean files, and not on GitHub. If a carousel score is a NaN, Rust leaves its sign open and total_cmp sorts by it. The check gives Lean that sign from Rust's output and nothing else, and compares all other bits and the whole answer. So it does not say which sign a machine makes. 7 of the 1,102 rank such a NaN, and in 2 the extras depend on the sign. Lean gives the right answer for both signs in all 7, with one sign for all NaNs of a request. A post must have the same carousel score each time in a request, also the same sign, which Rust does not promise for a NaN. All five score bodies ran in 58 of the 1,171 requests, by what Rust reported. The check does not print how many of those are among the 1,102. The part about the scorers has the condition above, and no theorem says that the published sources, hydrators and filters give such a list. Components are linked by the names of their types. Each enable is assumed to give one answer per request, and the default enable of the selector to give true, which was read and is pinned by the check. The runner drops the text of an error, which is proved to change nothing. By the published defaults only PhoenixScorer and VMRanker can run, so the requests with all five have made-up switches. Nothing is said about what Phoenix, the ranker or any other service answers, or how a switch is set. Selected is not shown: later filters, the cut to 35 and the For You mixer come after it. Reviewed by agents, and by no person. A second agent added theorems and rewrote the comparison. A third read the changed check, its logs and the theorem statements, and not the proofs."
+ }
+]

@@ -61,11 +61,14 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | How predictions reach posts and the ranking step | [PredictionAttach](PredictionAttach.lean), [AttachProof/](AttachProof) | Parsed scoring loop and prediction lookups. Ranking handoff tested with supplied replies. | [Prediction lookups and failures](notes/PredictionAttach.md) |
 | Which candidates and fields go to the ranker | [RankRequestPath](RankRequestPath.lean), [RequestPathProof/](RequestPathProof) | Parsed request flags, payload and label merge. Compared the full scoring call, including topic and label lookups, against Rust. Message encoding is assumed. | [Ranker request](notes/RankRequestPath.md) |
 | How the ranker builds its response | [RankReplyPath](RankReplyPath.lean), [ReplyPathProof/](ReplyPathProof) | Parsed ranking function, response rows and service handler. Later scoring results and DPP scores are inputs. | [Rows, scores and server settings](notes/RankReplyPath.md) |
+| One scoring request from Home Mixer to the ranker and back | [RankRoundTrip](RankRoundTrip.lean), [RoundTripProof/](RoundTripProof) | Tested the request, reply and score merge against Rust. Assumes the message arrives intact. | [Round trip and limits](notes/RankRoundTrip.md) |
 | Value scores | [Scoring](Scoring.lean), [ScoreComposition](ScoreComposition.lean) | Model, tested | [Scoring](notes/Scoring.md), [composition](notes/ScoreComposition.md) |
 | How Home Mixer merges the ranker's scores with local scores | [RankerOutcome](RankerOutcome.lean), [OutcomeProof/](OutcomeProof) | Parsed and tested with supplied service replies and value-model inputs | [Ranker outcomes and limits](notes/RankerOutcome.md) |
 | When local scoring and the ranker's value model disagree | [LocalValue](LocalValue.lean), [LocalValueProof/](LocalValueProof) | Parsed local scorer and unconfigured score path. Comparison tested against Rust with supplied predictions and request data | [Score comparisons and assumptions](notes/LocalValue.md) |
 | DPP, dedup, debias and cold start | [Reranking](Reranking.lean) | Model, tested | [Reranking](notes/Reranking.md) |
+| Which posts lose their score when content overlaps | [RankContentDedup](RankContentDedup.lean), [ContentProof/](ContentProof) | Tested against compiled Rust on 362 synthetic requests. Covers the scores immediately after this step. | [Duplicate-content examples and limits](notes/RankContentDedup.md) |
 | Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
+| Which of the five Phoenix scorers run and how their results reach the top-50 selector | [FiveScorers](FiveScorers.lean), [FiveProof/](FiveProof) | Parsed scoring loop, enable checks and selector with supplied predictions, ranking replies and switches. The selection guarantee excludes NaN scores. | [Scoring through selection](notes/FiveScorers.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
 | Home and recommendation rules on the same facts | [TimelineRules](TimelineRules.lean), [TimelineProof/](TimelineProof) | Parsed rules, modeled engine, tested | [Visibility levels and their limits](notes/TimelineRules.md) |
@@ -135,6 +138,30 @@ The repost shares the original's prediction lookup and gets its own ranking entr
 
 Phoenix can also supply a ranking directly. X has not published how that path chooses IDs, and its switch is off by default. In a test with just the repost, a reply containing only ID 1 left the local score of 7 in place. A reply containing ID 9 supplied the score of 6. The scores are synthetic. Neither the lookup rules nor this example establishes a general repost penalty.
 
+### Can a post with the lowest ranker score come first?
+
+In [a three-post example](FiveProof/Examples.lean), Phoenix supplies scores of 4, 1 and 2. The post scoring 1 is a repost. Phoenix picks its original first for the page. With page decoding off, the repost comes last. With decoding on, the repost receives the highest available score, 4, and comes first. The other two posts receive 2 and 1.
+
+This example uses three scorers with page decoding on and two with it off. Phoenix supplies an attached ranking in both runs. Both page decoding and attached rankings are off at the published defaults.
+
+### How many scoring steps run?
+
+The pipeline lists five scorers. Under the published defaults, only Phoenix and VMRanker can run. Phoenix can also be skipped when scores are reused. X's live settings are unknown.
+
+In [two examples with all five enabled](notes/FiveScorers.md#requests-that-the-kernel-runs), Phoenix supplies a page slot in one run and leaves the picks empty in the other. With a slot, the decoder assigns the scores and exploration makes no draw. Without a slot, exploration draws the order. Enabling both steps does not shuffle the posts twice.
+
+The [Linux comparison](notes/FiveScorers.md#what-the-check-compares) ran the same 1,171 synthetic requests on x86-64 and ARM64. On each machine Rust ran all five scorers in 58 requests. That counts how often the test exercised all five, regardless of the outcome.
+
+On each machine Lean matched Rust on 1,102 requests. For carousel scores that were NaN, Lean used the sign Rust recorded. In two requests that sign changed the order of extra videos. In the remaining 69 requests an inconsistent sort comparison prevented an exact check, so they are excluded from the match count. These tests end at selection, before the later filters and feed limits.
+
+### Can two quotes compete when the original is absent?
+
+Yes, when the ranker has a configuration, content deduplication is enabled and the request includes the shared quote ID. In [one example](notes/RankContentDedup.md#small-requests), two posts quote the same original. Their scores are 5 and 3. The original is absent. The ranker visits 5 first, records the quoted ID and clears the score of 3 when it encounters that ID again.
+
+Only posts that keep their score can block another post. Suppose A uses media ID 701, B uses 701 and 702, and C uses 702. If A scores 9, B scores 5 and C scores 3, A blocks B. Since B adds no IDs, C keeps its score. If B has the highest score, it blocks both A and C.
+
+Config sync is off under the published startup defaults. The [comparison with Rust](https://github.com/decocereus/x-algorithm-lean/actions/runs/51442870817) checks this scoring step with supplied inputs. It cannot tell us how often X enables the rule or which posts a viewer sees.
+
 ### Does a missing score turn into zero?
 
 It depends on where the score is missing. With config sync and DPP off, the [ranker](notes/RankReplyPath.md#the-answer) returns one row per input post, in input order. It copies each supplied score. If a post arrives without a score, its row gets zero. The [ordinary Home Mixer request](notes/RankRequestPath.md#what-a-row-holds) already supplies a local score for each candidate.
@@ -143,7 +170,11 @@ If a whole row is missing from a reply, [Home Mixer keeps that post's local scor
 
 ### Can you tell from the scores whether the ranker answered?
 
-Under the published startup defaults, a successful reply and a failed call can leave [the same post IDs in the same order, with identical final and weighted scores](notes/RankReplyPath.md#back-in-the-home-mixer). The proof compares the same posts and cold-start draw, with distinct IDs, no attached ranking and no cached critic. It assumes the server receives the rows the client prepared. This result ends at the scoring step. It makes no prediction about delivery or reach.
+Under the published startup defaults, a successful reply and a failed call can leave [the same post IDs in the same order, with identical final and weighted scores](notes/RankRoundTrip.md). Home Mixer scores each post before the call. The default ranker returns those scores. If the call fails, Home Mixer keeps the scores it already had.
+
+The proof compares the same posts, clock and cold-start draw, with distinct IDs, no attached ranking and no cached critic. It follows the request through the server and back to Home Mixer, assuming the message arrives intact. The modeled post fields agree even though a failed call records a fallback and can trigger a retry. A server with its own scoring configuration can change the scores. The proof ends before feed selection.
+
+The [round-trip comparison](notes/RankRoundTrip.md#the-check) matched Rust on 234 synthetic runs. Of the 203 runs that sent a request, 46 met the default-path theorem's conditions and seven met the configured theorem's conditions. In the configured tests, the effect of content deduplication came from Rust. The [separate check](notes/RankContentDedup.md#the-check) tests that function independently.
 
 ### Can a boost leave a post in the same position?
 
@@ -153,7 +184,7 @@ The [published defaults](notes/ColdStartSelection.md#the-gates) let this step se
 
 ### Can the decoder's first pick miss the top 50?
 
-Yes. In [one example](PageProof/Cut.lean), 51 posts each score 1. The decoder picks post 51 first. The reranker gives it the highest available score, which is still 1. The selector resolves ties in input order and takes posts 1 through 50. The decoder's only pick misses the cut.
+Yes. In [one example](PageProof/Cut.lean), 51 posts each score 1. The decoder picks post 51 first. The reranker gives it the highest available score, which is still 1. The selector resolves ties in input order and takes posts 1 through 50. The decoder's only pick misses the cut. The [combined theorem](FiveScorers.lean) `first_pick_left_out` follows that selection from Phoenix's supplied picks.
 
 Even [a single tie at the cutoff](notes/PageRerank.md#who-is-selected) can change which posts advance. In the exploration example, post 51 is drawn for place 50. Post 50 has the same score and comes earlier in the input, so it takes that place. Lean and compiled Rust agree on all three 51-post examples.
 

@@ -10,7 +10,7 @@ The check needs Lean 4.37.1, `rustc` and the Python standard library. The proofs
 
 **Status: reviewed once, and `home-scoring-1` stays open.** The review is of 2026-12-23. [It](#review) corrected statements and added theorems and controls. The additions have not been reviewed by anyone else. What is said about the parsed text of `rank`, its helpers and the gRPC method is at `source`. The switches of the later stages, the length of the DPP list and the way back to the home mixer are at `differential`, and the examples at `model`.
 
-This is the server half of a gap in [LocalValue](LocalValue.md), which assumed the reply. The client half is in [RankRequestPath](RankRequestPath.md). No theorem joins the two halves: that the request holds the pool is a condition here.
+This is the server half of a gap in [LocalValue](LocalValue.md), which assumed the reply. The client half is in [RankRequestPath](RankRequestPath.md). The server proof here assumes the request contains the local pool. [RankRoundTrip](RankRoundTrip.md) derives that correspondence in a single run by passing the client's message directly to the server.
 
 ## The answer
 
@@ -81,7 +81,7 @@ It reuses `ScoringInputs`, `LocalValue` and `RankerOutcome` without changing the
 
 - **The Rust meaning.** `ReplyPathProof/Semantics.lean` is written by hand. It is compared with rustc on samples and not proved. Functions are linked by name.
 - **The request holds the pool.** `with_config`, `off_round`, `off_stage` and `on_round` need it.
-- **The stages after their switches.** What demotion, content dedup and the critic do to the scores is an arbitrary function. That it keeps the length is a hypothesis. In Rust the stages get a slice, which cannot change its length.
+- **The stages after their switches.** This proof takes demotion, content deduplication and the critic as functions that preserve the number of scores. In Rust the stages get a slice, which cannot change its length. [RankContentDedup](RankContentDedup.md) separately proves the duplicate-content rule. Its `entry` theorem relates that rule to the function supplied here.
 - **DPP.** Its closing expression is parsed as an excerpt, under a signature that is ours. Its scores, the history and the semantic codes are arbitrary. `spawn_blocking` is a model of tokio in a build that unwinds on a panic.
 - **The value model.** `rank_source` and the theorems on DPP take its result as given. `model_panics` says what follows if it panics, and not when it does.
 - **Conditions of `with_config`.** Those of `LocalValue.ranker_source`, no DPP, no debias, and later stages that change nothing. So it says nothing about a pool in which content dedup finds a repeat. Dedup is on by default, and serves such a post with 0.
