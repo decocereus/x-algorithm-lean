@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: f423b6fb1d68ae3ecf1c0a0b96af0ea5ed86fbd4
+          ref: b8d4ffbad6393e2c7e675d019d535a26a8faa54c
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -35,10 +35,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse 'HEAD^{tree}')" = 70395fcbca74896544ec62e9ea6c28d6eae0ae58
+          test "$(git rev-parse 'HEAD^{tree}')" = 39d133ad68911b4e12a4a53ccb82628818012411
           git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
           test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 994
-          echo "6d43c1dc70a661dcfcbe7c5dc991f30bec9256b3fed3210856f58e67bfdac314  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          echo "7ee01d4fddcaab45084948e2267770303176f7511bb4d3939291a27d3572e5c7  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
           git rev-parse HEAD
           python3 --version
           nproc
