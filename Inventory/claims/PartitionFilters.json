@@ -1,0 +1,206 @@
+[
+ {
+  "id": "other-early-filters-only-leave-out",
+  "level": "differential",
+  "check": "checks/PartitionFilters.py",
+  "theorems": [
+   "PartitionFilters.texts_are_listed",
+   "PartitionFilters.kept_is_a_sublist",
+   "PartitionFilters.accepted_texts_thin",
+   "PartitionFilters.partition_is_a_cut",
+   "PartitionFilters.partitions_can_reorder",
+   "PartitionFilters.strange_texts_are_refused",
+   "PartitionFilters.names_are_not_enough",
+   "PartitionFilters.removed_can_be_out_of_order"
+  ],
+  "sources": {
+   "home-mixer/filters/zero_fav_codivert_filter.rs": [
+    "ZeroFavCodivertFilter",
+    "filter"
+   ],
+   "home-mixer/filters/core_data_hydration_filter.rs": [
+    "CoreDataHydrationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "NewUserSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "NonNsfwConsumerSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "AgeFilter",
+    "filter"
+   ],
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "SelfTweetFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "OONNsfwSimclustersFilter",
+    "filter"
+   ],
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "IneligibleSubscriptionFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_filter.rs": [
+    "PreviouslySeenPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "PreviouslySeenPostsBackupFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "PreviouslyServedPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/viewer_muted_keyword_filter.rs": [
+    "ViewerMutedKeywordFilter",
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "AuthorSocialgraphFilter",
+    "filter"
+   ],
+   "home-mixer/filters/video_filter.rs": [
+    "VideoFilter",
+    "filter"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_min_engagement_filter.rs": [
+    "NewUserMinEngagementFilter",
+    "filter"
+   ],
+   "home-mixer/filters/inventory_holdout_filter.rs": [
+    "InventoryHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fav_holdout_filter.rs": [
+    "FavHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "FairShareRankingFilter",
+    "filter"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "FilterResult",
+    "partition",
+    "filter"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "PhoenixCandidatePipeline"
+   ]
+  },
+  "says": "For each of the 19 filters before the scorers that PhoenixCandidatePipeline lists besides DropDuplicatesFilter, OONRetweetReplyFilter and RetweetDeduplicationFilter: if a call of filter comes back, the posts it keeps are a sublist of those it got, in the same order and unchanged. This holds for any posts and for any answers to its conditions, to the questions of its partitions and to whether a statement panics or never returns. The kernel reads the whole impl blocks and compares their names with the parsed constructor. An analysis of the statements that touch posts is proved right for every text that it accepts, and it accepts these 19. It does not accept a made-up filter that puts removed posts back. FilterResult::partition splits in order by its own parsed text. Only the order of the kept posts is claimed. In an abstract run with made-up answers, the reading of TopicIdsFilter gives its removed posts out of order.",
+  "gaps": "Nothing is said about which posts are kept. The meaning of the statements is written by hand and compared with compiled Rust on samples, not proved against Rust. It relies on Rust's rules for owned vectors and shared borrows in safe code, on closures of partitions getting a shared reference, and on PostCandidate having no field that is written through one. Conditions, questions, calls and all statements that do not touch posts are opaque tokens. That Vec, FilterResult, tokio and the macros have their usual meaning, is checked by hand or by a search. That no called function changes a post through a shared reference is trusted for the crates that are not published. The other files of home-mixer and candidate-pipeline have no unsafe code. The comparison with compiled Rust uses stand-ins for unpublished crates, for Filter::run and for statistics, and made-up posts with some of the fields. It sees the order of the posts and their retrieval_sources, and no write to another field. It asks whether some answers explain each result and does not compute the conditions or the questions about posts. For a filter with one partition, such answers exist whenever both lists are in order. Requests in which the filter is off are among the 2,400, and the reading is not compared for them. That a kept post is unchanged is part of the written meaning, in which an answer cannot change a post. partition_is_a_cut is about finished runs on lists of values and says that some answers give the two lists. In run 51459165036 the seven modules below these theorems were compiled, audited and replayed. The module PartitionFilters, which states them, was not in that run and had not been compiled before."
+ },
+ {
+  "id": "hydrated-posts-to-scorers-without-thins",
+  "level": "model",
+  "theorems": [
+   "PartitionFilters.thins",
+   "PartitionFilters.thins_if_followed",
+   "PartitionFilters.request_to_scorers",
+   "PartitionFilters.assumptions_hold",
+   "PartitionFilters.whole_pipeline"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "PhoenixCandidatePipeline"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "run_filters"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "partition"
+   ],
+   "home-mixer/filters/zero_fav_codivert_filter.rs": [
+    "ZeroFavCodivertFilter",
+    "filter"
+   ],
+   "home-mixer/filters/core_data_hydration_filter.rs": [
+    "CoreDataHydrationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "NewUserSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "NonNsfwConsumerSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "AgeFilter",
+    "filter"
+   ],
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "SelfTweetFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "OONNsfwSimclustersFilter",
+    "filter"
+   ],
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "IneligibleSubscriptionFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_filter.rs": [
+    "PreviouslySeenPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "PreviouslySeenPostsBackupFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "PreviouslyServedPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/viewer_muted_keyword_filter.rs": [
+    "ViewerMutedKeywordFilter",
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "AuthorSocialgraphFilter",
+    "filter"
+   ],
+   "home-mixer/filters/video_filter.rs": [
+    "VideoFilter",
+    "filter"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_min_engagement_filter.rs": [
+    "NewUserMinEngagementFilter",
+    "filter"
+   ],
+   "home-mixer/filters/inventory_holdout_filter.rs": [
+    "InventoryHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fav_holdout_filter.rs": [
+    "FavHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "FairShareRankingFilter",
+    "filter"
+   ]
+  },
+  "says": "EarlySelection.request_to_scorers without its assumption about the other 19 filters. In every finished run of the parsed execute_stages in which all 22 filters are answered by their texts, the scorers get some of the hydrated posts, in the same order and equal except for retrieval_sources, with no id and no original twice, and the conclusions of FiveScorers hold for them. The assumptions about the components can be met, and the kernel runs three made-up requests through the whole pipeline.",
+  "gaps": "All other assumptions of EarlySelection and FiveScorers stay: the hydrated posts are well-formed, the two switches of OONRetweetReplyFilter are in the feature table, and the five scorers have their own. The 19 filters are answered by the reading of PartitionFilterProof/Meaning.lean, which is written by hand, with arbitrary answers for everything but the flow of posts. Filter::run around each filter is modelled by Wrap: it passes the result on, panics or never returns. The calls that the 19 filters make are not in the recorded history. thins_if_followed covers components that record them. No whole request was compared with compiled Rust. Run 51459165036 did not include PartitionFilterProof.Wired, PartitionFilterProof.Met or PartitionFilters. None of these theorems had been compiled by then."
+ }
+]
