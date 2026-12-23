@@ -1,0 +1,97 @@
+[
+ {
+  "id": "feed-limit-bounds",
+  "level": "differential",
+  "check": "checks/FeedLimit.py",
+  "theorems": [
+   "FeedLimits.sizes_of_pipelines",
+   "FeedLimits.pipeline_size",
+   "FeedLimits.any_server",
+   "FeedLimits.request_limits",
+   "FeedLimits.as_published",
+   "FeedLimits.over_needs",
+   "FeedLimits.off_for_request",
+   "FeedLimits.without_heads"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "get_for_you_feed",
+    "get_debug_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed_urt"
+   ],
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "add_cards"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "trace_frame"
+   ],
+   "home-mixer/util/urt/mod.rs": [
+    "make_urt_timeline"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "result_size"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "FEED_MODULE_SLOTS",
+    "MAX_JETFUEL_FRAMES_PER_RESPONSE",
+    "FOR_YOU_MAX_RESULT_SIZE",
+    "TEST_USER_IDS"
+   ]
+  },
+  "says": "Where 35 and 48 hold for get_for_you_feed, get_debug_for_you_feed, get_for_you_feed_urt and get_debug_for_you_feed_urt. What the pipeline of For You selects is at most 48 items, whatever its sources, filters and selector do. For any components a sound server returns at most 97. With the texts that OuterComposition joins, a finished request was refused, or it was answered with a feed: empty for a test user, and for everyone else the pipeline's list with at most one row for each ordinary post and at most one trace frame. There are at most 35 ordinary posts, so the feed has at most 84 items. If the cards go on the posts it has at most 49. If EnableUnderTheHood is off, as published, the feed is the pipeline's list and has at most 48. The same follows from the switches of the request: if the switch service, with the overrides that the method takes, leaves EnableUnderTheHood off, a method that comes back refused the request or shows a feed of at most 48. A feed over 48 needs that switch, and a row or a trace frame. If no selected post has a card to send, which in X's text needs top heads, the feed has at most 49. A URT response has the two cursors and at most one entry for each item of the feed, if there is room for the sort indexes.",
+  "gaps": "Discharges nothing: selection-blending-3 is false for the server's feed as its text reads, and nobody has decided whether it means the pipeline or the server. An independent review agent read the statements and definitions against the source and then added off_for_request, without_heads, met_off and fewer_needs. Nobody else has read these four. The assumptions are those of OuterComposition: Live.Sound, FromTexts, InPhoenix and Quiet, and only methods that come back. The bound of 35 is about ordinary posts. Pushed posts, posts of a carousel and ads do not count. That posts and ads together are at most 35 unless the timeline is for ads only is tested for the six ads blenders and not proved. as_published reads the switch from the query that the pipeline returned. off_for_request reads it from the request and assumes KeepsSwitches: no query hydrator of For You writes params. The check reads this in the update of all six and the one inside, and no theorem says it of their texts. That a post without top heads has no card to send is the text of body, which the check runs and no theorem here cites. The bound on entries has no lower half but the two cursors, so it does not say that each item gets an entry. The evaluators of Rust are written by hand, and are tested and not proved. In the check the sources, the filters, the query hydrators, the services and the marshallers for ads and prompts are made up."
+ },
+ {
+  "id": "feed-limit-reached",
+  "level": "differential",
+  "check": "checks/FeedLimit.py",
+  "theorems": [
+   "FeedLimits.met",
+   "FeedLimits.met_off",
+   "FeedLimits.over_the_limit",
+   "FeedLimits.other_feeds",
+   "FeedLimits.fewer_needs",
+   "FeedLimits.timelines",
+   "FeedLimits.test_user"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "get_for_you_feed",
+    "get_debug_for_you_feed",
+    "get_for_you_feed_urt",
+    "get_debug_for_you_feed_urt"
+   ],
+   "home-mixer/for_you_server.rs": [
+    "get_for_you_feed",
+    "get_for_you_feed_urt"
+   ],
+   "home-mixer/util/heads_card.rs": [
+    "add_cards"
+   ],
+   "home-mixer/util/under_the_hood.rs": [
+    "trace_frame"
+   ],
+   "home-mixer/util/urt/mod.rs": [
+    "make_urt_timeline"
+   ],
+   "home-mixer/selectors/blender_selector.rs": [
+    "select",
+    "insert_prompts"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "result_size"
+   ]
+  },
+  "says": "The bounds are reached, so the feed of the server can be longer than FOR_YOU_MAX_RESULT_SIZE. For one made-up server that meets every assumption of request_limits, the kernel runs whole requests from X's texts. Phoenix has 35 posts and the client 13 prompts. get_debug_for_you_feed with overrides for EnableUnderTheHood, EnableUnderTheHoodFrame and EnablePostHeadsCard finishes. In that one request the pipeline selected 48 items and the server returned 84: 35 posts, 35 rows with a card, 13 prompts and a trace frame. Its timeline has 86 entries. With the switches as published there are 48 items and 50 entries, with cards on the posts 49 items. With 14 prompts the pipeline cuts a post, and 83 items are left. Without any prompt there are 71 items, so a feed over 48 does not need 13 modules. With a trace frame and no card there are 49. A test user gets no item and a timeline of two cursors. Compiled Rust with X's handlers, server, runner and selector gives the same items in the same order, or as many entries.",
+  "gaps": "Discharges nothing: selection-blending-3 is false for the server's feed as its text reads, and nobody has decided whether it means the pipeline or the server. An independent review agent read the statements and definitions against the source and then added off_for_request, without_heads, met_off and fewer_needs. Nobody else has read these four. One server with chosen posts, prompts and services. The services are assumed and not in the release: Jetfuel answers every card and the trace in time, a trace was collected, and each post has a top head, which X takes from VMRanker. VMRanker computes heads only with --config-sync-enabled, which is off as published. Without heads the bound is 49. This is a conditional example and no evidence that X serves such a feed, or that it is a bug. That the prompt service sends 13 prompts is not known. In compiled Rust 6 frames of a catalog timeline, one Who to Follow module, a pushed post, a survey and 4 prompts do as well. The three switches are off by default. Only the debug methods take overrides from a request. Who can call them is not in the release, and neither is what X has turned on. In compiled Rust the plain method gives 84 too if the switch service turns the three on. How often a feed is longer than 48 is not known."
+ }
+]

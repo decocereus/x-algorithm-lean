@@ -1,0 +1,138 @@
+[
+ {
+  "id": "outer-composition-request",
+  "level": "differential",
+  "check": "checks/OuterComposition.py",
+  "theorems": [
+   "OuterCompositions.one_world",
+   "OuterCompositions.texts_fit",
+   "OuterCompositions.passes",
+   "OuterCompositions.network",
+   "OuterCompositions.network_met",
+   "OuterCompositions.selector_posts",
+   "OuterCompositions.request_to_response",
+   "OuterCompositions.few_posts",
+   "OuterCompositions.never_selected",
+   "OuterCompositions.ad_for_post",
+   "OuterCompositions.pushed_post",
+   "OuterCompositions.met",
+   "OuterCompositions.finished"
+  ],
+  "sources": {
+   "home-mixer/sources/scored_posts_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/ads_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/who_to_follow_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/prompts_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/jetfuel_frame_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/jetfuel_direct_frame_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/feed_survey_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/push_to_home_source.rs": [
+    "enable",
+    "source"
+   ],
+   "home-mixer/filters/organic_same_author_ad_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/ad_adjacent_served_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/selectors/blender_selector.rs": [
+    "select",
+    "partition_feed_items",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "pin_push_to_home",
+    "insert_frames",
+    "insert_feed_survey"
+   ],
+   "home-mixer/selectors/mod.rs": [
+    "build_non_selected"
+   ],
+   "home-mixer/ads/slot_spread_blender.rs": [
+    "blend_inner_with_drops"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build",
+    "result_size"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "FOR_YOU_MAX_RESULT_SIZE"
+   ]
+  },
+  "says": "One theorem from the request to the response of each of the four For You methods (get_for_you_feed, get_debug_for_you_feed and the two _urt ones), for a server whose seven other sources, three filters and selector with its ads blenders are X's texts in one outside world. If the method comes back, it refused the request, or its feed is empty for a test user, or the sources answered, two filters, the selector and the third filter each took what the step before gave, and the first 48 items stayed. The URT methods then send a timeline with one entry for each post, in the order of the feed, if there is room for the sort indexes. The posts are from one named call: the run of Phoenix whose whole response the join of this request got from ScoredPostsSource, for the same query. That run selected at most 35 candidates. Each post, compared in every field but the frame that the server may add, is in the response no more often than there are selected candidates of that run that it is made of, and the same holds for each ID. No assumption is left that a source, a filter or the selector of For You adds no post: SharedTimeline.Passes and the parts of NetworkProof.Passes about For You follow from the texts. If the filter for it is on, an ad of an account behind one of Phoenix's posts is taken out before the selector, whatever becomes of that post. If the request names a pushed post, each ordinary copy and plain repost of it from Phoenix is taken out, and of the sources only the one for the notification gives a push item, which it does only if the lookup finds the post. Every sound server whose store agrees with the world can have all these texts at once, and a made-up one meets every assumption and has a finished request with six posts.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The other eight handlers of the server are not part of this. Assumed: Live.Sound, that a component of the server that came back gave what its text gives (FromTexts), that the two components of Phoenix that share a cell are their texts, and that no query hydrator writes this cell. That X's server is such a server is not derived from Rust's dynamic dispatch. pushed_post and texts_fit also assume that the store from which enable reads holds what the query and the world hold (Agrees). Only for methods that come back. Live.Sound does not say at which moment of the join Phoenix started. The count of posts holds for a text that copies posts only because the evaluator refuses to run it, so that X's text copies none in Rust rests on the reading of that text and on the comparison. selector_posts is about ordinary posts and says nothing about push items. That the selector makes no push item of its own is another statement, which is neither proved nor used here. pushed_post does not say that the post is in no item: answers, quotes, carousels and ads can carry it. The clients are free, so nothing is said of which ads, prompts or notifications there are. The bodies of all other components of Phoenix, and of the query hydrators, are parameters, so end-to-end-1 stays open. Nothing is said about the order of posts or which are missing. Free functions are UserAdLoad::for_request, frames::plan, frames::eligible, RequestContext::parse, the tokenizer, the keyword rules, arithmetic of floats and the switches. A helper of ads/util.rs that the evaluator cannot run counts as false for the third filter. The kinds of items in the timeline are tied to the selector's only in the example. The three evaluators of Rust are hand-written, and are tested and not proved. The check compares the part from ScoredPostsSource to the cut, behind a made-up Phoenix. The handlers, the servers, Phoenix and the timeline are compared by the checks of ServerPath, ForYouPath, TimelineOutput and SharedTimeline."
+ },
+ {
+  "id": "outer-composition-losses",
+  "level": "differential",
+  "check": "checks/OuterComposition.py",
+  "theorems": [
+   "OuterCompositions.lost",
+   "OuterCompositions.lost_timeline",
+   "OuterCompositions.still_there",
+   "OuterCompositions.still_answered",
+   "OuterCompositions.lost_to_an_ad",
+   "OuterCompositions.lost_to_the_cut",
+   "OuterCompositions.edits",
+   "OuterCompositions.copies",
+   "OuterCompositions.bound_alone"
+  ],
+  "sources": {
+   "home-mixer/sources/push_to_home_source.rs": [
+    "source"
+   ],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/organic_same_author_ad_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/selectors/blender_selector.rs": [
+    "select",
+    "partition_feed_items",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "pin_push_to_home",
+    "insert_frames",
+    "insert_feed_survey"
+   ],
+   "home-mixer/selectors/mod.rs": [
+    "build_non_selected"
+   ],
+   "home-mixer/ads/slot_spread_blender.rs": [
+    "blend_inner_with_drops"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build",
+    "result_size"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "FOR_YOU_MAX_RESULT_SIZE"
+   ]
+  },
+  "says": "Requests of a made-up server, run by the kernel from X's texts. They are examples and no general rule. If the lookup of pushed post 6 finds nothing, leaves it out or fails, this response has no push item 6 and no post 6, though Phoenix selected it, and the timeline has no entry that shows it. With the same failed lookup, an ad for post 6 and a carousel with it stay, and so does a post that answers it, with post 6 as its ancestor. In every timeline that request_to_response speaks of, the entry of a post with one ancestor, not marked as deleted, is a conversation that shows both. With 35 posts, an ad can be taken out because its account wrote post 35, and then the selector drops post 35 as well, if there is another ad. If that was the only ad, all 35 posts stay, up to 13 prompts. With 14 prompts and no other module, the cut at 48 takes post 35. A push source that gives an ordinary post for a lost one would not help, as the filter takes that out too. A selector that forgets the push item would leave a post that was found as neither. The evaluator gives no feed for a blender that copies posts. bound_alone is a control: that some list of 35 posts has each ID as often is true of every short list and says nothing about origin.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. These are examples with chosen posts, ads and clients. How often they come up is not known, as neither the clients nor X's settings are in the release. PromptsSource has no limit on prompts, so its text allows 14. Whether the prompt service sends so many is not known. Neither as a push item nor as a post is all that the losses say. The post type of the model has no ID of a quoted post, so no example shows a quote. The timeline of the request with the answer was not run by the kernel: its entry follows from the general statement. What the app shows when a notification is opened is not in the release. An ad that goes for a post that is lost later is proved to be possible and not to be common: few of the random requests of the check had one, and those are not X's traffic."
+ }
+]

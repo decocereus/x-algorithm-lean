@@ -41,6 +41,17 @@ The Apache License applies to the upstream material below. This file does not gr
 | [SharedTimelineProof/Edited.lean](SharedTimelineProof/Edited.lean) | Test variants of post conversion and reply context handling from `home-mixer/scored_posts_server.rs` and `home-mixer/util/urt/{mod,convo_marshaller}.rs` |
 | [OuterFilterProof/Source.lean](OuterFilterProof/Source.lean) | Feed filters from `home-mixer/filters/{organic_same_author_ad,push_to_home_dedup,ad_adjacent_served}_filter.rs` |
 | [OuterFilterProof/Edited.lean](OuterFilterProof/Edited.lean) | Deliberately altered variants of those three filters for comparison tests |
+| [OuterSourceProof/Source.lean](OuterSourceProof/Source.lean) | Excerpts from `home-mixer/sources/{ads,who_to_follow,prompts,push_to_home,jetfuel_frame,jetfuel_direct_frame,feed_survey}_source.rs`, `home-mixer/frames/request.rs` and `home-mixer/params/config.rs` |
+| [OuterSourceProof/Edited.lean](OuterSourceProof/Edited.lean) | Modified versions of the ad and notification sources used to test which items can enter the feed |
+| [BlenderProof/SourceSelector.lean](BlenderProof/SourceSelector.lean) | Selector and module insertion code from `candidate-pipeline/selector.rs`, `home-mixer/selectors/{blender_selector,mod}.rs`, `home-mixer/ads/mod.rs` and `home-mixer/params/config.rs` |
+| [BlenderProof/SourceSlots.lean](BlenderProof/SourceSlots.lean) and [SourceLeast.lean](BlenderProof/SourceLeast.lean) | Ad placement and load calculations from `home-mixer/ads/{slot_spread_blender,user_load,least_movement_blender}.rs` |
+| [BlenderProof/SourceOthers.lean](BlenderProof/SourceOthers.lean) | Other ad placement rules from `home-mixer/ads/{partition_organic,safe_gap,multi_risk,time_gap}_blender.rs` |
+| [BlenderProof/SourceUtil.lean](BlenderProof/SourceUtil.lean) | Helpers from `home-mixer/ads/{util,drops,neighbours}.rs` |
+| [BlenderProof/Changed.lean](BlenderProof/Changed.lean) | Modified selector and insertion methods used to test changes in the feed |
+| [OuterCompositionProof/Changed.lean](OuterCompositionProof/Changed.lean) | A modified version of `partition_feed_items` from `home-mixer/selectors/blender_selector.rs` for testing what happens when the selector ignores a notification |
+| [PushProof/Changed.lean](PushProof/Changed.lean) | Test variants of `insert_feed_survey` and `pin_push_to_home` from `home-mixer/selectors/blender_selector.rs` and `select_ads_only` from `home-mixer/selectors/mod.rs` |
+| [SlotProof/Changed.lean](SlotProof/Changed.lean) | Modified versions of `blend`, `spread_slots` and `assign` in `home-mixer/ads/slot_spread_blender.rs` for checking changes to placement and truncation |
+| [LoadProof/Source.lean](LoadProof/Source.lean) | Ad load, query helpers and parameter declarations from `home-mixer/ads/user_load.rs`, `home-mixer/models/query.rs` and `home-mixer/params/param.rs`. The last four helpers are local models of library functions. |
 | [WiringProof/Source.lean](WiringProof/Source.lean) | Constructors and trait implementations from `home-mixer/candidate_pipeline/*.rs`, default methods from `candidate-pipeline/candidate_pipeline.rs` and limits from `home-mixer/params/config.rs` |
 | [Bridge/SourceFilters.lean](Bridge/SourceFilters.lean) | Filters and helpers from `home-mixer/` and `candidate-pipeline/` |
 | [StageProof/Source.lean](StageProof/Source.lean) | Pipeline execution methods from `candidate-pipeline/candidate_pipeline.rs` |
@@ -52,6 +63,8 @@ The Apache License applies to the upstream material below. This file does not gr
 | [Bridge/SourceValue.lean](Bridge/SourceValue.lean) | Scoring code from `xai-value-model/` and `vm-ranker/scoring/value_model.rs` |
 | [Bridge/SourceParams.lean](Bridge/SourceParams.lean) | Parameter declarations from `vm-ranker/params.rs` |
 | [ColdProof/Source.lean](ColdProof/Source.lean) | Author cold-start selection, topic detection and defaults from `home-mixer/scorers/author_cold_start.rs`, `home-mixer/models/query.rs` and `home-mixer/params/param.rs` |
+| [OutcomeProof/Source.lean](OutcomeProof/Source.lean) | Ranker calls and score updates from `home-mixer/scorers/{vm_ranker,vm_ranker_request,phoenix_scorer,immersive_video_scorer,page_decode_rerank_scorer,page_rl_exploration_scorer}.rs`, `home-mixer/models/query.rs`, `home-mixer/params/param.rs` and `candidate-pipeline/scorer.rs` |
+| [OutcomeProof/Edited.lean](OutcomeProof/Edited.lean) | Modified versions of `home-mixer/scorers/vm_ranker.rs` used to test the response, retry and fallback rules |
 | [ScoringInputProof/Source.lean](ScoringInputProof/Source.lean) | Request handling and input preparation from `vm-ranker/ranking_config.rs`, `vm-ranker/scoring/{value_model,mod}.rs` and `xai-value-model/{inputs,proto,scoring}.rs` |
 | [SelectorProof/Source.lean](SelectorProof/Source.lean) | `sort` from `candidate-pipeline/selector.rs` and the identical `score` methods in `home-mixer/selectors/top_k_score_selector.rs` and `home-mixer/selectors/passthrough_selector.rs` |
 | [TopKProof/Source.lean](TopKProof/Source.lean) | Selector methods and statistics from `candidate-pipeline/selector.rs`, and excerpts from `home-mixer/selectors/top_k_score_selector.rs`, `home-mixer/util/video_carousel.rs` and `home-mixer/sources/sid_source.rs` |

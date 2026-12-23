@@ -1,0 +1,193 @@
+[
+ {
+  "id": "slot-spread-cost",
+  "level": "source",
+  "check": "checks/SlotSpread.py",
+  "theorems": [
+   "SlotSpread.comes_back",
+   "SlotSpread.feed_with_ads",
+   "SlotSpread.posts_shown",
+   "SlotSpread.lost_exactly",
+   "SlotSpread.lost_at_most_ads",
+   "SlotSpread.loss_needs_an_ad",
+   "SlotSpread.room_for_all",
+   "SlotSpread.longer_page",
+   "SlotSpread.server_with_ads",
+   "SlotSpread.published_load",
+   "SlotSpread.any_posts_and_ads",
+   "SlotSpread.any_page",
+   "SlotSpread.defaults_fit",
+   "SlotSpread.nine_ads_nine_posts",
+   "SlotSpread.room_for_nine",
+   "SlotSpread.thirty_six",
+   "SlotSpread.no_place_no_loss",
+   "SlotSpread.changed_texts"
+  ],
+  "sources": {
+   "home-mixer/ads/slot_spread_blender.rs": [
+    "blend_inner_with_drops",
+    "blend_with_load",
+    "blend",
+    "spread_slots",
+    "assign",
+    "pick",
+    "nearest",
+    "unpaired_drop",
+    "low_risk_shortage_drop"
+   ],
+   "home-mixer/ads/neighbours.rs": [
+    "new",
+    "fit",
+    "compatible",
+    "class",
+    "tweet_id",
+    "of",
+    "assemble",
+    "page_capacity",
+    "unplaceable_drop",
+    "safe_slot_estimate"
+   ],
+   "home-mixer/ads/user_load.rs": [
+    "for_page",
+    "thin"
+   ],
+   "home-mixer/ads/drops.rs": [
+    "truncate_recording_drops"
+   ],
+   "home-mixer/ads/util.rs": [
+    "compute_spacing",
+    "posts_to_feed_items",
+    "MIN_POSTS_FOR_ADS",
+    "MIN_REQUESTED_GAP",
+    "DEFAULT_SPACING",
+    "is_high_risk",
+    "is_medium_risk",
+    "is_bsr_low_ad",
+    "is_bsr_high_ad",
+    "is_bsr_ias_ad",
+    "low_risk_block",
+    "handle_block"
+   ],
+   "home-mixer/ads/mod.rs": [
+    "blend"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE"
+   ],
+   "home-mixer/selectors/blender_selector.rs": [
+    "new",
+    "select",
+    "partition_feed_items",
+    "drop_carousel_if_who_to_follow_present",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "insert_video_carousel",
+    "pin_push_to_home",
+    "insert_frames",
+    "insert_planned_frames",
+    "insert_feed_survey"
+   ],
+   "home-mixer/selectors/mod.rs": [
+    "build_non_selected"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ]
+  },
+  "says": "BlenderSelector with the published slot_spread, run from its exact text, for any page and any ads that Request admits. The run comes back. From a page of n posts, at most 35, with k ads in the list that the selector returns, exactly n + k - 35 posts are lost, or none if that is negative. So no more posts are lost than ads are in the list, and at most nine. If no ad is in the list every post stays in its order, on a page of any length. On a page of more than 35 posts one ad costs all posts over 35 and one more, so there the bound by the number of ads is false. thirty_six is such a page. PhoenixCandidatePipeline, the one source of posts for this selector, hands over at most 35, so For You has no such page. The posts are counted as whole values, not by ID. nine_ads_nine_posts reaches the bound. Five changed texts break the counts, the distances or the set of posts. The check holds the same properties against 6000 random pages and all pages of 5 and 6 posts with four verdicts in X's compiled Rust, compares the text in Lean with Rust for 240 pages, and notices each of 21 changes to X's rules.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator of BlenderProof and its model of the Rust library are hand-written. That they read Rust correctly is tested and not proved. It is about the list that the selector returns, which is not what a phone shows. AdAdjacentServedFilter and the cut to 48 items come later. They can move or take out ads and posts, so an ad that nobody sees can have cost a post. Assumed (Request): AdsBlenderType is slot_spread and the timeline is not for ads only. UserAdLoad::for_request gives a load without page tiers and with even_spread off, with spacing and first_slot below 2^62. The published default is such a load (published_load). That for_request answers the default when no switch is set is read from its text and seen in Rust, not proved. Pages with even_spread or page tiers are run in Rust and not proved. The place wishes of the first four ads are less than 2^31 apart. Beyond that compute_spacing overflows an i32, and Rust with overflow checks panics. There are fewer than 2^61 items. brand_safety_verdict, brand_safety_risk, insert_position, impression_id, the keyword index, the tokenizer, unit_hash and frames::plan answer with values of their types, and the same for the whole call. Nothing says how often a page has 35 posts or how many ads X sends."
+ },
+ {
+  "id": "slot-spread-order",
+  "level": "source",
+  "check": "checks/SlotSpread.py",
+  "theorems": [
+   "SlotSpread.comes_back",
+   "SlotSpread.feed_with_ads",
+   "SlotSpread.places_changed",
+   "SlotSpread.neighbours_allowed",
+   "SlotSpread.never_beside_high_risk",
+   "SlotSpread.published_load",
+   "SlotSpread.any_posts_and_ads",
+   "SlotSpread.any_page",
+   "SlotSpread.one_ad_moves_four",
+   "SlotSpread.nine_ads_nine_posts",
+   "SlotSpread.kept_apart",
+   "SlotSpread.without_the_check",
+   "SlotSpread.changed_texts"
+  ],
+  "sources": {
+   "home-mixer/ads/slot_spread_blender.rs": [
+    "blend_inner_with_drops",
+    "blend_with_load",
+    "blend",
+    "spread_slots",
+    "assign",
+    "pick",
+    "nearest",
+    "unpaired_drop",
+    "low_risk_shortage_drop"
+   ],
+   "home-mixer/ads/neighbours.rs": [
+    "new",
+    "fit",
+    "compatible",
+    "class",
+    "tweet_id",
+    "of",
+    "assemble",
+    "page_capacity",
+    "unplaceable_drop",
+    "safe_slot_estimate"
+   ],
+   "home-mixer/ads/user_load.rs": [
+    "for_page",
+    "thin"
+   ],
+   "home-mixer/ads/drops.rs": [
+    "truncate_recording_drops"
+   ],
+   "home-mixer/ads/util.rs": [
+    "compute_spacing",
+    "posts_to_feed_items",
+    "MIN_POSTS_FOR_ADS",
+    "MIN_REQUESTED_GAP",
+    "DEFAULT_SPACING",
+    "is_high_risk",
+    "is_medium_risk",
+    "is_bsr_low_ad",
+    "is_bsr_high_ad",
+    "is_bsr_ias_ad",
+    "low_risk_block",
+    "handle_block"
+   ],
+   "home-mixer/ads/mod.rs": [
+    "blend"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE"
+   ],
+   "home-mixer/selectors/blender_selector.rs": [
+    "new",
+    "select",
+    "partition_feed_items",
+    "drop_carousel_if_who_to_follow_present",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "insert_video_carousel",
+    "pin_push_to_home",
+    "insert_frames",
+    "insert_planned_frames",
+    "insert_feed_survey"
+   ],
+   "home-mixer/selectors/mod.rs": [
+    "build_non_selected"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ]
+  },
+  "says": "The order under slot_spread, for the same requests. The posts in the list are the first 35 - k of an order of all posts of the page. In that order, before the cut, at most 4k places have another post than before, and so in the list too, counting posts alone (places_changed). one_ad_moves_four reaches that for one ad. The ads in the list are some of those that came, in their order and none twice, and at most nine. Counting posts and ads alone, each ad has a post directly before and after it, and at least three posts stand between two ads. X's own fit, run from its text with the rules of the ad, answers Compatible for both posts. So neither has the verdict HighRisk, and MediumRisk only if is_bsr_high_ad says yes to the ad. The modules that select puts in later can stand between an ad and these posts. The selector reports a blank post for each post that is gone, and as many ads as are not in the list. The check has the rule on neighbours a second time, written from the fields, and finds it kept on every page in Rust. Eight changes to X's rules break it and nothing else.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator of BlenderProof and its model of the Rust library are hand-written. That they read Rust correctly is tested and not proved. It is about the list that the selector returns, which is not what a phone shows. AdAdjacentServedFilter and the cut to 48 items come later. They can move or take out ads and posts, so an ad that nobody sees can have cost a post. Assumed (Request): AdsBlenderType is slot_spread and the timeline is not for ads only. UserAdLoad::for_request gives a load without page tiers and with even_spread off, with spacing and first_slot below 2^62. The published default is such a load (published_load). That for_request answers the default when no switch is set is read from its text and seen in Rust, not proved. Pages with even_spread or page tiers are run in Rust and not proved. The place wishes of the first four ads are less than 2^31 apart. Beyond that compute_spacing overflows an i32, and Rust with overflow checks panics. There are fewer than 2^61 items. brand_safety_verdict, brand_safety_risk, insert_position, impression_id, the keyword index, the tokenizer, unit_hash and frames::plan answer with values of their types, and the same for the whole call. It does not say which of the allowed posts an ad gets, that it is the nearest, or that a moved post had to move. The check has two changes to that choice, and no property notices them. That the count of 4k holds before the cut is proved and cannot be seen in Rust's answer, which has only the list. What the keyword index and the tokenizer answer is taken as given, so allowed means what fit answers with them. If two ads have the same impression_id, the report can name the other one. What the log of dropped ads gets is not part of the statement."
+ }
+]

@@ -1,0 +1,192 @@
+[
+  {
+    "id": "push-origin-in-selector",
+    "level": "source",
+    "check": "checks/PushOrigin.py",
+    "theorems": [
+      "PushOrigin.value_origin",
+      "PushOrigin.push_came_in",
+      "PushOrigin.no_push_made",
+      "PushOrigin.ads_only",
+      "PushOrigin.settings",
+      "PushOrigin.false_when_made",
+      "PushOrigin.unnoticed"
+    ],
+    "sources": {
+      "candidate-pipeline/selector.rs": [
+        "run"
+      ],
+      "home-mixer/selectors/blender_selector.rs": [
+        "new",
+        "select",
+        "insert_prompts",
+        "insert_who_to_follow",
+        "insert_video_carousel",
+        "drop_carousel_if_who_to_follow_present",
+        "pin_push_to_home",
+        "insert_frames",
+        "insert_planned_frames",
+        "insert_feed_survey",
+        "partition_feed_items"
+      ],
+      "home-mixer/selectors/mod.rs": [
+        "build_non_selected",
+        "select_ads_only"
+      ],
+      "home-mixer/ads/mod.rs": [
+        "blend_inner",
+        "blend_inner_with_drops",
+        "blend"
+      ],
+      "home-mixer/params/config.rs": [
+        "RESULT_SIZE",
+        "PROMPTS_POSITION",
+        "WHO_TO_FOLLOW_POSITION",
+        "FEED_SURVEY_POSITION"
+      ],
+      "home-mixer/ads/util.rs": [
+        "has_avoid",
+        "is_high_risk",
+        "is_medium_risk",
+        "find_safe_gaps",
+        "compute_spacing",
+        "is_bsr_low_ad",
+        "is_bsr_high_ad",
+        "is_bsr_ias_ad",
+        "low_risk_block",
+        "handle_block",
+        "keyword_block",
+        "should_drop_bsr_low",
+        "should_drop_handle",
+        "posts_to_feed_items",
+        "interleave_and_finalize",
+        "MIN_POSTS_FOR_ADS",
+        "MIN_REQUESTED_GAP",
+        "DEFAULT_SPACING"
+      ],
+      "home-mixer/ads/drops.rs": [
+        "truncate_recording_drops"
+      ],
+      "home-mixer/ads/neighbours.rs": [
+        "new",
+        "fit",
+        "compatible",
+        "class",
+        "tweet_id",
+        "of",
+        "assemble",
+        "page_capacity",
+        "unplaceable_drop",
+        "safe_slot_estimate"
+      ],
+      "home-mixer/ads/slot_spread_blender.rs": [
+        "blend_inner_with_drops",
+        "blend_with_load",
+        "blend",
+        "spread_slots",
+        "assign",
+        "pick",
+        "nearest",
+        "unpaired_drop",
+        "low_risk_shortage_drop"
+      ],
+      "home-mixer/ads/user_load.rs": [
+        "tier",
+        "for_page",
+        "kept_count",
+        "thin",
+        "MIN_KEEP_PCT",
+        "PAGE_TIERS"
+      ],
+      "home-mixer/ads/partition_organic_blender.rs": [
+        "blend_inner",
+        "blend_impl"
+      ],
+      "home-mixer/ads/safe_gap_blender.rs": [
+        "default",
+        "blend_inner",
+        "blend_impl",
+        "assign_ads_to_gaps",
+        "find_best_gap"
+      ],
+      "home-mixer/ads/multi_risk_blender.rs": [
+        "blend_inner_with_drops",
+        "blend_with_drops"
+      ],
+      "home-mixer/ads/time_gap_blender.rs": [
+        "normalized_dwell",
+        "need_sec",
+        "blend_inner",
+        "blend_impl",
+        "push_post",
+        "push_ad",
+        "assemble_time_gap"
+      ],
+      "home-mixer/ads/least_movement_blender.rs": [
+        "blend_inner_with_drops",
+        "blend_with_drops",
+        "blend",
+        "select",
+        "new",
+        "match_pairs",
+        "augment",
+        "is_strict_subset",
+        "run",
+        "membership",
+        "place_tight",
+        "best_choice",
+        "choices",
+        "choice",
+        "movement",
+        "candidate_pairs",
+        "nearest_to",
+        "SLACK_WEIGHT",
+        "FIRST_AD_SLACK_WEIGHT"
+      ]
+    },
+    "says": "BlenderSelector makes no push item. Its text is run on any request, any items and any setting of the ads blender. If it comes back, whatever stands inside an Item::PushToHome of its result, among the selected items or the others, is the payload of an Item::PushToHome that came in. So with none in, none comes out. If query.is_ads_only_timeline() is true, there is none even if one came in. This is about the evaluator's own values, which can hold a push item around any other value. It is false for three changed texts, which the kernel runs: one makes a push item from the survey, one from nothing and one from an ad. The kernel also runs the published text for each ads blender with no push item, one and two. The check runs 780 random requests with zero to three push items through compiled Rust and through the text in Lean. The feeds and their push items are equal, 13 changed rules in Rust are noticed, and the three changed texts forge the same push items in both.",
+    "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator of Rust and its model of the library are hand-written: that they read Rust correctly is tested and not proved. Honest is assumed of the functions outside the text, such as frames::plan and UserAdLoad::for_request: they give no push item, pointer or closure that they did not get. The check reads the published return types of the ten functions and of three of the eight methods, none of which can hold a feed item. The types of the other five methods and of the fields that are read are not in the release. A run that panics or needs more fuel gives no result, and the theorems say nothing of it. It says that a push item came in, not from where: that is push-origin-in-a-request. Not proved: that a push item that came in is selected, that it is there once, and which one of several stays. In the tested requests it is the last one, once, and never for ads only. A changed text that loses the push item or puts it in twice meets the theorems too (unnoticed)."
+  },
+  {
+    "id": "push-origin-in-a-request",
+    "level": "differential",
+    "check": "checks/PushOrigin.py",
+    "theorems": [
+      "PushOrigin.push_from_source",
+      "PushOrigin.no_push_given",
+      "PushOrigin.no_push_asked",
+      "PushOrigin.lost",
+      "PushOrigin.composed",
+      "PushOrigin.composed_finished",
+      "PushOrigin.text_fits",
+      "PushOrigin.finished",
+      "PushOrigin.still_there",
+      "PushOrigin.forged_push"
+    ],
+    "sources": {
+      "home-mixer/selectors/blender_selector.rs": [
+        "select",
+        "pin_push_to_home",
+        "partition_feed_items"
+      ],
+      "home-mixer/selectors/mod.rs": [
+        "select_ads_only"
+      ],
+      "home-mixer/sources/push_to_home_source.rs": [
+        "enable",
+        "source",
+        "fetch_top_repliers",
+        "MAX_REPLIERS"
+      ],
+      "home-mixer/filters/push_to_home_dedup_filter.rs": [
+        "enable",
+        "filter"
+      ],
+      "candidate-pipeline/selector.rs": [
+        "run"
+      ]
+    },
+    "says": "Every push item of a finished answer of For You is the one that PushToHomeSource gave, for the post that the request names. The seven sources, the three filters and the selector are their texts. If the source gave none, the answer has none, whether the lookup found nothing, failed or was not made. composed goes one step further back, on a server put together from these texts and any clients, in which the sources, the filters and the selector read an item alike (OuterComposition). Behind each push item of the answer is a lookup of this request that asked for the named ID and found the post, and the item has the author, the parent and the conversation of that very answer. composed_finished has such a server and a finished request with a push item. After a lookup that does not find the post, the answer has no push item, no ordinary copy and no plain repost of it. That is OuterSources.lost without its assumption that the selector gives only payloads that it got: the text of the selector takes its place. An answer to the post, a post that quotes its author, an ad for it and a carousel stay, and the kernel runs the filter and the selector on such a list. The kernel also runs three finished requests of a made-up server that has all these texts: one lookup finds the post, one does not and one fails. A server with a changed text of the selector meets every other assumption and finishes with a push item that no source gave. The check also compiles X's eight sources, its filters and its selector into one Rust program, run by X's execute_stages. In 1500 random requests the response has a push item exactly if the lookup found the post and the timeline is not for ads only, with the author, parent, conversation and faces of the lookup. Lean gives the same for 360 of them. A selector that fills in a lost post, one that always has a push item, one that drops the author and a source that makes an item for a post it did not find all break this.",
+    "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator of Rust and its model of the library are hand-written: that they read Rust correctly is tested and not proved. Assumed of the server: Live.Sound, that its calls of the sources, the filters and the selector give what the texts give when they come back (FromText, Selects, SelectorText), Honest for the outside of the selector, and that it writes nothing else as a push item (named, carousel), as Rust's variants do. lost is for a server whose join runs the texts one after another. A push item that the source gave need not be in the answer: for ads only it is not. The post can still be shown by an item of another kind. That it is in the answer when it should be, and once, is tested and not proved. push_from_source, no_push_given and no_push_asked say nothing if kind calls no payload a push item. In composed the world does call the source's item one. That X's server is such a server is not derived from Rust's dynamic dispatch. The model has no ID of a quoted post, so nothing is said of quotes of the post. This is about the items that the pipeline gives. What a client shows is not in the release. The clients and the generated types are invented."
+  }
+]

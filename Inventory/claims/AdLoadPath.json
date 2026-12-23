@@ -1,0 +1,116 @@
+[
+ {
+  "id": "ad-load-of-a-request",
+  "level": "source",
+  "check": "checks/AdLoadPath.py",
+  "theorems": [
+   "AdLoadPath.load_from_text",
+   "AdLoadPath.default_load",
+   "AdLoadPath.premium_load",
+   "AdLoadPath.other_timelines",
+   "AdLoadPath.fair_load",
+   "AdLoadPath.not_ads_only",
+   "AdLoadPath.selector_request",
+   "AdLoadPath.any_world"
+  ],
+  "sources": {
+   "home-mixer/ads/user_load.rs": [
+    "for_request",
+    "default",
+    "from_query",
+    "is_enabled",
+    "later_keep_pct",
+    "top_first_slot",
+    "top_page_slot",
+    "state_name",
+    "PROD_VALUE_MODEL",
+    "MIN_KEEP_PCT"
+   ],
+   "home-mixer/ads/util.rs": [
+    "MIN_REQUESTED_GAP"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_ads_only_timeline"
+   ]
+  },
+  "says": "The text of UserAdLoad::for_request, with the texts of the functions that it calls, answers UserAdLoad::default() when each switch that it reads has the default that param.rs declares. This holds for every viewer, page and request type. SlotSpread.published_load assumes this answer. The text is run for other values of its twelve switches too, and the load is written out as a function of the request (Asking.load), unless page tiers are set. Under the same condition the answer for a Premium or Premium+ viewer is the default load whatever the switches say, and for every request that is not for For You it is that even with page tiers. The load is a setting for the planned places and not a number of ads. is_ads_only_timeline answers false at the declared defaults. If also AdsUserLoadEvenSpread is off, the load is one that SlotSpread covers (fair_load). From these follow the load, the switches and the setting that the request of SlotSpread needs.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The statements reach the exact text of each of the 18 switch declarations in param.rs too. VerifyAll finds functions, types and constants in a file but no param! declaration, so that file is not in sources here. The check compares those texts with it, and the second claim names it. xai_feature_switches is not published: that params.get gives the declared default when nobody set the switch is assumed (AtDefault), and which switches X has set is not known. The fields of the query are assumed to have values of their types, with user_state an i32. That the blender gets what the two texts answer is assumed (Linked), as the evaluator of the blender takes both calls from outside. Any world can have them (any_world). Page tiers are not proved. The comparison runs them. Nothing here says that Premium viewers get as many ads: the ad server is asked by the ID of the viewer and is not in the release, and switches can be set by subscription. The selector of Following never calls for_request, so other_timelines matters for Ranked Following alone. Four short functions stand for array::from_fn, usize::try_from, u64::from and usize::MAX, and are compared with rustc. record_request counts and is taken to do nothing else. The evaluator of Rust is hand-written, and is tested and not proved."
+ },
+ {
+  "id": "ad-cost-of-a-request",
+  "level": "differential",
+  "check": "checks/AdLoadPath.py",
+  "theorems": [
+   "AdLoadPath.account",
+   "AdLoadPath.request_count",
+   "AdLoadPath.lost_before",
+   "AdLoadPath.late_idle",
+   "AdLoadPath.all_shown",
+   "AdLoadPath.quiet_page",
+   "AdLoadPath.idle_page",
+   "AdLoadPath.ads_only_go",
+   "AdLoadPath.at_least",
+   "AdLoadPath.no_cut",
+   "AdLoadPath.third_off",
+   "AdLoadPath.selector_same",
+   "AdLoadPath.counted",
+   "AdLoadPath.finished",
+   "AdLoadPath.room",
+   "AdLoadPath.cut_too",
+   "AdLoadPath.unseen_ad",
+   "AdLoadPath.thinner"
+  ],
+  "sources": {
+   "home-mixer/ads/user_load.rs": [
+    "for_request",
+    "default"
+   ],
+   "home-mixer/ads/slot_spread_blender.rs": [
+    "blend_inner_with_drops"
+   ],
+   "home-mixer/selectors/blender_selector.rs": [
+    "select",
+    "partition_feed_items"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "source"
+   ],
+   "home-mixer/filters/organic_same_author_ad_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ad_adjacent_served_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "FOR_YOU_MAX_RESULT_SIZE"
+   ],
+   "home-mixer/params/param.rs": [
+    "AdsBlenderType",
+    "ValueModelMode",
+    "AdsUserStateKeepPct",
+    "AdsUserStateSpacing",
+    "AdsUserStateFirstAdAfterPosts",
+    "AdsPageScoreKeepPct",
+    "AdsPageScoreSpacing",
+    "AdsPageScoreLowThreshold",
+    "AdsPageScoreHighThreshold",
+    "AdsPageScoreTopK",
+    "AdsUserLoadEvenSpread",
+    "AdsTopFirstAdAfterPosts",
+    "AdsLaterKeepPct",
+    "EnableAdsOnlyTimeline",
+    "AdsOnlyTimelineViewerIds",
+    "EnableAdAdjacentServedFilter",
+    "AdsTimeGapMinOrganicGap",
+    "VideoCarouselPosition"
+   ]
+  },
+  "says": "For a finished request of any of the four For You methods, at the declared defaults: it was refused, or the viewer is a test user and the feed is empty, or the posts of the feed are counted from Phoenix to the response. At most 35 posts of Phoenix come to the filters. They are the posts of the response and those lost in three steps: copies of a pushed post, taken before the selector, n + k - 35 posts in the selector if n came to it and it chose k ads (none if that is negative), and posts after place 48. The ads are counted at each step too. Each ad of the sources came to the selector or was taken by one of the first two filters. The selector chooses at most nine of those that came. Each chosen ad is in the response, or was taken by AdAdjacentServedFilter, or was after place 48. The cut takes no more posts and ads than there are modules above 13. So all of Phoenix's posts are in the response if none is a copy of a pushed post, there are at most 13 modules, and posts and chosen ads fit into 35 places. If none is a copy of a pushed post, there are at most 13 modules and the third filter took nothing, no more posts are lost than ads are in the response. The third filter takes nothing if it is off, as declared, or if Phoenix gave no post that is in served_ids. The bound is false in general: of 35 posts and 12 ads, with 14 prompts, 25 posts and 9 ads are in the response, so ten posts are lost against nine ads, and with 13 prompts it is nine. With the third filter on and only served posts, a post is lost for an ad that is then taken out. A server with made-up clients and Phoenix meets all assumptions, and one whole call to it is run by the kernel, with 25 posts, 9 ads and 14 prompts in the response.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. selection-blending-2 stays open for the other ads blenders, the order of modules and settings outside of SlotSpread. end-to-end-1 stays open for all that OuterComposition leaves open: its assumptions are assumed here too (Live.Sound, FromTexts, InPhoenix, Quiet), and the bodies of Phoenix's components and of the query hydrators are parameters. Assumed besides: the switches have their declared defaults (Published, for 17 of 18; the switch of the third filter is free except in third_off), the blender gets the load that the text gives (Linked), frames::plan gives slots below 2^63, answers about ads and posts have values of their types, the first four ads wish for places less than 2^31 apart, fewer than 2^61 items, and the selector sees Phoenix's carousel as a carousel (Settled, Page). Only for methods that come back: nothing is said of when a client times out or fails, or of how often. The number of modules is that in the choice of the selector. It is not bounded by what the sources sent, though the text of PromptsSource has no limit. In the response means in the list that the server sends. Whether the app shows it, and how often any of this happens, is not known. C asks Settled of each flow of For You in the server, not only of the one behind the response. That Phoenix gives no served post is a premise of late_idle and not proved: in the release PreviouslyServedPostsFilter takes them out in each request at the declared defaults, so the page of unseen_ad needs two switches that are not at their defaults. That frames::plan gives at most eight frames and no slot after the end of the list is read in its text and pinned by the check. The count does not say which post is lost. In steps, Phoenix's items are given and the filters are the functions that OuterFilterProof ties to their texts. thinner has a made-up unit_hash, so its two numbers are not X's. The compared program has a made-up Phoenix, clients and Tokio."
+ }
+]

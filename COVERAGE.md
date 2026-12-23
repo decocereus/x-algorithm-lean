@@ -17,6 +17,7 @@ These are individual claims about the pinned release under the assumptions in ea
 | [Visibility routing](notes/TimelineRules.md#obligations) | The For You hydrator sends IDs to the appropriate visibility levels. When both reply for an ID, the home entry wins. | The result assumes the calls finish. It does not establish that the service made the right decision. |
 | [Visibility decisions](notes/VisibilityGuards.md#obligations) | For a loaded post with the same facts and lookup failures, Recommendations withholds every post that Home withholds. The reverse can fail. | Separate calls can see different facts. The proof excludes repost merging and separate checks on quoted posts. [Startup checks](GuardProof/Registration.lean) are transcribed by hand. |
 | [Cached or fresh retrieval](notes/RetrievalRoutes.md#the-review) | A request cannot start both cached and fresh post sources in the inner Phoenix pipeline. | This says nothing about cache freshness or the separate sources of ads, prompts and pushed posts. |
+| [Ranking replies and fallback](notes/RankerOutcome.md#the-review) | When the VMRanker scoring step returns, every candidate retains its ID and input position. A missing row leaves that candidate's local score in place. If every ranking call returns an error, all candidates keep their local scores. | This covers a returned error, including a client timeout reported as an error. A panic or a call that never answers may leave no result. Later stages can change the order or drop posts. |
 
 ## What the counterexamples show
 
@@ -42,6 +43,13 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | How Phoenix collects reply authors for selected posts | [ReplyContext](ReplyContext.lean), [ReplyProof/](ReplyProof) | Parsed and tested with supplied replies | [Account selection and shared data](notes/ReplyContext.md) |
 | How reply author IDs reach For You timeline entries | [SharedTimeline](SharedTimeline.lean), [SharedTimelineProof/](SharedTimelineProof) | Tested with the published reply and timeline code, assuming both components use the same reply data | [Reply IDs in the timeline](notes/SharedTimeline.md) |
 | How the three outer For You filters handle ads, notification posts and position changes | [OuterFilters](OuterFilters.lean), [OuterFilterProof/](OuterFilterProof) | Parsed and tested with sources and selector supplied as inputs | [Outer filter rules and limits](notes/OuterFilters.md) |
+| Which For You sources can supply ordinary posts | [OuterSources](OuterSources.lean), [OuterSourceProof/](OuterSourceProof) | Parsed and tested with supplied client replies | [The seven other sources](notes/OuterSources.md) |
+| How the For You selector combines ranked posts, ads and modules | [BlenderPath](BlenderPath.lean), [BlenderProof/](BlenderProof) | Parsed and tested with inputs for ad load, frame placement and switches | [Ad placement and ordering](notes/BlenderPath.md) |
+| How many posts ads displace under `slot_spread` | [SlotSpread](SlotSpread.lean), [SlotProof/](SlotProof) | Conditional proof for ordinary timelines under the stated spacing and ad-load settings | [Post counts and spacing](notes/SlotSpread.md) |
+| How the declared ad settings and the last feed cut affect the count | [AdLoadPath](AdLoadPath.lean), [LoadProof/](LoadProof) | Parsed ad settings and conditional counts with supplied service responses | [Where the feed loses posts](notes/AdLoadPath.md) |
+| How the For You sources, filters and selector work together | [OuterComposition](OuterComposition.lean), [OuterCompositionProof/](OuterCompositionProof) | Joined under explicit assumptions about which code the runner invokes. The Rust comparison covers the source results through the final cut. | [Combined request and response](notes/OuterComposition.md) |
+| Where the 35-post and 48-item limits apply | [FeedLimit](FeedLimit.lean), [FeedLimitProof/](FeedLimitProof) | Conditional bounds and examples with supplied service replies | [Pipeline and server limits](notes/FeedLimit.md) |
+| Where a notification item in the feed comes from | [PushOrigin](PushOrigin.lean), [PushProof/](PushProof) | Parsed selector with assumptions about external helpers and the server's calls | [Notification lookup and selection](notes/PushOrigin.md) |
 | Order of calls, cutoff, finalization and dispatch | [StageRunner](StageRunner.lean), [StageProof/](StageProof) | Parsed, tested | [Runner contracts and limits](notes/StageRunner.md) |
 | Adding data to candidates, including missing and misordered answers | [Hydration](Hydration.lean), [HydrationProof/](HydrationProof) | Parsed, tested | [Length, identity and order](notes/Hydration.md) |
 | Running all four hydration stages inside the pipeline | [RunnerComposition](RunnerComposition.lean), [RunnerProof/](RunnerProof) | Parsed, tested | [Stage order, partial failures and cancellations](notes/RunnerComposition.md) |
@@ -51,6 +59,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Filters and what happens between them | [Filters](Filters.lean), [FilterComposition](FilterComposition.lean) | Model, tested | [Filters](notes/Filters.md), [composition](notes/FilterComposition.md) |
 | Predictions and the ranking server | [Phoenix](Phoenix.lean), [Serving](Serving.lean) | Model, tested | [Phoenix](notes/Phoenix.md), [serving](notes/Serving.md) |
 | Value scores | [Scoring](Scoring.lean), [ScoreComposition](ScoreComposition.lean) | Model, tested | [Scoring](notes/Scoring.md), [composition](notes/ScoreComposition.md) |
+| How Home Mixer merges the ranker's scores with local scores | [RankerOutcome](RankerOutcome.lean), [OutcomeProof/](OutcomeProof) | Parsed and tested with supplied service replies and value-model inputs | [Ranker outcomes and limits](notes/RankerOutcome.md) |
 | DPP, dedup, debias and cold start | [Reranking](Reranking.lean) | Model, tested | [Reranking](notes/Reranking.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
@@ -101,6 +110,12 @@ A switch that defaults to true does not mean that a ranker stage runs. The serve
 
 The local score has no author or network factor and leaves out the video-time, profile-visit and session-time terms. X's launch command and live switch values are not published.
 
+### What happens if the ranker leaves out a post?
+
+Home Mixer computes local scores before it asks for a ranking. In the [score merge](notes/RankerOutcome.md), if the ranking call returns an error, all candidates keep their local scores. If a reply omits one post ID, the candidate with that ID keeps its local score. The merge preserves the list order. Later steps can sort or remove posts.
+
+The [default request path](notes/ScoreComposition.md) normally returns a score for each candidate. The missing-ID rule describes how the client handles an incomplete reply. It does not establish that the deployed ranker sends one.
+
 ### Can a boost leave a post in the same position?
 
 Yes. In a [Lean example](ColdStartSelection.lean) with 18 posts, the 17th post scores 84 and the 16th scores 85. The cold-start step raises 84 to 85. The posts now tie. If the other post came first in the input, a stable sort leaves the boosted post in 17th place. Reversing their input order puts it in 16th.
@@ -117,7 +132,9 @@ The [timeline conversion proof](notes/TimelineOutput.md) follows ordinary posts 
 
 The [combined proof](notes/ForYouPath.md) follows the four For You request handlers into the outer pipeline. When it asks Phoenix for posts, Phoenix receives the query after both outer query stages. The outer pipeline collects the selected posts and optional video carousel before applying its own filters and selector.
 
-The result depends on the behavior supplied for 143 component entries. When components share data during a request, [the second theorem](notes/ForYouPath.md#components-that-share-state) establishes which stages ran, in what order and with which inputs. It leaves open whether a later component reads exactly what an earlier component wrote. The comparison with Rust uses stand-ins for those components.
+The initial proof takes the behavior of 143 component entries as inputs. When components share data during a request, [the second theorem](notes/ForYouPath.md#components-that-share-state) establishes which stages ran, in what order and with which inputs. It leaves open whether a later component reads exactly what an earlier component wrote.
+
+The [outer pipeline proof](notes/OuterComposition.md#where-each-post-is-from) connects the seven other sources, three filters and selector to the same request. Under its assumptions, every ordinary post in the response traces back to the Phoenix run that supplied that request. The response contains at most 35 ordinary posts. For each ID, the outer pipeline returns at most as many copies as Phoenix selected. This count excludes other item types, including ads, notification items and carousels. The proof leaves most of Phoenix's ranking behavior as an input.
 
 ### Whose follower count matters for reply context?
 
@@ -178,6 +195,40 @@ A plain hydrator ignores a response of the wrong length. If the length is correc
 ### Can an organic post affect an ad from the same account?
 
 Yes. At the published defaults, [the same-author filter](notes/OuterFilters.md) removes the ad if the advertiser's positive account ID matches an organic post's author, the author of a reposted original or an account listed among the post's ancestors. A reply counts for this purpose only if the matching ancestor ID was loaded. The filter runs before selection, so it can remove the ad even if the organic post later misses the final cut.
+
+In a [35-post example](notes/OuterComposition.md), the filter removes an ad by the author of post 35. A different advertiser's ad then takes one of the 35 places available for posts and ads together. The result has 34 posts, and the first advertiser has neither the post nor the ad in that list. With the same single prompt and no second ad, all 35 posts remain. A separate example uses 14 prompts to push the last post past the outer pipeline's 48-item cut. The published code does not establish how many prompts the service sends in practice.
+
+### What if a notification post fails to load?
+
+The [notification source](notes/OuterSources.md) and [deduplication filter](notes/OuterFilters.md) both check whether the request names a post. If the lookup returns an error or finds nothing, the source supplies no notification item. The filter still removes ordinary copies of the post and plain reposts of it.
+
+The [notification origin proof](notes/PushOrigin.md) traces each selected notification item back to a successful lookup of the requested post ID in that request. Under its assumptions, the selector cannot recreate a missing item. A successful lookup alone does not guarantee inclusion. For example, an ads-only request leaves the notification out.
+
+In a [Lean example using the published selector](OuterComposition.lean), the same post appears as an ordinary post when the request names no notification, as a notification item when the lookup succeeds, and in neither form when the lookup fails. A reference to the post can still appear in a reply, a quote, a video carousel or an ad.
+
+### Can an ad change the order of two ordinary posts?
+
+Yes. In a [six-post example](notes/BlenderPath.md#one-feed) using the published `slot_spread` setting, an ad goes after post 1. Its placement rules prevent it from sitting beside post 2. The selector puts post 3 next to the ad and moves post 2 below post 3. Their relative order changes even though the selector received the posts in ranked order. The example uses supplied brand-safety labels. It does not measure how often this happens.
+
+On a [full page of 35 posts](notes/BlenderPath.md#a-full-page), a swap can also determine which post drops out. In one test, only posts 1 and 35 can sit next to the ad. Post 35 swaps places with post 2. The ad takes one of the 35 places, leaving post 2 outside the cut. With the same posts and no ad, the selector keeps all 35 in order. Lean and compiled Rust agree on both runs.
+
+### How many posts does ad placement remove?
+
+Under the [conditions of the slot-spread proof](notes/SlotSpread.md), start with up to 35 ordinary posts and count only ads the selector actually includes. With 30 posts, five ads fit and a sixth displaces one post. With 35 posts, six ads displace six. Which posts fall outside the cut depends on the swaps.
+
+The selector includes at most nine ads under these conditions. Looking only at posts and ads, each ad has a post on both sides and at least three posts separate consecutive ads. Neither neighbor can have the `HighRisk` label. The proof takes those labels as inputs.
+
+This count applies at the selector. In a [paired example](notes/AdLoadPath.md#pages-run-by-the-kernel) with 35 posts and 12 ad candidates, the selector keeps 26 posts and nine ads. With 13 prompts the list fits exactly in 48 places. With 14 prompts the last post falls outside the cut, leaving 25 posts, nine ads and 14 prompts. The extra prompt accounts for the tenth missing post. The example uses chosen inputs. It does not measure which ads viewers see or how often the service supplies 14 prompts.
+
+At the declared defaults, the ad-placement function returns the same settings for Premium and other viewers. The ad service can still supply different ads, and X's live switch values are unknown.
+
+### Does a For You response stop at 48 items?
+
+The pipeline selects at most 48 items, including at most 35 ordinary posts. An item can also be an ad, a prompt or another module. Under the published defaults, the server's extra explanation features are off and it returns that list unchanged.
+
+In a [debug example](notes/FeedLimit.md#a-request-that-gets-84), the pipeline returns 35 posts and 13 prompts. With three nondefault switches enabled, the server adds a separate explanatory card below each post and a trace frame at the top. That makes 84 items, still just 35 ordinary posts. The example assumes that all 35 posts have ranking details for the cards and the card service responds in time.
+
+The published [ranker startup configuration](VERIFICATION.md#ranker-startup) has configuration sync off. Without the ranking details, the server can add the trace frame alone, for a maximum of 49 items when tracing is enabled. X's deployed settings are unknown.
 
 ### Positions
 

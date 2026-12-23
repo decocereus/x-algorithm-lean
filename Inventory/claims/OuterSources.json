@@ -1,0 +1,126 @@
+[
+ {
+  "id": "outer-source-texts",
+  "level": "source",
+  "check": "checks/OuterSources.py",
+  "theorems": [
+   "OuterSources.source_run",
+   "OuterSources.seven",
+   "OuterSources.comes_back",
+   "OuterSources.no_post",
+   "OuterSources.one_kind",
+   "OuterSources.all_seven"
+  ],
+  "sources": {
+   "home-mixer/sources/ads_source.rs": [
+    "source",
+    "build_ad_index_request"
+   ],
+   "home-mixer/sources/who_to_follow_source.rs": [
+    "EXCLUDED_USER_IDS_LIMIT",
+    "MAX_WHO_TO_FOLLOW_USERS",
+    "source",
+    "build_wtf_request",
+    "get_excluded_user_ids"
+   ],
+   "home-mixer/sources/prompts_source.rs": [
+    "source",
+    "build_get_injections_request"
+   ],
+   "home-mixer/sources/push_to_home_source.rs": [
+    "MAX_REPLIERS",
+    "source",
+    "fetch_top_repliers"
+   ],
+   "home-mixer/sources/jetfuel_frame_source.rs": [
+    "via_strato",
+    "source"
+   ],
+   "home-mixer/sources/jetfuel_direct_frame_source.rs": [
+    "via_jetfuel",
+    "view",
+    "source"
+   ],
+   "home-mixer/sources/feed_survey_source.rs": [
+    "source"
+   ],
+   "home-mixer/frames/request.rs": [
+    "requests",
+    "collect"
+   ],
+   "home-mixer/params/config.rs": [
+    "FEED_SURVEY_POSITION",
+    "MAX_JETFUEL_FRAMES_PER_RESPONSE"
+   ],
+   "candidate-pipeline/source.rs": [
+    "run"
+   ]
+  },
+  "says": "What the seven sources of ForYouCandidatePipeline after ScoredPostsSource give, run from their exact text and that of the helpers in the same files, inside the text of Source::run, for every query and for clients that may answer anything, fail, panic or never come back. None of them gives an Item::Post. An ad may be a promoted post, but it is an Item::Ad. AdsSource gives one Item::Ad for each ad of the answer, in its order. WhoToFollowSource gives one module of one to three users or nothing. PromptsSource gives one prompt for each injection, or an error if one cannot be serialized. PushToHomeSource gives one Item::PushToHome for the ID in the query if the lookup finds the post, nothing if it finds none, and an error if it fails. The two Jetfuel sources give at most eight frames each, and an error only if a fetch failed and no frame is left. FeedSurveySource gives one survey at position 12. All other items have position 0. A source panics or never ends only if one of its clients does.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. source_run, no_post and comes_back are about the parsed texts or the replies that source_run equates with them. all_seven is one made-up case. The evaluator of Rust, OuterSource.eval, is hand-written, gets stuck on what it does not know, and is tested against rustc and not proved. The clients, frames::eligible, occurrences, resume_index, the serializer, get_viewer, the decider, RequestContext::parse and feed_cursor_direction are free functions. A panic of the serializer or of these helpers is not modelled. The generated request types are not in the release, so fields that the text fills with Default are recorded as defaults and not checked. Logs are left out. A future is evaluated where it stands, which is right only because each one here is awaited. The enable methods of the seven sources are not part of this claim, and Activation.lean has them."
+ },
+ {
+  "id": "outer-sources-in-a-request",
+  "level": "differential",
+  "check": "checks/OuterSources.py",
+  "theorems": [
+   "OuterSources.others",
+   "OuterSources.answers",
+   "OuterSources.own",
+   "OuterSources.passes",
+   "OuterSources.from_request",
+   "OuterSources.after_texts",
+   "OuterSources.every_text",
+   "OuterSources.unwired",
+   "OuterSources.pushed_request",
+   "OuterSources.push_decides",
+   "OuterSources.push_items",
+   "OuterSources.lost",
+   "OuterSources.unanswered",
+   "OuterSources.early_stays",
+   "OuterSources.met",
+   "OuterSources.failed_push",
+   "OuterSources.finished_run",
+   "OuterSources.lost_here",
+   "OuterSources.forged_push",
+   "OuterSources.still_there",
+   "OuterSources.edited"
+  ],
+  "sources": {
+   "home-mixer/sources/ads_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/who_to_follow_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/prompts_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/push_to_home_source.rs": [
+    "enable",
+    "source"
+   ],
+   "home-mixer/sources/jetfuel_frame_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/jetfuel_direct_frame_source.rs": [
+    "source"
+   ],
+   "home-mixer/sources/feed_survey_source.rs": [
+    "source"
+   ],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build"
+   ],
+   "candidate-pipeline/source.rs": [
+    "run"
+   ]
+  },
+  "says": "The assumptions that no source of For You but the first gives an ordinary post, in SharedTimeline.Passes and NetworkProof.Passes, follow from the texts of the sources, for the components that the constructor lists. SharedTimeline.from_request holds without them. Passes.others as written also asks about components that are not listed, so it does not follow from the texts: a sound server with these very texts breaks it. If a finished request of For You names a pushed post after its query was hydrated, then the source for it was on, its answer has the post exactly if its lookup found it, none of the other six gives an item of that kind, and PushToHomeDedupFilter removed each ordinary copy and each plain repost that a source gave, also when the lookup found nothing or failed. If the selector makes no posts, then no copy is among the selected posts. If each selected item has a payload that the selector got, then every push item of the answer is the one from the source, and after a lookup that does not find the post there is none. If a client of one of the seven that is on panics or never comes back, the request does not finish. Answers to the post, quotes of it, carousels and, in the push filter, ads for it are not removed. A made-up server meets all assumptions and has a finished run in which the pushed post is no push item, no ordinary post and no plain repost. Another has a selector that puts a push item in, so the condition on payloads is needed.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. FromText is assumed: a call of the join that came back gave what the text gives for some answers of the clients. That is why this is not a source claim. So are Live.Sound, and the filters' texts for the runner's calls. That the selector makes no posts follows from the text of BlenderSelector if its calls give what that text gives. That it makes no other payload is assumed in push_items and lost, and is not proved for X's selector. A push item that the source gave need not be selected. lost and unanswered are for a server whose join runs the texts one after another. The kernel runs finished pipelines of made-up servers. Whole requests through the server are run by Lean's evaluator and not by the kernel, and no theorem here rests on them. How often a lookup finds nothing, and what a client or a notification shows, is not in the release. A copy is an item with the ID or a plain repost of it."
+ }
+]

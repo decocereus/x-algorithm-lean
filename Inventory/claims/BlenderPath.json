@@ -1,0 +1,307 @@
+[
+ {
+  "id": "blender-posts",
+  "level": "source",
+  "check": "checks/BlenderPath.py",
+  "theorems": [
+   "BlenderPath.posts_conserved",
+   "BlenderPath.posts_from_input",
+   "BlenderPath.no_copy_in_the_text",
+   "BlenderPath.published_feed",
+   "BlenderPath.other_settings",
+   "BlenderPath.ads_only",
+   "BlenderPath.order_can_change",
+   "BlenderPath.changed_posts"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ],
+   "home-mixer/selectors/blender_selector.rs": [
+    "new",
+    "select",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "insert_video_carousel",
+    "drop_carousel_if_who_to_follow_present",
+    "pin_push_to_home",
+    "insert_frames",
+    "insert_planned_frames",
+    "insert_feed_survey",
+    "partition_feed_items"
+   ],
+   "home-mixer/selectors/mod.rs": [
+    "build_non_selected",
+    "select_ads_only"
+   ],
+   "home-mixer/ads/mod.rs": [
+    "blend_inner",
+    "blend_inner_with_drops",
+    "blend"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "PROMPTS_POSITION",
+    "WHO_TO_FOLLOW_POSITION",
+    "FEED_SURVEY_POSITION"
+   ],
+   "home-mixer/ads/util.rs": [
+    "has_avoid",
+    "is_high_risk",
+    "is_medium_risk",
+    "find_safe_gaps",
+    "compute_spacing",
+    "is_bsr_low_ad",
+    "is_bsr_high_ad",
+    "is_bsr_ias_ad",
+    "low_risk_block",
+    "handle_block",
+    "keyword_block",
+    "should_drop_bsr_low",
+    "should_drop_handle",
+    "posts_to_feed_items",
+    "interleave_and_finalize",
+    "MIN_POSTS_FOR_ADS",
+    "MIN_REQUESTED_GAP",
+    "DEFAULT_SPACING"
+   ],
+   "home-mixer/ads/drops.rs": [
+    "truncate_recording_drops"
+   ],
+   "home-mixer/ads/neighbours.rs": [
+    "new",
+    "fit",
+    "compatible",
+    "class",
+    "tweet_id",
+    "of",
+    "assemble",
+    "page_capacity",
+    "unplaceable_drop",
+    "safe_slot_estimate"
+   ],
+   "home-mixer/ads/slot_spread_blender.rs": [
+    "blend_inner_with_drops",
+    "blend_with_load",
+    "blend",
+    "spread_slots",
+    "assign",
+    "pick",
+    "nearest",
+    "unpaired_drop",
+    "low_risk_shortage_drop"
+   ],
+   "home-mixer/ads/user_load.rs": [
+    "tier",
+    "for_page",
+    "kept_count",
+    "thin",
+    "MIN_KEEP_PCT",
+    "PAGE_TIERS"
+   ],
+   "home-mixer/ads/partition_organic_blender.rs": [
+    "blend_inner",
+    "blend_impl"
+   ],
+   "home-mixer/ads/safe_gap_blender.rs": [
+    "default",
+    "blend_inner",
+    "blend_impl",
+    "assign_ads_to_gaps",
+    "find_best_gap"
+   ],
+   "home-mixer/ads/multi_risk_blender.rs": [
+    "blend_inner_with_drops",
+    "blend_with_drops"
+   ],
+   "home-mixer/ads/time_gap_blender.rs": [
+    "normalized_dwell",
+    "need_sec",
+    "blend_inner",
+    "blend_impl",
+    "push_post",
+    "push_ad",
+    "assemble_time_gap"
+   ],
+   "home-mixer/ads/least_movement_blender.rs": [
+    "blend_inner_with_drops",
+    "blend_with_drops",
+    "blend",
+    "select",
+    "new",
+    "match_pairs",
+    "augment",
+    "is_strict_subset",
+    "run",
+    "membership",
+    "place_tight",
+    "best_choice",
+    "choices",
+    "choice",
+    "movement",
+    "candidate_pairs",
+    "nearest_to",
+    "SLACK_WEIGHT",
+    "FIRST_AD_SLACK_WEIGHT"
+   ]
+  },
+  "says": "BlenderSelector, run from its exact text with the texts of the six ads blenders and all that they call in the release. If a run comes back, each post is in the selected feed at most as often as it reached the selector, with all its fields. No post is new, copied or edited. This holds for each setting of AdsBlenderType, an unknown one, the timeline for ads only, any ads, any plan for frames and any answer from outside. posts_conserved is a property of the evaluator, which moves an owned value as Rust does and refuses a run that builds or edits a post. It holds for any text, so it does not show that this text is careful. In Rust ScoredPost is Clone, and a text could copy one. no_copy_in_the_text is about this text: the kernel lists every place in the 102 texts that copies a value, builds a post or writes to a field. These are a clone of the ads, copies of lists of places in least_movement and the blank posts of build_non_selected. The order of posts can change, under the published slot_spread too: seen for every ads blender but safe_gap, for which no change was seen and nothing is proved. The kernel runs example feeds through every setting, and changed texts that make a post, which get no feed, or lose one, which do. The check compares 1280 random requests, for all settings, with X's compiled Rust: order, positions, every field of each post that the program has, and what was not selected. It notices 39 single changes to X's rules.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. Only for runs that come back. blender-without-ads proves that they do if there is no ad. With ads it is not proved. The evaluator and its model of the Rust library are hand-written, and that they read Rust correctly is tested and not proved. no_copy_in_the_text lists methods by name, and that none of the values is a post was read by a person or agent, not proved from types. Arithmetic of floats, UserAdLoad::for_request, unit_hash, the tokenizer, KeywordIndex, frames::plan, the switches and the generated types are any functions that hand out no post. They answer the same for the whole call. The evaluator does not follow signed arithmetic that leaves an i32: compute_spacing subtracts wished places, and compiled Rust with overflow checks panics if they are too far apart. If a post score is NaN, sort_by may panic in Rust under partition_organic_low_risk, multi_risk and time_gap, and the request with it. Lean sorts anyway. The check shows both panics and leaves such requests out of the comparison. What the log of dropped ads gets is not modelled. Nothing says for all requests with ads how many posts are left out, nor which order the ads blenders give. It ends at the selector: AdAdjacentServedFilter and the cut to 48 items come later."
+ },
+ {
+  "id": "blender-without-ads",
+  "level": "source",
+  "check": "checks/BlenderPath.py",
+  "theorems": [
+   "BlenderPath.without_ads",
+   "BlenderPath.change_needs_ad",
+   "BlenderPath.any_posts",
+   "BlenderPath.server_without_ads"
+  ],
+  "sources": {
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ],
+   "home-mixer/selectors/blender_selector.rs": [
+    "new",
+    "select",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "insert_video_carousel",
+    "drop_carousel_if_who_to_follow_present",
+    "pin_push_to_home",
+    "insert_frames",
+    "insert_planned_frames",
+    "insert_feed_survey",
+    "partition_feed_items"
+   ],
+   "home-mixer/selectors/mod.rs": [
+    "build_non_selected"
+   ],
+   "home-mixer/ads/mod.rs": [
+    "blend_inner",
+    "blend_inner_with_drops",
+    "blend"
+   ],
+   "home-mixer/ads/util.rs": [
+    "posts_to_feed_items",
+    "MIN_POSTS_FOR_ADS"
+   ]
+  },
+  "says": "BlenderSelector on any request without ads, run from its exact text. The run comes back, for any value of AdsBlenderType, any number of posts and any prompts, Who to Follow modules, pushed posts, frames, surveys and carousels. The feed has every post, in the order in which the posts reached the selector, and the modules at the places that blender-insertions gives. Nothing is reported as left out. So if a post is lost or posts change places in a run with the same assumptions, an ad was in the request. any_posts gives requests of this kind for every setting and any list of posts. server_without_ads is the same for the selector call of the runner in a server that has the text. The check runs 3000 random pages of up to 35 posts for each of the six settings in compiled Rust, without ads and with them: without ads no page loses or moves a post.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator and its model of the Rust library are hand-written, and that they read Rust correctly is tested and not proved. Assumed of the outside (World): the timeline is not for ads only, AdsBlenderType is a string, AdsTimeGapMinOrganicGap and VideoCarouselPosition are integers, and frames::plan answers with slots below 2^63 and frames. Every item is of a kind that the text knows, and there are fewer than 2^63 - 3 items. The counters and UserAdLoad::for_request are functions that answer. It says nothing of a request with an ad, also if the ad finds no place. The filter that takes out ads next to a post of the same author is before the selector and not in this claim."
+ },
+ {
+  "id": "blender-ad-costs",
+  "level": "source",
+  "check": "checks/BlenderPath.py",
+  "theorems": [
+   "BlenderPath.ad_costs_a_post",
+   "BlenderPath.ad_moves_and_costs",
+   "BlenderPath.ad_costs_the_second_post",
+   "BlenderPath.ad_costs_nothing",
+   "BlenderPath.safe_gap_loses_for_nothing",
+   "BlenderPath.more_than_35",
+   "BlenderPath.posts_can_go",
+   "BlenderPath.too_far_apart"
+  ],
+  "sources": {
+   "home-mixer/selectors/blender_selector.rs": [
+    "select",
+    "partition_feed_items"
+   ],
+   "home-mixer/ads/slot_spread_blender.rs": [
+    "blend_inner_with_drops",
+    "blend_with_load",
+    "blend",
+    "spread_slots",
+    "assign",
+    "pick",
+    "nearest"
+   ],
+   "home-mixer/ads/safe_gap_blender.rs": [
+    "blend_inner",
+    "blend_impl",
+    "assign_ads_to_gaps",
+    "find_best_gap"
+   ],
+   "home-mixer/ads/neighbours.rs": [
+    "assemble",
+    "page_capacity"
+   ],
+   "home-mixer/ads/util.rs": [
+    "compute_spacing",
+    "interleave_and_finalize"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE"
+   ]
+  },
+  "says": "Single pages of at most 35 posts, the most that PhoenixCandidatePipeline hands over, each with an ad and without, at the published defaults. One ad after post 1 costs post 35 its place. If post 2 has the verdict HighRisk, post 3 also moves up in front of it. If only posts 1 and 35 may stand next to the ad, post 35 moves up and post 2 is lost. Without the ad each page keeps all 35 posts in order. An ad that finds no place costs nothing, and 34 posts have room for one. With safe_gap, which is not the default, a post is lost to an ad that is not shown. The list is cut to 35 before the modules go in, so 40 items can leave the selector. The check runs each page in compiled Rust, with no switch set for the default ones, and gets the feeds of the theorems. In 3000 random pages for each setting no post is lost without an ad in the request, and none is lost with no ad in the feed but under safe_gap.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator and its model of the Rust library are hand-written, and that they read Rust correctly is tested and not proved. These are examples. That a post is lost only if an ad is in the feed is seen for five of the six settings and proved for none. The brand-safety verdicts are chosen, and how often such pages come up is not known. Scores are 0 and texts are empty. posts_can_go has 36 posts, which Phoenix does not hand over. That Phoenix hands over at most 35 is read from its result_size, see Delivery. X can run with other settings than the published defaults. The outer filters and the cut to 48 items come after the selector and are not part of this."
+ },
+ {
+  "id": "blender-insertions",
+  "level": "source",
+  "check": "checks/BlenderPath.py",
+  "theorems": [
+   "BlenderPath.insertions",
+   "BlenderPath.insertions_in_select",
+   "BlenderPath.insertions_keep_order",
+   "BlenderPath.one_of_each",
+   "BlenderPath.changed_insertions"
+  ],
+  "sources": {
+   "home-mixer/selectors/blender_selector.rs": [
+    "select",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "insert_video_carousel",
+    "pin_push_to_home",
+    "insert_frames",
+    "insert_planned_frames",
+    "insert_feed_survey"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "PROMPTS_POSITION",
+    "WHO_TO_FOLLOW_POSITION",
+    "FEED_SURVEY_POSITION"
+   ]
+  },
+  "says": "What the six insert calls of BlenderSelector::select do to any blended feed, run from their exact text. All prompts go in front in their order with position 0. The first Who to Follow module goes before place 5 with position 6, the carousel before place p-1 with position p, where p is VideoCarouselPosition, the pushed post in front of all with position 0, the frames where frames::plan says with their own place as position, the survey before place 11 with position 12. In a feed that is too short they go to the end. The posts keep their order and every blended item keeps the position that was written before, so the position of a post is in general not its place in the feed.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator and its model of the Rust library are hand-written, and that they read Rust correctly is tested and not proved. The start is assumed: the variable blended holds the feed, and the other variables of select hold the modules (Has). blender-without-ads proves this start for requests without ads. With ads it is shown in kernel examples and in the comparison with Rust. The published drop of the carousel next to Who to Follow is before this start. The feed and its prompts have fewer than 2^63 items, and the numbers in the plan of frames are below 2^63. What frames::plan answers is an input."
+ },
+ {
+  "id": "blender-in-runner",
+  "level": "source",
+  "check": "checks/BlenderPath.py",
+  "theorems": [
+   "BlenderPath.selector_gives_no_new_post",
+   "BlenderPath.selected_at_most",
+   "BlenderPath.text_fits",
+   "BlenderPath.blends_met",
+   "BlenderPath.answered"
+  ],
+  "sources": {
+   "home-mixer/selectors/blender_selector.rs": [
+    "new",
+    "select",
+    "insert_prompts",
+    "insert_who_to_follow",
+    "insert_video_carousel",
+    "drop_carousel_if_who_to_follow_present",
+    "pin_push_to_home",
+    "insert_frames",
+    "insert_planned_frames",
+    "insert_feed_survey",
+    "partition_feed_items"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ]
+  },
+  "says": "SharedTimeline.Passes and SharedTimeline.answered without their assumption on the selector of For You. In its place stands FromText: when the selector call of the runner comes back, the text of BlenderSelector gives the same items for some outside world. Any server can have the text as its selector and then meets this, and keeps what Live.Sound says. blends_met gives servers that meet every assumption of the shared timeline this way. So for an answered URT request the posts are followed back to one Phoenix run for every setting of the ads blender.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator and its model of the Rust library are hand-written, and that they read Rust correctly is tested and not proved. FromText is assumed of X's server: that the runner calls this text with the candidates and the query is not derived from Rust's dynamic dispatch. Assumed as before: only ScoredPostsSource gives posts, the join gives one answer for each source, and the filters give no new post (OuterFilterProof proves that for the published filters). Nothing about order: the posts of the timeline are in the order of the feed, which need not be that of Phoenix. The non-selected posts in the runner stand for ScoredPost::default()."
+ }
+]

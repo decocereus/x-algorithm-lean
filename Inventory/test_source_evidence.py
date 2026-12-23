@@ -311,7 +311,7 @@ class Reviews(unittest.TestCase):
 
     def test_released_targets(self):
         self.assertEqual(set(self.reviewed), {"entry-1", "pipeline-wiring-1", "framework-1", "framework-3", "sources-2",
-                                              "candidate-hydration-2", "visibility-rules-2"})
+                                              "candidate-hydration-2", "visibility-rules-2", "home-scoring-3"})
         # No reviewed claim closes more than its target, and no other claim closes anything.
         found = {(m, c["id"]): c["discharges"] for m, cs in self.claims.items() for c in cs if c.get("discharges")}
         self.assertEqual(found, {(r["module"], r["claim"]): [t] for t, r in self.reviewed.items()})

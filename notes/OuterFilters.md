@@ -110,6 +110,6 @@ The third filter repeats until no ad is next to a served post. `texts` shows tha
 - Metrics and the log of dropped ads (`ad_drops`) are left out. The check tests that the metric functions get no way to change the feed.
 - `partition` is taken as one step. Integers have no upper limit in Lean, except where a position is written.
 - `FromText` is an assumption about the runner's calls. `met` shows that it can hold, and not that it holds at X.
-- Sources, the selector and all clients are free. X's blender is not connected here.
+- Sources, the selector and all clients are free. X's blender is not connected here. [Its own file](BlenderPath.md) is about that.
 - The whole requests are for one made-up server with four posts and two ads.
 - The published defaults need not be what X runs.

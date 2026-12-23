@@ -1,0 +1,146 @@
+[
+ {
+  "id": "ranker-keeps-candidates",
+  "level": "source",
+  "check": "checks/RankerOutcome.py",
+  "theorems": [
+   "RankerOutcome.score_source",
+   "RankerOutcome.no_candidate_lost",
+   "RankerOutcome.reply_used",
+   "RankerOutcome.Kept.ids",
+   "RankerOutcome.Kept.scored",
+   "RankerOutcome.returns_if_answered",
+   "RankerOutcome.failure_keeps_local",
+   "RankerOutcome.silence_is_not_loss",
+   "RankerOutcome.missing_keeps_local",
+   "RankerOutcome.repeated_id",
+   "RankerOutcome.last_row_wins",
+   "RankerOutcome.strangers_ignored",
+   "RankerOutcome.cached_score",
+   "RankerOutcome.multiplicative_rescores",
+   "RankerOutcome.cached_critic",
+   "RankerOutcome.attached_reply",
+   "RankerOutcome.setting_example",
+   "RankerOutcome.default_example",
+   "RankerOutcome.examples",
+   "RankerOutcome.changed_texts"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score",
+    "update",
+    "rank",
+    "rank_with_cached_critic",
+    "local_scores",
+    "slate_contexts"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "home-mixer/models/query.rs": [
+    "reuses_cached_scores"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "sends_post_topics",
+    "sends_dpp_history",
+    "sends_engagement_ineligible"
+   ],
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "lift_to_rank"
+   ]
+  },
+  "says": "Running the parsed Scorer::run, VMRanker::score, update_all and update. Whatever the services answer, a run that returns gives the same posts in the same order, each with a score and a weighted score. A post has the score of the last row of the reply with its id, or its local score if there is no row, if an earlier post has the same id, or if the ranker failed. Rows for other ids change nothing. The reply is the one attached to the first post, or what the last service call of that run gave. The run returns if every service answers, even with an error. In additive mode a cached weighted score is the local one. A good answer of the cached critic is merged like a reply, and after a bad one the ranker is asked. Without an xDS client and the cached critic, a ranker that never answers means that the stage never returns.",
+  "gaps": "The Rust meaning in OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in OutcomeProof/Model.lean. A panic or a service that never answers gives no list, so nothing is kept then. The theorems allow both and do not exclude them. candidate_topics, post_labels, RequestShape::build, has_recent_served_response, the xDS gate, the ranker calls and Phoenix may answer anything, panic or stay silent. RequestShape::from_query, the value model, VideoQualityLabels::union, RankResponse::decode and the small helpers are arbitrary functions that always return, so a panic inside them is assumed away. A client timeout counts as an error, and the clients are not in these texts. The two blocks of tokio::join! run one after the other. Nothing is said about what the ranker answers. NaN, zero and infinity pass unchecked, and later stages may treat such posts differently. Needs each switch in the table with its declared type, follower counts in i32, a total order for total_cmp and random_range inside its range. Metrics are calls without an effect. Fields that VMRanker does not read are carried, not listed. The parser was reviewed and made stricter, not proved. OutcomeProof/Heard.lean, reply_used and default_example were added by the reviewer and read by nobody else.",
+  "discharges": [
+   "home-scoring-3"
+  ]
+ },
+ {
+  "id": "ranker-cached-critic",
+  "level": "source",
+  "check": "checks/RankerOutcome.py",
+  "theorems": [
+   "RankerOutcome.score_source",
+   "RankerOutcome.cached_critic",
+   "RankerOutcome.attached_reply"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score",
+    "rank_with_cached_critic",
+    "rank"
+   ],
+   "home-mixer/models/query.rs": [
+    "reuses_cached_scores"
+   ]
+  },
+  "says": "rank_with_cached_critic is tried exactly for a request that reuses cached scores, with EnableRankerVmRank and EnableCachedCritic on and PageDecodeEta above 0. If Phoenix gives a result without an error whose bytes decode, those rows are merged and the ranker is not called. After an error, no result, an error text, no bytes or bytes that do not decode, and without a client or a blob, the ranker is called. A reply already attached to the first post is merged and nobody is asked.",
+  "gaps": "The Rust meaning in OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in OutcomeProof/Model.lean. The other two theorems are about scoreM and replyM, which score_source ties to the parsed text. A Phoenix call that never answers is not covered by them, and then score does not return. RankResponse::decode, parse_experiment_overrides, page_decode_params and resolve_cluster are arbitrary functions that always return. That PhoenixScorer attaches a reply only with EnableRankerVmRank was read, not proved. A cached critic reply that lacks a post gives it the local score without asking the ranker."
+ },
+ {
+  "id": "ranker-defaults",
+  "level": "differential",
+  "check": "checks/RankerOutcome.py",
+  "theorems": [
+   "RankerOutcome.score_source",
+   "RankerOutcome.at_defaults",
+   "RankerOutcome.setting_at_defaults"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable",
+    "rank",
+    "score"
+   ],
+   "home-mixer/params/param.rs": [
+    "EnableRanking",
+    "EnableRankerVmRank",
+    "EnableCachedCritic",
+    "PageDecodeEta",
+    "PageDecodePriorTau",
+    "VMRankerEnableFallback",
+    "VMRankerClusterId",
+    "PhoenixExperimentOverrides",
+    "EnablePageDecodeRerank",
+    "EnablePageRlExploration"
+   ]
+  },
+  "says": "At the parsed declared defaults VMRanker is on, the cached critic is never tried, and a reply from the ranker takes exactly one call, with no second try after an error. The switches of the page decode reranker and page RL exploration are off.",
+  "gaps": "The Rust meaning in OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in OutcomeProof/Model.lean. The count is of ranker calls only, in rankM, which score_source ties to the parsed text. Declared defaults are not X's deployed values. That the two later scorers do nothing with their switch off is Activation.lean, not this. Whether xDS or DNS is called depends on how the server was built and on the gate. The level is differential because the release rules cannot tie a param! text to a theorem."
+ },
+ {
+  "id": "scorer-run-keeps-candidates",
+  "level": "source",
+  "check": "checks/RankerOutcome.py",
+  "theorems": [
+   "RankerOutcome.any_scorer",
+   "RankerOutcome.updates_keep_id",
+   "RankerOutcome.stage_keeps_ids"
+  ],
+  "sources": {
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "update"
+   ]
+  },
+  "says": "For any scorer whose list comes back, the parsed Scorer::run and update_all keep every candidate in its place. A list of another length is thrown away and the candidates stay as they were. No parsed update of the five scorers writes tweet_id. So the parsed score stage of StageRunner keeps the ids and their order, for scorers that write back in this way.",
+  "gaps": "The Rust meaning in OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in OutcomeProof/Model.lean. The score bodies of the other four scorers are not run. stage_keeps_ids takes as a hypothesis that each scorer's apply has the form that any_scorer proves, and that link is not proved for the real list of scorers. The update texts of the other four are parsed and compared byte for byte, and not run by rustc in this check."
+ }
+]
