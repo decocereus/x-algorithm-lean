@@ -1,0 +1,99 @@
+[
+ {
+  "id": "content-reply-rank",
+  "level": "differential",
+  "check": "checks/ContentReply.py",
+  "theorems": [
+   "ContentReply.runs_the_text",
+   "ContentReply.holds_posts",
+   "ContentReply.reply",
+   "ContentReply.one_each",
+   "ContentReply.replaces_parameter"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates",
+    "served_pre_dpp_scores"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "The parsed rank, with the parsed content_dedup::apply in it, on one message of the home mixer. The server has a config, DPP does not run, demotion is off, the critic is idle and content dedup is on. rank returns one row for each post in the order of the message. The scores are those of the value model after the rule of content dedup for these posts, with 0 for each one that is missing. The rank of RankReplyPath.lean, which has the body of content dedup as a parameter, returns the same if the parameter is that rule.",
+  "gaps": "The Rust meaning (two evaluators, and the sort, sets and decode of ContentProof/Semantics.lean) is written by hand and compared with rustc on made-up messages with finite numbers. It is not proved against Rust. The answer of the value model is an assumption here, with one number for each post. That decode returns what encode_to_vec wrote is assumed in the message, because the schema is not in the release. With DPP, demotion or a critic that acts nothing is said. This ends with the rows that rank returns, not with the merge at home, a feed or reach. The parameters exist only with a config, which is off by default, and what X deploys is not published."
+ },
+ {
+  "id": "content-reply-rows",
+  "level": "model",
+  "check": "checks/ContentReply.py",
+  "theorems": [
+   "ContentReply.one_row",
+   "ContentReply.repeats_is",
+   "ContentReply.scores_after",
+   "ContentReply.weighted_stays",
+   "ContentReply.rest_stays",
+   "ContentReply.none_missing_before",
+   "ContentReply.missing_is_zero"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "ranked_candidates"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "For the rows of that reply: a post with a finite score gets 0 iff a row above it keeps its own score and shares a key with it. Otherwise it has the score from before content dedup, or 0 if that was missing. Ids, weighted scores and heads are the same as without content dedup, so a post with 0 still has its weighted score. A missing score takes no other and is not taken. If the value model answers, no score is missing before content dedup.",
+  "gaps": "These are statements about the formula. That rank returns it is content-reply-rank, with its limits. A reply does not say why a score is 0. By the source the value model always answers with a config, so a missing score before content dedup is a case of the theorem and not of the pinned service. Digests and media ids are only compared for equality."
+ },
+ {
+  "id": "content-reply-value-model",
+  "level": "differential",
+  "check": "checks/ContentReply.py",
+  "theorems": [
+   "ContentReply.parsed_value_model",
+   "ContentReply.quotes_on_f64"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "compute"
+   ]
+  },
+  "says": "The same with the parsed value model, so that its answer is no assumption. One message on f64 at the published parameters meets every condition: two quotes of one post, with the cached weighted scores 3.5 and 3.3. The first is from out of network and gets the final score 2.625. The reply has the scores 0 and 3.3 and the weighted scores 3.5 and 3.3.",
+  "gaps": "The conditions are those of LocalValue.lean: the published kind of value model, no debias, fewer than 128 posts of one author, no NaN in its sorts, and reported heads that are given by a function. top_heads is not parsed here. powf is a parameter, and the example uses one that is exact where it is needed. The posts and scores are made up."
+ },
+ {
+  "id": "content-reply-examples",
+  "level": "model",
+  "check": "checks/ContentReply.py",
+  "theorems": [
+   "ContentReply.ordinary",
+   "ContentReply.two_quotes",
+   "ContentReply.shared_media",
+   "ContentReply.no_shared_key",
+   "ContentReply.tie",
+   "ContentReply.order_changes",
+   "ContentReply.below_zero",
+   "ContentReply.repeat_blocks_none",
+   "ContentReply.zero_and_missing"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "Small messages in exact fractions, with different posts, different authors and no reposts: two quotes of one post, one media id or digest in common, no key in common, a tie, an order that changes, scores below zero, and a repeat that blocks no other post. A post with the score 0 takes the score of a repeat below it, and a post with a missing score does not, though the reply shows 0 for both.",
+  "gaps": "The posts, the scores and the answers of the value model are made up. They show that a case can occur, not how often. For the case of a missing score the value model is made to give nothing, which the parsed one does not do with a config. That the filters before the ranker let these posts through is not proved here."
+ }
+]
