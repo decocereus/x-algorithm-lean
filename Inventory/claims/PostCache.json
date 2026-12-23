@@ -1,0 +1,118 @@
+[
+ {
+  "id": "post-cache-bodies",
+  "level": "source",
+  "check": "checks/PostCache.py",
+  "theorems": [
+   "PostCache.choice",
+   "PostCache.writer_body",
+   "PostCache.reader_body",
+   "PostCache.marker_body",
+   "PostCache.used_iff",
+   "PostCache.failures",
+   "PostCache.no_guess",
+   "PostCache.changed_texts"
+  ],
+  "sources": {
+   "home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs": [
+    "REDIS_TTL_SECONDS",
+    "ZSTD_COMPRESSION_LEVEL",
+    "cached_critic_key",
+    "pack_cached_critic_entry",
+    "unpack_cached_critic_entry",
+    "get_candidates_to_cache",
+    "side_effect"
+   ],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "MIN_CACHED_POSTS_THRESHOLD",
+    "REDIS_GET_TIMEOUT",
+    "hydrate"
+   ],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": [
+    "fetch",
+    "apply"
+   ]
+  },
+  "says": "What the bodies of RedisPostCandidateCacheSideEffect, CachedPostsQueryHydrator and InNetworkCandidateHydrator do, run from their exact text for every query, list of candidates and answer of the services. get_candidates_to_cache keeps the selected and the other posts with a weighted score above 0, the highest first up to MaxPostsToCache, and then up to VideoCarouselExtraCandidates that are only for the carousel. side_effect sends one SET of the packed posts with 180 seconds, and nothing if they cannot be packed. hydrate gives the posts of the entry, and has_cached_posts exactly if at least 500 of them are not only for the carousel. With a limit of 500 or more this is so exactly if the writer got at least 500 such posts with a score above 0. An error, no answer in 300 ms or bytes that cannot be read give no posts. in_network is whether the viewer wrote the post or has its author in the list of followed accounts.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator CacheProof.eval is hand-written, gets stuck on syntax and patterns it does not know, and is tested against rustc and not proved. The key function cached_posts_key, serde_json, zstd, spawn_blocking, Redis and CarouselScoring are inputs, and their stand-ins are what the check runs. Library calls are assumed to return and sort_by to be a stable sort. The entry with the critic blob is in the parsed text and in the test, and the theorems do not describe it in words. A score of +inf is stored, and the stand-in for serde_json keeps it, which serde_json does not. Metrics and logs are left out. When the bodies run is the other claim."
+ },
+ {
+  "id": "post-cache",
+  "level": "differential",
+  "check": "checks/PostCache.py",
+  "theorems": [
+   "PostCache.flag_decides",
+   "PostCache.reader_on",
+   "PostCache.one_marker",
+   "PostCache.origin",
+   "PostCache.expiry",
+   "PostCache.list_age",
+   "PostCache.older_wins",
+   "PostCache.same_key",
+   "PostCache.ids",
+   "PostCache.ids_cleared",
+   "PostCache.usual_ids",
+   "PostCache.ids_handed",
+   "PostCache.marker",
+   "PostCache.example_back",
+   "PostCache.example_cleared",
+   "PostCache.example_usual",
+   "PostCache.example_short",
+   "PostCache.example_zero"
+  ],
+  "sources": {
+   "home-mixer/side_effects/redis_post_candidate_cache_side_effect.rs": [
+    "REDIS_TTL_SECONDS",
+    "enable",
+    "get_candidates_to_cache",
+    "side_effect"
+   ],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "MIN_CACHED_POSTS_THRESHOLD",
+    "REDIS_GET_TIMEOUT",
+    "enable",
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": [
+    "enable",
+    "fetch",
+    "apply"
+   ],
+   "home-mixer/sources/cached_posts_source.rs": [
+    "enable",
+    "source"
+   ],
+   "home-mixer/sources/thunder_source.rs": [
+    "source"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "enable",
+    "hydrate",
+    "update"
+   ]
+  },
+  "says": "What a cached post still carries from the request that wrote it, with a run of Phoenix at both ends. If a request uses the cache, its posts are those that one earlier request with the same key sent, one that was in production and did not use the cache itself, less than 180 seconds after that write landed. Each had a weighted score above 0 there. in_network comes back at the published defaults: it says whether the viewer of the earlier request wrote the post or followed its author by the list of that request, and is not computed again. following_replied_user_ids comes back only if FollowingRepliedUsersHydrator was on in the earlier request and is off in the later one, and then each id is the author of a reply to the post that Thunder gave to the earlier request. Its switch is off by default, and then no ids come back. If the hydrator is on in the later request, the ids are cleared. A cached request does not write the entry again. The 180 seconds count from the write, so the lists behind an entry can be older than that. With overlapping writes the older request can win. Two queries with one key get the same posts. The kernel runs pairs of whole requests in which ids come back, are cleared or were never there, and in which 499 posts or a score of 0 are not enough. This replaces the assumed cached post of ReplyContext.cached_requests by one that an earlier run wrote.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator CacheProof.eval is hand-written, gets stuck on syntax it does not know, and is tested against rustc and not proved. Redis is a model: only this side effect writes these keys, a write lands once, later or never, expiry is exact and there is one clock. serde_json and zstd are not run. Assumed is that bytes one request made and another could read give posts with the same user ids, author, id and parent, or the same id and in_network. cached_posts_key and is_prod are not in the release. All processes are assumed to share one key function, and keys of the critic, if it is on, not to be keys of posts. Whether two viewers can get one key is open. Assumed too (Setup, Plain, Marks, Early, Keeps, Late): the components with these names run these texts, the other components leave the field alone, filters make no posts, and no other source gives a post with user ids. The published update, merge and apply texts support this, and the step from them to the components is by reading. The assumptions of ReplyContext on the shared cell are needed for the user ids. Only runs that ended count as writers. The other components of the examples are made up, and so are their bytes. What an old in_network does later is followed only for the visibility level, in the third claim. Nothing is stated about display, about how often this happens or about what X runs."
+ },
+ {
+  "id": "post-cache-level",
+  "level": "differential",
+  "check": "checks/PostCache.py",
+  "theorems": [
+   "PostCache.old_level",
+   "PostCache.example_level"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate"
+   ],
+   "home-mixer/candidate_hydrators/in_network_candidate_hydrator.rs": [
+    "fetch",
+    "apply"
+   ]
+  },
+  "says": "What an old in_network still decides. VFCandidateHydrator is on in a request that uses the cache. Its text asks the visibility service about a post at TimelineHome if in_network is true, and at TimelineHomeRecommendations otherwise. So the list of followed accounts of the earlier request picks the level for a cached post, whatever the list says now. In whole requests at the published defaults, one post is asked for at TimelineHome and three at TimelineHomeRecommendations with the cache, and the other way round if the same later request finds no entry or one post too few was stored.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. That a cached post has the in_network of the earlier list is a hypothesis of old_level, and PostCache.marker is what gives it, under the assumptions of the claim post-cache. That the late hydrator gets these posts with that field is by reading. The check of this claim compares the text around the branch and does not run this hydrator. checks/TimelineRules.py runs it. The visibility service is an input, so nothing is stated about what is dropped or shown. The other readers of in_network, six filters, two scorer files, a metrics hydrator, five side effects and the server, are not followed."
+ }
+]

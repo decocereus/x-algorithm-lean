@@ -20,6 +20,8 @@ values of `ServerProof`, so that a feed goes in as the handler has it.
 * **Iterators** are lists, so `filter(f).map(g)` runs every `f` before the first `g`. Rust alternates. No closure in such
   a chain of the text changes a variable or panics, except the only one of a `filter_map`, for which this is no difference.
 * **Maps** are lists of pairs with the latest first and one pair for each key. Their order has no meaning here.
+* **Patterns.** An arm or an `else` is left out only if the value certainly fails its pattern. A pattern that this file cannot
+  compare with the value is `stuck`. `Refused.lean` has examples.
 * `stuck` means that this file gives the program no meaning. No theorem about a run holds for a stuck one.
 -/
 namespace OutputProof
@@ -155,26 +157,50 @@ def number : V X → Option Int
   | .int i => .some i
   | _ => .none
 
-/-- The variables that a pattern binds, latest first, or `none` if it does not match. -/
-def matchPat : Rs → V X → Option (Env X)
-  | .wild, _ => .some []
-  | .var x, v | .bindMut x, v => .some [(x, v)]
-  | .path p, .none => if p = "None" then .some [] else .none
-  | .path p, .tag t => if p = t then .some [] else .none
-  | .int n _, .nat m => if n = m then .some [] else .none
-  | .int n _, .int i => if (n : Int) = i then .some [] else .none
-  | .call (.path c) (.cons p .nil), .some v => if c = "Some" then matchPat p v else .none
-  | .call (.path c) (.cons p .nil), .con n v => if alias c = n then matchPat p v else .none
+/-- Values of `FlipRelevanceDisplayType`, whose crate is not published. The text gives each of the first three an arm of its own.
+**They are assumed to be different numbers.** `other` stands for any other number. -/
+def displays : List String :=
+  ["FlipRelevanceDisplayType::NORMAL", "FlipRelevanceDisplayType::COMPACT", "FlipRelevanceDisplayType::LARGE", "FlipRelevanceDisplayType::other"]
+
+/-- `p` and `t` are certainly not the same value of one enum. -/
+def different (p t : String) : Bool := ServerProof.apart p t || (displays.contains p && displays.contains t && p != t)
+
+/-- `some (some b)`: the pattern matches and binds `b`, latest first. `some none`: the value certainly fails it. `none`: this file
+cannot compare the two, such as a constant or a name imported from an enum. A `match` or `if let` is then `stuck`. -/
+def matchPat : Rs → V X → Option (Option (Env X))
+  | .wild, _ => .some (.some [])
+  | .var x, v | .bindMut x, v => .some (.some [(x, v)])
+  | .bool b, .bool c => .some (if b = c then .some [] else .none)
+  | .str s, .str t => .some (if s = t then .some [] else .none)
+  | .int n _, .nat m => .some (if n = m then .some [] else .none)
+  | .int n _, .int i => .some (if (n : Int) = i then .some [] else .none)
+  | .path p, .none => if p = "None" then .some (.some []) else .none
+  | .path p, .some _ => if p = "None" then .some .none else .none
+  | .path p, .tag t => if alias p = t then .some (.some []) else if different (alias p) t then .some .none else .none
+  | .path p, .con n _ => if different (alias p) n then .some .none else .none
+  | .call (.path c) (.cons p .nil), .some v => if c = "Some" then matchPat p v else if c = "None" then .some .none else .none
+  | .call (.path c) (.cons _ .nil), .none => if c = "Some" then .some .none else .none
+  | .call (.path c) (.cons p .nil), .ok v => if c = "Ok" then matchPat p v else if c = "Err" then .some .none else .none
+  | .call (.path c) (.cons p .nil), .err v => if c = "Err" then matchPat p v else if c = "Ok" then .some .none else .none
+  | .call (.path c) (.cons p .nil), .con n v =>
+    if alias c = n then matchPat p v else if different (alias c) n then .some .none else .none
+  | .call (.path c) (.cons _ .nil), .tag t => if different (alias c) t then .some .none else .none
+  -- A pair fails if one of its values does.
   | .tup (.cons p (.cons q .nil)), .tup [v, w] => match matchPat p v, matchPat q w with
-    | .some a, .some b => .some (b ++ a)
+    | .some (.some a), .some (.some b) => .some (.some (b ++ a))
+    | .some .none, _ | _, .some .none => .some .none
     | _, _ => .none
+  | .alt p q, v => match matchPat p v with
+    | .some .none => matchPat q v
+    | r => r
   | _, _ => .none
 
 /-- What to do with a match. -/
-def onMatch {β : Type} (o : Option (Env X)) (yes : Env X → β) (no : β) : β :=
+def onMatch (o : Option (Option (Env X))) (yes : Env X → Res X (V X)) (no : Res X (V X)) : Res X (V X) :=
   match o with
-  | .some b => yes b
-  | .none => no
+  | .some (.some b) => yes b
+  | .some .none => no
+  | .none => .stuck
 
 /-! ## Library -/
 
@@ -405,7 +431,7 @@ def takesFn (m : String) : Bool :=
 
 def bindParams : Rs → List (V X) → Option (Env X)
   | .nil, [] => .some []
-  | .cons p ps, v :: vs => match matchPat p v, bindParams ps vs with
+  | .cons p ps, v :: vs => match (matchPat p v).join, bindParams ps vs with
     | .some b, .some c => .some (c ++ b)
     | _, _ => .none
   | _, _ => .none
@@ -489,7 +515,7 @@ def eval (W : World X) (deep : Rs → Env X → Res X (V X)) : Rs → Env X → 
   | .assign (.var x) e, env => (eval W deep e env).bind fun v env => (orStuck (replace x v env) .nil).bind fun env _ => .ok .unit env
   | .assign (.field (.var x) f) e, env => (eval W deep e env).bind fun v env =>
     (orStuck ((lookup x env).bind fun w => (withField f v w).bind fun w => replace x w env) .nil).bind fun env _ => .ok .unit env
-  | .letS p _ i .nil, env => (eval W deep i env).bind fun v env => (orStuck (matchPat p v) env).bind fun b env => .ok .unit (b ++ env)
+  | .letS p _ i .nil, env => (eval W deep i env).bind fun v env => (orStuck (matchPat p v).join env).bind fun b env => .ok .unit (b ++ env)
   | .blk ss, env => (seq W deep ss env).drop env.length
   | .forE (.tup (.cons (.var i) (.cons (.var e) .nil))) (.mcall (.mcall (.var x) "iter_mut" .nil .nil) "enumerate" .nil .nil) b, env =>
     match lookup x env with
@@ -572,7 +598,7 @@ def evalN (W : World X) : Nat → Rs → Env X → Res X (V X)
 
 def params : Rs → List (V X) → Option (Env X)
   | .nil, [] => .some []
-  | .cons (.param p _) r, v :: vs => match matchPat p v, params r vs with
+  | .cons (.param p _) r, v :: vs => match (matchPat p v).join, params r vs with
     | .some b, .some c => .some (b ++ c)
     | _, _ => .none
   | _, _ => .none

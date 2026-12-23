@@ -18,7 +18,10 @@
    reply to a URT method is the timeline that its own `make_urt_timeline` made of its own posts. Lean runs the server of
    `TimelineOutput.answered`. Both replies must be equal, entry by entry, and both must panic for the same requests. The
    marshallers for ads and prompts are stand-ins in this part only, and no component makes an ad. Edits must show here too.
-5. Texts that the parser must refuse, and a forged proof that an edited text parses to the published tree, which must fail
+5. **Patterns.** Compiled Rust runs every function of `patterns_read` in OutputProof/Refused.lean on every value there and must
+   give the listed answers. It takes the first arm for patterns of `patterns_refused` that leave the evaluator stuck, so going on
+   to the next arm would be wrong.
+6. Texts that the parser must refuse, and a forged proof that an edited text parses to the published tree, which must fail
    when the kernel replays it.
 
 Needs Python 3, `lean`, `leanchecker` and `rustc`. The stand-ins for crates that are not published, and the functions of
@@ -557,7 +560,7 @@ def injectionR : R (Injection X) := do
       socialContext := ← o richV, facepile := ← o (do let _ ← l z; return u), callbacks := ← o calls, feedback := ← o (do let _ ← l n; return u) }
   | "relevance" => return .relevance {
       id := ← s, title := ← richR, relevant := ← relevantR, notRelevant := ← relevantR,
-      displayType := (["NORMAL", "COMPACT", "LARGE"].map ("FlipRelevanceDisplayType::" ++ ·)).getD (← n) "FlipRelevanceDisplayType::other", subtitle := optV .str (← o s), callbacks := ← calls }
+      displayType := ([.normal, .compact, .large] : List Display).getD (← n) .other, subtitle := optV .str (← o s), callbacks := ← calls }
   | "full" => return .full (← coverR false)
   | _ => return .half (← coverR true)
 def strs : R (V X) := do return .list ((← l s).map .str)
@@ -578,7 +581,7 @@ def adR : R (Ad X) := do
     overlayMediaId := ← z, overlayOnFirst := ← boolV, boost := ← o (do return (← str, ← o z, ← o intV)), spineClicks := ← boolV }
 def persons : R (Persons X) := do return {
   header := ← o (o str), footer := ← o (o (do return (← str, ← str))),
-  persons := ← l (do return { userId := ← z, socialText := ← o str, contextType := (["Geo", "NewUser", "Follow"].map ("ContextType::" ++ ·)).getD (← n) "?", impression := ← o (o str), trackingToken := ← o str }) }
+  persons := ← l (do return { userId := ← z, socialText := ← o str, contextType := ([.geo, .newUser] : List Context).getD (← n) .other, impression := ← o (o str), trackingToken := ← o str }) }
 def kind : R (Kind X) := do
   match ← t with
   | "post" => return .post (← post)
@@ -1280,6 +1283,36 @@ def replay_forged(lib, have, env):
         need((done.returncode == 0) == ok and (ok or "Forged.parses" in done.stdout + done.stderr), f"kernel replay of {module}: exit {done.returncode}\n{done.stdout[-1500:]}{done.stderr[-1500:]}")
 
 
+# Patterns of `patterns_refused` for which Rust takes the first arm: what they need, the type and the value.
+UNREAD_PATTERNS = {**ServerPath.UNREAD, "(a, b, c)": ("", "(u8, u8, u8)", "(1, 2, 3)"), "Point { a, b }": ("", "Point", "Point { a: 1, b: 2 }")}
+
+
+def patterns(tmp, env):
+    """Compare the tables of OutputProof/Refused.lean with compiled Rust."""
+    text = (ROOT / "OutputProof/Refused.lean").read_text()
+    read, refused = (between(text, f"theorem {name} :", "\n\n") for name in ("patterns_read", "patterns_refused"))
+    rows = re.findall(r'one "((?:[^"\\]|\\.)*)"\s+(\[.*?\]) =\s+(\[some .*?\])', read, re.S)
+    need(len(rows) == read.count('one "'), "patterns_read has another form")
+    code, calls, want = ["#![allow(warnings)]", "enum Kind { Ab, Cd, Ef(u8), low, with(u8) }", "struct Point { a: u8, b: u8 }"], [], []
+    for i, (fn, values, answers) in enumerate(rows):
+        code.append(f"mod row{i} {{ use super::*; pub {fn.replace(chr(92) + chr(34), chr(34))} }}")
+        values, answers = ServerPath.rust_values(values), re.findall(r'some "(\d+)"', answers)
+        need(len(values) == len(answers), f"patterns_read, row {i}: {len(values)} values and {len(answers)} answers")
+        calls += [f'println!("{{}}", row{i}::f({v}));' for v in values]
+        want += answers
+    for i, (pattern, (needs, ty, value)) in enumerate(UNREAD_PATTERNS.items()):
+        need(re.search(rf'one "{re.escape(pattern)}" .* = some "stuck"', refused), f"patterns_refused does not list {pattern}")
+        scope = "use super::Point;" if ty == "Point" else ""
+        code.append(f"mod unread{i} {{ {scope} {needs} fn f(x: {ty}) -> u8 {{ match x {{ {pattern} => 1, _ => 2 }} }} pub fn go() -> u8 {{ f({value}) }} }}")
+        calls.append(f'println!("{{}}", unread{i}::go());')
+        want.append("1")
+    (tmp / "patterns.rs").write_text("\n".join([*code, "fn main() {", *calls, "}"]) + "\n")
+    Entry.run(["rustc", "--edition", "2021", "-o", "patterns", "patterns.rs"], tmp, env)
+    got = Entry.run([tmp / "patterns"], tmp, env).split()
+    need(got == want, f"patterns: Rust gives {got}, OutputProof/Refused.lean says {want}")
+    return len(want) - len(UNREAD_PATTERNS)
+
+
 def compile_lean(pool, lib, env, tops):
     """Compile what the driver imports, in the order of the imports. Only definitions matter here, so proofs are skipped."""
     deps, todo = {}, list(tops)
@@ -1333,6 +1366,7 @@ def main():
         lib = tmp / "lean"
         lib.mkdir()
         env = {**os.environ, "LEAN_PATH": str(lib), "LEAN_NUM_THREADS": "2"}
+        print(f"ok    compiled Rust gives the {patterns(tmp, env)} answers of `patterns_read`, and takes the first arm for {len(UNREAD_PATTERNS)} patterns where Lean is stuck")
         labels = rust_sources(tmp, files, edits, env)
         builds = [pool.submit(build, tmp, name, checks, env) for name, checks in (("checked", True), ("wrapping", False))]
         for b in builds:

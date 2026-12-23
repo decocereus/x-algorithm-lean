@@ -259,7 +259,7 @@ def ev : Rs → Env X → R X
       else (evs as env).bind fun (vs, env) => ((lib F m v vs).or (fns m (v :: vs))).map (·, env)
   | .ite (.letc p e) t f, env => (ev e env).bind fun (v, env) => match matchPat p v .none with
     | some b => (ev t (b ++ env)).map fun (w, env') => (w, leave env.length env')
-    | none => ev f env
+    | none => (matchPat p v (some .fails)).bind fun _ => ev f env
   | .assign a e, env => (ev e env).bind fun (v, env) => (placeOf env a).bind fun (x, path) =>
     ((lookup x env).bind (writeAt path v)).bind fun w => (replace x w env).map (.unit, ·)
   | .letS p _ i .nil, env => (ev i env).bind fun (v, env) => (matchPat p v .none).map fun b => (.unit, b ++ env)

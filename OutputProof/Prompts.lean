@@ -37,8 +37,8 @@ theorem inline_makes (p : Inline X) (sort : Int) : ∃ content, run O.promptFile
 theorem relevance_makes (p : Relevance X) (sort : Int) : ∃ content, run O.promptFile Src.marshalRelevance [p.v, .int sort] =
     .ok (.some (entryV s!"flip-prompt-message-{p.id}" sort content)) ∧ showing content = {} := by
   unfold Src.marshalRelevance
-  goes [prompt_call, prompt_const, prompt_checks, Relevance.v, Rich.v, callbacks]
-  exact some_of rfl (by glue) rfl
+  cases h : p.displayType <;> goes [prompt_call, prompt_const, prompt_checks, Relevance.v, Rich.v, Display.v, h, callbacks] <;>
+    exact some_of rfl (by glue) rfl
 
 theorem full_makes (c : Cover X) : ∃ v, run O.promptFile Src.marshalFullCover [c.v] = .ok (.some (.con "TimelineInstruction::ShowCover" v)) := by
   unfold Src.marshalFullCover

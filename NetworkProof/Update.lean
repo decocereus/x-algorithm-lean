@@ -66,7 +66,7 @@ def exec (inner : V X → V X → Option (V X)) : Rs → Env X → Option (Env X
   | .opAssign "|" p e, env => (value env p).bind fun a => (value env e).bind fun b => store env p (a.or b)
   | .ite (.letc pat e) t f, env => (value env e).bind fun v => match matchPat pat v none with
     | some b => (exec inner t (b ++ env)).map (·.drop b.length)
-    | none => exec inner f env
+    | none => (matchPat pat v (some .fails)).bind fun _ => exec inner f env
   | .letS .wild .nil (.mcall p "set" .nil (.cons e .nil)) .nil, env =>
     (value env p).bind fun cell => (value env e).bind fun m => store env p (cellSet cell m)
   | .mcall (.field (.var "self") "inner") "update" .nil (.cons q (.cons h .nil)), env =>

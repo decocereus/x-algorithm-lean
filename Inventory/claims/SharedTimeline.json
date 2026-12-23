@@ -1,0 +1,85 @@
+[
+ {
+  "id": "shared-timeline-marshallers",
+  "level": "source",
+  "check": "checks/SharedTimeline.py",
+  "theorems": [
+   "SharedTimeline.facepile_text",
+   "SharedTimeline.module_text",
+   "SharedTimeline.post_text",
+   "SharedTimeline.ids_drop_context"
+  ],
+  "sources": {
+   "home-mixer/util/urt/convo_marshaller.rs": [
+    "marshal_conversation_module",
+    "following_replied_facepile"
+   ],
+   "home-mixer/util/urt/post_marshaller.rs": [
+    "make_tweet",
+    "make_tweet_helper",
+    "make_tweet_item",
+    "marshal_post"
+   ]
+  },
+  "says": "What the two marshallers do with following_replied_user_ids and with the topic context, run from their exact text for every scored post, sort index and feedback info. following_replied_facepile gives nothing for an empty list, else a facepile of kind MUTUAL_REPLIED with every id, cast to i64. marshal_conversation_module puts the facepile of its post on each post of the module, so also on the ancestors above it, and gives none of them a tweet context. marshal_post gives its post no facepile, and the context that tweet_context_from_post answers.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The bodies are shown to give an entry each time. This is about the two bodies alone, not about when make_urt_timeline calls them. The answer of tweet_context_from_post is an input. By reading, it is empty for a post with ids, too. The evaluator is hand-written, and that it reads Rust correctly is tested and not proved. The facepile is data in an entry before it is encoded. Display and effect on reach are not stated."
+ },
+ {
+  "id": "shared-timeline",
+  "level": "differential",
+  "check": "checks/SharedTimeline.py",
+  "theorems": [
+   "SharedTimeline.answered",
+   "SharedTimeline.who_is_named",
+   "SharedTimeline.nobody_without_posts",
+   "SharedTimeline.off_keeps_old",
+   "SharedTimeline.nobody_at_limit_zero",
+   "SharedTimeline.when_on",
+   "SharedTimeline.ids_change_the_entry",
+   "SharedTimeline.ids_move_nothing",
+   "SharedTimeline.renumbering_allowed",
+   "SharedTimeline.met",
+   "SharedTimeline.example_met",
+   "SharedTimeline.replies_change_it",
+   "SharedTimeline.no_accounts",
+   "SharedTimeline.thunder_down",
+   "SharedTimeline.old_accounts",
+   "SharedTimeline.accounts_above",
+   "SharedTimeline.other_order",
+   "SharedTimeline.each_text_counts"
+  ],
+  "sources": {
+   "home-mixer/sources/thunder_source.rs": [
+    "THUNDER_CAPI_DECIDER",
+    "enable",
+    "source"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "VIEWER_FOLLOWERS_THRESHOLD",
+    "FACEPILE_MAX_USERS",
+    "build_reply_author_map",
+    "enable",
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "candidates_to_scored_posts"
+   ],
+   "home-mixer/util/urt/mod.rs": [
+    "make_urt_timeline"
+   ],
+   "home-mixer/util/urt/convo_marshaller.rs": [
+    "marshal_conversation_module",
+    "following_replied_facepile"
+   ],
+   "home-mixer/util/urt/post_marshaller.rs": [
+    "make_tweet",
+    "make_tweet_helper",
+    "make_tweet_item",
+    "marshal_post"
+   ]
+  },
+  "says": "TimelineOutput.answered for servers whose components share state. A For You URT method that comes back refused the request, or there is a feed for which the text of make_urt_timeline gives a timeline, and the answer is that timeline, encoded, or an internal error if the encoder fails. The posts of the feed are those in the result of the For You pipeline, in that order. Each is made of a candidate that one run of Phoenix selected. With room for the sort indexes the timeline has one entry for each post, in that order, with its ID, and under it the accounts that the texts of ThunderSource, FollowingRepliedUsersHydrator, candidates_to_scored_posts and the marshallers give. If the hydrator is on, each of them is the author of a reply to that post in what Thunder answered while the sources of that same run were joined. There are at most three, and none if Thunder returned no posts or the maximum of posts is 0, its published default. If it is off, the entry has the accounts that the candidate had before. Ids make a conversation entry of a post without ancestors. In make_urt_timeline, for one given feed, they change no order of posts and no sort index. A candidate with ancestors but no parent ID can get accounts, which then also stand below ancestors that they did not reply to. One example server meets all assumptions, and the kernel runs requests on it with accounts, without, with old ones, with accounts above, and with Thunder down. The check runs both components with their cell and both conversions in one compiled program, from request to timeline, and compares each reply with Lean. Lean also checks that the server it runs there meets the assumptions for every request.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The link of the two components is assumed, not derived from the text of the runner, so the level is differential. Live.Sound is assumed as in ForYouPath, and Pair.InPhoenix as in ReplyContext: the hydrator sees the cell that ThunderSource wrote, both are on exactly if their texts say so, the join asks ThunderSource once, the other late hydrators leave the ids and the author, ID and parent of a candidate alone, and late filters of Phoenix only drop. Quiet: no query hydrator writes the cell. Passes: only ScoredPostsSource gives posts to For You, and its filters and its selector give no post that they did not get. They may drop, move and number items. AdAdjacentServedFilter writes new positions, so the claim is about posts and not about whole items. That the three published filters, the sources and the blenders are like this is by reading and not proved here. Pair.Faithful is proved here, and that the hydrator and the conversion read the same candidate is by construction. Room means overflow checks, u64 IDs and fewer than 2^63 items, or a first sort index that leaves it. The panic of make_urt_timeline is added around the method by settled. Nothing is said about a request that panics or never ends. The order that Phoenix selected need not be the order of the timeline, and other_order is an example. ids_move_nothing is about make_urt_timeline alone. That no scorer, filter, selector or blender reads the ids is a text search in the check. The lists of blocked and muted accounts are those of the query, and an empty one may mean a failed lookup. The answers of Thunder, the clients, switches and the encoder are inputs, and nothing shows that Thunder returns only accounts that the viewer follows. That a cached post can carry accounts of an earlier request is by reading. A push-to-home entry has accounts of its own from another field, which are only compared in the check. Each source answers at one moment in Lean. Timeouts and Tokio are not modelled. That the evaluators read Rust correctly, and that a value of one stands for a value of the other, is tested on finite inputs and not proved. In the check, Thunder, all other components, the clients, the encoder, the URT crates and the marshallers of ads and prompts are stand-ins, and no task is cancelled. The accounts are data in the answer before it is encoded. Nothing says that a client shows them or that they change ranking on a later request, reach or replies."
+ }
+]

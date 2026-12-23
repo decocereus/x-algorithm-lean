@@ -14,6 +14,7 @@ so no other Rust text can produce it.
 | `info_span!(..)`, `format!(..)`, `tracing::info!(..)`, `tracing::warn!(..)` | `call (var "info_span!") args`, and so on |
 | `name = e` and `%e` as an argument of those four | `init name e` and `call (var "%") [e]` |
 | `S { f: p, mut g, h }` as a pattern | `struct "S"` with one `init` per field |
+| `E::a` and `E::a(p)` as patterns, with a small letter | `path "E::a"` and `call (path "E::a") [p]`. A variable has no `::` |
 
 `e.await` needs no addition: `Bridge.step` reads it as the field `await`, which cannot name a real field.
 `Bridge.accepts` describes the limits of `Bridge.eval`, which is not used here. `ServerProof.eval` is stuck on
@@ -61,6 +62,12 @@ def logArgs (self : Mode → P Rs) : Nat → P Rs
     eat (.p ')' ' ')
     return .cons a .nil
 
+/-- A pattern with `::` names a constructor or constant, whatever its first letter is. -/
+def pathPat : Rs → Rs
+  | .var x => .path x
+  | .call (.var f) ps => .call (.path f) ps
+  | p => p
+
 def step (self : Mode → P Rs) (m : Mode) : P Rs := fun ts => match m, ts with
   | .unary _, .kw 26 :: .p '{' ' ' :: r => (do let b ← self .stmts; return Rs.call (.var "async block") (.blk b)) r
   | .unary _, .id "tokio" :: .p ':' ':' :: .id "join" :: .p '!' ' ' :: .p '(' ' ' :: r =>
@@ -75,6 +82,7 @@ def step (self : Mode → P Rs) (m : Mode) : P Rs := fun ts => match m, ts with
     (do let es ← logArgs self 100; return Rs.call (.var "format!") es) r
   | .patAlt .nil, .id s :: .p '{' ' ' :: r =>
     if isUpper s then (do let fs ← patFields self 100; return Rs.struct s fs .nil) r else .err ts
+  | .patAlt .nil, .id s :: .p ':' ':' :: r => (do let p ← Bridge.step self (.patAlt .nil); return pathPat p) (.id s :: .p ':' ':' :: r)
   | m, ts => Bridge.step self m ts
 
 def parse : Nat → Mode → P Rs

@@ -81,7 +81,7 @@ If Night Owl gives at least 101 posts and the filters drop all of them, the page
 - `nonfinite`: scores that are not finite.
 - `running_good`, `example_good`, `example_finishes`, `example_plain`: the assumptions can be met, for every choice of the components whose `update` is the published one, and by a whole server.
 - `timelines`, `uses_hydrated`, `full_page`, `source_off`: the kernel runs requests with all components of both constructors under their own conditions. 101 fetched posts are a full page and 100 are not. A viewer follows nobody before the hydrator, and the posts of the account that it finds come back.
-- `edited_source`: six other texts of `source` give other results. `FollowingProof/Changed.lean` also has other texts of `enable` and of the conversion, and what the evaluator refuses.
+- `edited_source`: six other texts of `source` give other results. `FollowingProof/Changed.lean` also has other texts of `enable` and of the conversion, and what the evaluator refuses. There `patterns` and `if_let_unread` say that `if let` goes to `else` only if the value certainly fails the pattern. Until 2026-12-23 it also did so for a pattern that the evaluator cannot read, such as a constant. The two `if let` of these texts have only `Some` and a pair of `Some`, so no result changed.
 
 ## What is assumed
 
@@ -129,6 +129,7 @@ python3 -B checks/FollowingPath.py DIR   # about a minute and a half
 - Makes 8 edits of the source. Each changes answers of compiled Rust, and Lean follows. It refuses 2 more.
 - Makes 10 edits elsewhere, such as a cell of its own for the clone, or two sources in the other order. Each changes answers of compiled Rust.
 - Forges proofs that altered texts parse to the published trees. The kernel rejects them.
+- Runs the `if let` of `patterns` on its 17 values in compiled Rust, which takes the listed branch. For the 5 where Lean is stuck it takes the first one, so `else` would be wrong.
 
 The server's page is noted by one line that the script adds to `following_feed_server.rs`. Not compared: real components and clients, Tokio, and overlap.
 

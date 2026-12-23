@@ -31,10 +31,18 @@ def Push.v (p : Push) : V X := .struct "PushToHomePost"
   [("tweet_id", .nat p.tweetId), ("in_reply_to_tweet_id", .nat p.inReplyToTweetId), ("conversation_id", .nat p.conversationId),
    ("facepile_user_ids", natsV p.facepileUserIds), ("served_type", .int p.servedType)]
 
+/-- `context_type`. The text names two values of this enum. All others take `_`, so one name stands for them. -/
+inductive Context | geo | newUser | other
+
+def Context.v : Context → V X
+  | .geo => .tag "ContextType::Geo"
+  | .newUser => .tag "ContextType::NewUser"
+  | .other => .tag "ContextType::Follow"
+
 structure Person (X : Type) where
   userId : Int
   socialText : Option (V X) := none
-  contextType : String := "ContextType::Follow"
+  contextType : Context := .other
   /-- `ad_impression`, then its `impression_id`. -/
   impression : Option (Option (V X)) := none
   trackingToken : Option (V X) := none
@@ -111,7 +119,7 @@ inductive Kind (X : Type)
   | unset
 
 def Person.v (p : Person X) : V X := .struct "UserRecommendation"
-  [("user_id", .int p.userId), ("social_text", optV id p.socialText), ("context_type", .tag p.contextType),
+  [("user_id", .int p.userId), ("social_text", optV id p.socialText), ("context_type", p.contextType.v),
    ("ad_impression", optV (fun i => .struct "AdImpression" [("impression_id", optV id i)]) p.impression), ("tracking_token", optV id p.trackingToken)]
 
 def Persons.v (r : Persons X) : V X := .struct "WhoToFollowResponse"
@@ -184,12 +192,21 @@ structure Inline (X : Type) where
   callbacks : Option (List (V X)) := none
   feedback : Option (V X) := none
 
+/-- `display_type`, a number. The text names three. `other` is any other one. See `displays`. -/
+inductive Display | normal | compact | large | other
+
+def Display.v : Display → V X
+  | .normal => .tag "FlipRelevanceDisplayType::NORMAL"
+  | .compact => .tag "FlipRelevanceDisplayType::COMPACT"
+  | .large => .tag "FlipRelevanceDisplayType::LARGE"
+  | .other => .tag "FlipRelevanceDisplayType::other"
+
 structure Relevance (X : Type) where
   id : String
   title : Rich X
   relevant : Rich X
   notRelevant : Rich X
-  displayType : String
+  displayType : Display
   subtitle : V X
   callbacks : List (V X) := []
 
@@ -219,7 +236,7 @@ def Inline.v (p : Inline X) : V X := .struct "InlinePrompt"
 
 def Relevance.v (p : Relevance X) : V X := .struct "RelevancePrompt"
   [("injection_identifier", .str p.id), ("title", p.title.v), ("is_relevant_button", p.relevant.v), ("not_relevant_button", p.notRelevant.v),
-   ("display_type", .tag p.displayType), ("subtitle", p.subtitle), ("impression_callbacks", .list p.callbacks)]
+   ("display_type", p.displayType.v), ("subtitle", p.subtitle), ("impression_callbacks", .list p.callbacks)]
 
 def Cover.v (c : Cover X) : V X := .struct "Cover"
   [("display_type", optV id c.displayType), ("primary_text", c.primaryText), ("primary_button_action", c.primary),

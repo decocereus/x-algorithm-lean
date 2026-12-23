@@ -65,7 +65,7 @@ All are in namespace `NetworkFlag`.
 - `Site.Sound` or `Live.Sound` of [ForYouPath](ForYouPath.md), for `request_carried` or `shared_carried`. `FollowingRepliedUsersHydrator` reads a cell that `ThunderSource` fills. If it is on, only `shared_carried` and `shared_reached` apply. They say which sources were on, not what Phoenix fetched.
 - `Written`, for the cache: nobody else writes to it, an entry holds posts that the writing request had fetched, and it may vanish at any time. It has no order in time.
 
-The evaluator in `NetworkProof/Update.lean` reads five kinds of statement. It treats a reference as the value behind it and copies a query by value. Five cells of the query are behind an `Arc`, so in Rust a clone shares them. The flag is a plain `bool` and is not affected.
+The evaluator in `NetworkProof/Update.lean` reads five kinds of statement. Its `if let` goes to `else` only if the value certainly fails the pattern (`Refused.patterns`, `Refused.if_let_unread`). Until 2026-12-23 it also did so for a pattern that it cannot read, such as a constant. The only `if let` in the 35 texts has `Some(model)`, so no result changed. It treats a reference as the value behind it and copies a query by value. Five cells of the query are behind an `Arc`, so in Rust a clone shares them. The flag is a plain `bool` and is not affected.
 
 ## The check
 
@@ -74,6 +74,7 @@ The evaluator in `NetworkProof/Update.lean` reads five kinds of statement. It tr
 3. **The whole way in compiled Rust**: upstream's server, both constructors, the clone and the runner, with upstream's `update` for every query hydrator and upstream's `enable` for the ten sources, the pushed-post source and the cache hydrator. Each hydrator returns a query with the opposite flag. Each source marks its posts with the flag that it read. 256 requests give the same items, sources and flags in Lean.
 4. **Edits.** Lean follows three edited updates. Four edits of the clone, two sources and the server change compiled Rust.
 5. **A forged proof** about an `update` that copies the flag is rejected by the kernel.
+6. **Patterns.** Compiled Rust runs the `if let` of `Refused.patterns` on its 17 values and takes the listed branch. For the 5 where Lean is stuck it takes the first one, so `else` would be wrong.
 
 ## What is not covered
 

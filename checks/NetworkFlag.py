@@ -18,6 +18,8 @@
 4. Edits. If an `update` copies the flag, compiled Rust must change and Lean must follow. Edits of the clone, of
    `enable` and of the server must change compiled Rust.
 5. A forged proof that an altered `update` parses to the published tree must fail when the kernel replays it.
+6. The `if let` of the theorem `patterns` in NetworkProof/Refused.lean must give in compiled Rust what the theorem lists. Where Lean
+   is stuck, Rust must take the first branch, so going on to `else` would be wrong.
 
 What a component other than these does is made up. `hydrate` is not upstream's: it only returns queries. The theorems are not
 checked here. VerifyAll.py compiles every module, replays it through the kernel and reads its axioms. Standard library only, plus
@@ -35,6 +37,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import Entry  # noqa: E402
+import FollowingPath  # noqa: E402
 import ForYouPath  # noqa: E402
 import RetrievalRoutes  # noqa: E402
 import RunnerComposition  # noqa: E402
@@ -653,6 +656,12 @@ def requests(types):
     return out
 
 
+def one_update(fn, ty, value):
+    """An `update` with one `if let`, as `FollowingPath.patterns` wants it."""
+    query = lambda yes, no: f"Q {{ a: 0, m: {value}, yes: {yes}, no: {no} }}"  # noqa: E731
+    return f"struct Q {{ a: u64, m: {ty}, yes: u64, no: u64 }} struct H; impl H {{ {fn} }}", f"let mut query = {query(0, 0)}; H.update(&mut query, {query(1, 2)}); query.a"
+
+
 def opted(case):
     """Whether the request asks for followed accounts only or the profile says so in time."""
     m, kind, ms, flag, *_ = case.split()
@@ -683,6 +692,8 @@ def main():
         lib.mkdir()
         small.mkdir()
         env = {**os.environ, "LEAN_PATH": str(lib)}
+        count, unread = FollowingPath.patterns("NetworkProof/Refused.lean", one_update, tmp, env)
+        print(f"ok    compiled Rust takes the listed branch of `if let` for {count} values. It takes the first one for the {unread} where Lean is stuck")
         (small / "main.rs").write_text(updates_program(files, edited))
         alone = pool.submit(RunnerComposition.run, ["rustc", "--edition", "2024", "-A", "warnings", "main.rs"], small)
         built = [pool.submit(ServerPath.build_rust, tmp / "published", files, env, False, True)]

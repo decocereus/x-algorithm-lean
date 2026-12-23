@@ -103,6 +103,17 @@ These come in as parameters (`Rest`, `Outside`, `PostNeeds`), and the theorems h
 
 They are assumed to return and not to panic. For the two functions of `under_the_hood.rs`, `posts_text` assumes what they return.
 
+## Patterns
+
+A `match` or `if let` leaves out an arm only if the value certainly fails its pattern. If the evaluator cannot compare the two, the run is `stuck` and no theorem speaks of it. Until 2026-12-23 it went on to the next arm, which was also wrong for `true`, for strings and for `|`. The texts have none of these.
+
+- **Compared:** `None`, `Some`, `Ok`, `Err`, variants without data or with one payload, Booleans, unsigned literals, strings, pairs, `|`, and these inside each other.
+- **`stuck`:** constants, a variant under an imported name, an alias or `Self`, slices, structs and longer tuples. `FeedItemKind` is the one alias it knows. As in [ServerPath](ServerPath.md#patterns), only the spelling of a name says whether it may be a constant.
+- **The input model changed.** Previously, Lean accepted arbitrary strings for a recommended account's `context_type` and a relevance prompt's `display_type`. The new types (`Context` and `Display`) represent each case that the Rust code names. The remaining values share one `other` case because Rust handles them with the same wildcard branch.
+- **The prompt constants are an assumption.** The [Rust code](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/util/urt/prompt_marshaller.rs#L214-L218) matches the input type it calls `FlipRelevanceDisplayType`. The model assumes its `NORMAL`, `COMPACT` and `LARGE` constants have distinct numeric values. X did not publish their definitions. The proofs leave the resulting display field unspecified.
+
+`Refused.lean` has examples of both kinds, `arm_unread` and `if_let_unread`.
+
 ## What stays open
 
 - **Unpublished types.** The crates for URT and prompts are not in the release. The names of fields and constructors come from their uses.
@@ -128,6 +139,7 @@ python3 -B checks/TimelineOutput.py DIR   # about a minute
 - 41 timelines panic in both. 24 of them give a timeline without overflow checks, and Lean gives the same one.
 - 16,593 values are open in Lean, such as client events. There the check accepts whatever Rust gives.
 - Makes 18 edits of the texts, among them reversed posts, the author's ID as post ID, another cast, rising sort indexes and a carousel that keeps reposts. Each changes answers of compiled Rust, and Lean follows on all 2,072 cases.
+- Runs the 11 functions of `patterns_read` on their 31 values in compiled Rust, with the listed answers. For 11 patterns where Lean is stuck, Rust takes the first arm.
 - Makes 7 more edits that the parser must refuse. It also forges a proof that an edited text parses to the published tree. The kernel rejects it and accepts the real one.
 - **Sends 420 requests through the whole server.** The program of [ForYouPath](ForYouPath.md) has upstream's handlers, both pipelines, the source between them, `run_pipeline` and both conversions. Here its components make posts and items of all kinds. The reply is compared, so the timeline is the one that this program made of its own posts. Lean runs the server of `answered`. 212 replies are timelines and agree entry by entry: entry ID, sort index, posts, conversation, frame and cursor. The others are feeds with scores, refusals and 45 panics, 8 of them in `make_urt_timeline`.
 - Makes 5 edits on that path. Each changes replies of compiled Rust. Lean follows the four that are in the two texts. The fifth makes `for_you_server.rs` pass the feed from last to first.

@@ -19,6 +19,8 @@ whatever those do.
   it is awaited, on the variables that existed where it was written.
 * **`&mut`.** An argument `&mut x` is written back when the call returns. `if let P(y) = &mut place` binds `y` to a
   place, and an assignment to `y.f` changes that place.
+* **Patterns.** An arm or an `else` is left out only if the value certainly fails its pattern. A pattern that this file
+  cannot compare with the value, such as a constant or a name imported from an enum, is `stuck`.
 * **Joins.** `join!` and `join_all` run their futures one after another. The world sees one history and may give any
   answers, so this loses no combination of results. It says nothing about how the calls overlap. If the first future
   of a `join!` never answers, the second still runs, and a panic there ends the request (`beside`). `join_all` needs no
@@ -189,46 +191,114 @@ def payload (c : String) : V X → Option (V X)
   | .con n v => if c = n then .some v else .none
   | _ => .none
 
+/-- What `matchPat` is asked. With `place`, names are bound to parts of the variable `x`. With `fails`, the question is
+whether the value certainly does not match. -/
+inductive PatAsk
+  | place (x : String) (path : List Step)
+  | fails
+
 /-- What a name is bound to: the value, or the place it was matched in. -/
-def bound (at_ : Option (String × List Step)) (v : V X) : V X :=
-  match at_ with
-  | .none => v
-  | .some (x, p) => .loc x p
+def bound (a : Option PatAsk) (v : V X) : V X :=
+  match a with
+  | .some (.place x p) => .loc x p
+  | _ => v
 
-def deeper (at_ : Option (String × List Step)) (s : Step) : Option (String × List Step) :=
-  at_.map fun (x, p) => (x, p ++ [s])
+def deeper (a : Option PatAsk) (s : Step) : Option PatAsk :=
+  match a with
+  | .some (.place x p) => .some (.place x (p ++ [s]))
+  | a => a
 
-/-- The variables that a pattern binds, latest first, or `none` if it does not match. -/
-def matchPat : Rs → V X → Option (String × List Step) → Option (Env X)
-  | .wild, _, _ => .some []
-  | .var x, v, a => .some [(x, bound a v)]
-  | .bindMut x, v, a => .some [(x, bound a v)]
-  | .path p, .none, _ => if p = "None" then .some [] else .none
+/-- `T::V` as its type and its last part. -/
+def halves : List Char → List Char → Option (List Char × List Char)
+  | t, ':' :: ':' :: v => .some (t.reverse, v)
+  | t, c :: r => halves (c :: t) r
+  | _, [] => .none
+
+/-- `T::V` and `T::W` are two variants of one enum. A name without a lower case letter may be a constant, and two
+constants can be equal. An imported name, an alias or `Self` beside the full name has another first part. -/
+def apart (p q : String) : Bool :=
+  match halves [] p.toList, halves [] q.toList with
+  | .some (t, v), .some (u, w) => t == u && v != w && v.any Char.isLower && w.any Char.isLower
+  | _, _ => false
+
+/-- The number of patterns in a list. -/
+def arity : Rs → Nat
+  | .cons _ r => arity r + 1
+  | _ => 0
+
+/-- What a pattern without names answers: `yes` if the value matches, `no` if it certainly does not. A macro, because
+the tactics that run the evaluator unfold `matchPat` by name. -/
+local macro "answer " yes:term:max no:term:max a:term:max : term =>
+  `(match $a:term with
+    | Option.some PatAsk.fails => if $no then Option.some [] else Option.none
+    | _ => if $yes then Option.some [] else Option.none)
+
+/-- The variables that a pattern binds, latest first. `none` alone does not mean that the pattern fails: it may be one
+that this file cannot read. The value fails it for certain if the answer to `.some .fails` is not `none` (`Refused.fails_sound`).
+The evaluator goes on to the next arm or to `else` only then. -/
+def matchPat : Rs → V X → Option PatAsk → Option (Env X)
+  | .wild, _, a => match a with | .some .fails => .none | _ => .some []
+  | .var x, v, a | .bindMut x, v, a => match a with | .some .fails => .none | a => .some [(x, bound a v)]
+  | .bool b, .bool c, a => answer (b = c) (b ≠ c) a
+  | .str s, .str t, a => answer (s = t) (s ≠ t) a
+  | .int n _, .nat m, a => answer (n = m) (n ≠ m) a
+  | .int n _, .int i, a => answer ((n : Int) = i) ((n : Int) ≠ i) a
+  | .path p, .none, a => answer (p = "None") False a
+  | .path p, .some _, a => answer False (p = "None") a
+  | .path p, .tag t, a => answer (p = t) (apart p t) a
+  | .path p, .con t _, a => answer False (apart p t) a
   | .call (.path c) (.cons p .nil), v, a =>
     match payload c v with
     | .some w => matchPat p w (deeper a .payload)
-    | .none => .none
-  | .tup .nil, .unit, _ => .some []
-  | .tup ps, .tup vs, a => if a.isNone then matchAll ps vs else .none
-  | .alt p q, v, a => match matchPat p v a with | .some b => .some b | .none => matchPat q v a
-  | .struct n fs .nil, .struct m vs, a => if n = m ∧ a.isNone then matchFields fs vs vs.length else .none
+    | .none => match v with
+      | .none => answer False (c = "Some") a
+      | .ok _ => answer False (c = "Err") a
+      | .err _ => answer False (c = "Ok") a
+      | .tag t | .con t _ => answer False (apart c t) a
+      | _ => .none
+  | .call (.path c) _, .tag t, a | .call (.path c) _, .con t _, a => answer False (apart c t) a
+  | .tup .nil, .unit, a => answer True False a
+  | .tup ps, .tup vs, a => match a with
+    | .none => matchAll ps vs .none
+    | .some .fails => if arity ps = vs.length then matchAll ps vs a else .none
+    | _ => .none
+  | .alt p q, v, a => match a with
+    | .some .fails => match matchPat p v a, matchPat q v a with | .some _, .some _ => .some [] | _, _ => .none
+    | a => match matchPat p v a, matchPat p v (.some .fails) with
+      | .some b, _ => .some b
+      | .none, .some _ => matchPat q v a
+      | .none, .none => .none
+  | .struct n fs .nil, .struct m vs, a => if n = m then (match a with
+      | .none => matchFields fs vs vs.length .none
+      | .some .fails => if arity fs = vs.length then matchFields fs vs vs.length a else .none
+      | _ => .none) else answer False (apart n m) a
+  | .struct n _ .nil, .tag t, a | .struct n _ .nil, .con t _, a => answer False (apart n t) a
   | _, _, _ => .none
 where
-  matchAll : Rs → List (V X) → Option (Env X)
-    | .nil, [] => .some []
-    | .cons p ps, v :: vs => match matchPat p v .none, matchAll ps vs with
-      | .some b, .some c => .some (c ++ b)
-      | _, _ => .none
-    | _, _ => .none
-  /-- Without `..` a struct pattern names every field, which the count confirms. -/
-  matchFields : Rs → List (String × V X) → Nat → Option (Env X)
-    | .nil, _, 0 => .some []
-    | .cons (.init f p) r, vs, n+1 => match lookup f vs with
-      | .some v => match matchPat p v .none, matchFields r vs n with
+  /-- A list fails if one of its values does. -/
+  matchAll : Rs → List (V X) → Option PatAsk → Option (Env X)
+    | .nil, [], a => answer True False a
+    | .cons p ps, v :: vs, a => match a with
+      | .some .fails => match matchPat p v a with
+        | .some _ => .some []
+        | .none => matchAll ps vs a
+      | _ => match matchPat p v .none, matchAll ps vs .none with
         | .some b, .some c => .some (c ++ b)
         | _, _ => .none
-      | .none => .none
     | _, _, _ => .none
+  /-- Without `..` a struct pattern names every field, which the count confirms. -/
+  matchFields : Rs → List (String × V X) → Nat → Option PatAsk → Option (Env X)
+    | .nil, _, 0, a => answer True False a
+    | .cons (.init f p) r, vs, n+1, a => match lookup f vs with
+      | .some v => match a with
+        | .some .fails => match matchPat p v a with
+          | .some _ => .some []
+          | .none => matchFields r vs n a
+        | _ => match matchPat p v .none, matchFields r vs n .none with
+          | .some b, .some c => .some (c ++ b)
+          | _, _ => .none
+      | .none => .none
+    | _, _, _, _ => .none
 
 /-- `pb::Frame`. -/
 def frameV (f : Entry.Frame) : V X := .struct "Frame"
@@ -626,15 +696,15 @@ def eval (G : World X E) (deep : Rs → Env X → Ev X E (V X × Env X)) : Rs �
     | .addrMut a => match placeOf env a with
       | .some (x, path) => do
         let v ← orStuck ((lookup x env).bind (readAt path))
-        match matchPat p v (.some (x, path)) with
+        match matchPat p v (.some (.place x path)) with
         | .some b => do let (w, env') ← eval G deep t (b ++ env); return (w, leave env.length env')
-        | .none => eval G deep f env
+        | .none => do let _ ← orStuck (matchPat p v (.some .fails)); eval G deep f env
       | .none => stuck
     | e => do
       let (v, env) ← eval G deep e env
       match matchPat p v .none with
       | .some b => do let (w, env') ← eval G deep t (b ++ env); return (w, leave env.length env')
-      | .none => eval G deep f env
+      | .none => do let _ ← orStuck (matchPat p v (.some .fails)); eval G deep f env
   | .ite c t f, env => do
     let (v, env) ← eval G deep c env
     match v with | .bool x => if x then eval G deep t env else eval G deep f env | _ => stuck
@@ -799,7 +869,7 @@ def inits (G : World X E) (deep : Rs → Env X → Ev X E (V X × Env X)) :
 def arms (G : World X E) (deep : Rs → Env X → Ev X E (V X × Env X)) (v : V X) : Rs → Env X → Ev X E (V X × Env X)
   | .cons (.arm p .nil b) r, env => match matchPat p v .none with
     | .some b' => do let (w, env') ← eval G deep b (b' ++ env); return (w, leave env.length env')
-    | .none => arms G deep v r env
+    | .none => do let _ ← orStuck (matchPat p v (.some .fails)); arms G deep v r env
   | _, _ => stuck
 end
 

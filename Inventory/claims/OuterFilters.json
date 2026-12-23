@@ -1,0 +1,102 @@
+[
+ {
+  "id": "outer-filter-texts",
+  "level": "source",
+  "check": "checks/OuterFilters.py",
+  "theorems": [
+   "OuterFilters.texts",
+   "OuterFilters.conditions",
+   "OuterFilters.first_two",
+   "OuterFilters.same_author_ads",
+   "OuterFilters.unknown_author",
+   "OuterFilters.answers_count_if_loaded",
+   "OuterFilters.pushed_posts",
+   "OuterFilters.pushed_zero",
+   "OuterFilters.third",
+   "OuterFilters.idle",
+   "OuterFilters.third_reorders"
+  ],
+  "sources": {
+   "home-mixer/filters/organic_same_author_ad_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/ad_adjacent_served_filter.rs": [
+    "enable",
+    "filter",
+    "is_ad",
+    "as_ad",
+    "as_post",
+    "post_tweet_id",
+    "first_served_adjacency",
+    "is_eligible_neighbour",
+    "is_ad_neighbour",
+    "find_swap_in_candidate",
+    "insert_eligible_neighbour"
+   ]
+  },
+  "says": "What the three filters of ForYouCandidatePipeline do to a list of feed items, run from their exact text for every list and query, and when each is on. OrganicSameAuthorAdFilter takes out exactly the ads whose author, a number above 0, wrote a post of the list, wrote the post that one reposts, or is in the ancestor_users of one. An answer whose ancestor_users is empty does not count for whom it answers. PushToHomeDedupFilter takes out exactly the posts with the ID that the query names, and their reposts. Both keep whole items in order. AdAdjacentServedFilter takes out only ads, keeps every post with all its fields, leaves no ad next to a served post, and either changes nothing or numbers the items by place. It can move posts that were not served, so it does not preserve order, and its items are those that came only up to position. Its loop ends. The first is on with its switch and the second if the query names a pushed post. The third needs its switch, a request that is not for older posts and none of five contexts.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. texts, conditions, answers_count_if_loaded and third_reorders are stated about the parsed texts. The other theorems are about the functions that texts equates with them. The evaluator of Rust, OuterFilter.eval, is hand-written, gets stuck on what it does not know, and is tested against rustc and not proved. The target filters-1 asks for order and for a permutation of the input, and third_reorders shows that this is false for the third filter. The rules of brand safety, RequestContext::parse, the switches and the reading of an ad are free functions. Metrics and the log of dropped ads are left out. partition is taken as one step and integers have no upper limit, except in a written position. How ancestor_users and retweeted_user_id get filled is not covered, and both can be empty. That a pushed post is taken out does not say that it is shown elsewhere. This claim is about the bodies alone and not about calls in a request."
+ },
+ {
+  "id": "outer-filter-defaults",
+  "level": "differential",
+  "check": "checks/OuterFilters.py",
+  "theorems": [
+   "OuterFilters.defaults"
+  ],
+  "sources": {
+   "home-mixer/params/param.rs": [
+    "EnableOrganicSameAuthorAdFilter",
+    "EnableAdAdjacentServedFilter",
+    "EnableServedFilterAllRequests"
+   ]
+  },
+  "says": "The published defaults: the switch of OrganicSameAuthorAdFilter is on, the switch of AdAdjacentServedFilter is off, and the switch that lets Phoenix drop served posts on every request is on.",
+  "gaps": "Discharges nothing. Activation.lean puts the switches together in one list, which is no single piece of param.rs, so this is not a source claim. The check compares the three defaults with param.rs. What X sets in production is not in the release."
+ },
+ {
+  "id": "outer-filters-in-a-request",
+  "level": "differential",
+  "check": "checks/OuterFilters.py",
+  "theorems": [
+   "OuterFilters.in_a_request",
+   "OuterFilters.from_sources",
+   "OuterFilters.in_the_response",
+   "OuterFilters.payloads_stay",
+   "OuterFilters.meets_passes",
+   "OuterFilters.meets_no_new",
+   "OuterFilters.met",
+   "OuterFilters.whole_items_fail",
+   "OuterFilters.never_whole",
+   "OuterFilters.example_feed",
+   "OuterFilters.gone_for_nothing",
+   "OuterFilters.whole_requests",
+   "OuterFilters.finished_run",
+   "OuterFilters.at_launch"
+  ],
+  "sources": {
+   "home-mixer/filters/organic_same_author_ad_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/ad_adjacent_served_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build"
+   ]
+  },
+  "says": "What a finished run of ForYouCandidatePipeline selected, removed and passed to its side effects, as a function of what its sources and its selector gave, with the three filters in the places that the constructor gives them: the first two before the selector and the third after it. So an ad can go for a post that is then not selected. The pipeline takes up to 48 items before the server adds any cards or trace frame. If the selector added no payload, each payload came from a source of that run. The filter parts of SharedTimeline.Passes and NetworkProof.NoNew follow from the texts. The condition that each kept item is one of the items that came is false for every server that runs the third text on some ad, as that text writes positions. A made-up server meets all assumptions and finishes requests.",
+  "gaps": "Discharges nothing. Reviewed by a second agent and by no person. The evaluator of Rust is hand-written, and that it reads Rust correctly is tested and not proved. FromText is assumed: a filter call of the runner that came back gave what the text gives, and a filter is on if its text says so. That is why this is not a source claim. Sources, the selector and clients are free, and meets_passes, meets_no_new and from_sources still assume their parts on them. X's blender is not connected. The whole requests are for one made-up server. That Phoenix has already dropped served posts by default is by reading. Delivery to a client is not display on a device."
+ }
+]

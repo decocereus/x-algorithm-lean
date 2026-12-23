@@ -21,6 +21,8 @@
 4. Edits elsewhere on the path, which Lean does not read here, must show in compiled Rust. So the program goes through these
    places.
 5. A forged proof that an altered text parses to the published tree must fail when the kernel replays it.
+6. The `if let` of the theorem `patterns` in FollowingProof/Changed.lean must give in compiled Rust what the theorem lists. Where
+   Lean is stuck, Rust must take the first branch, so going on to `else` would be wrong.
 
 The theorems are not checked here. VerifyAll.py compiles every module, replays it through the kernel and reads its axioms.
 This script compiles the same definitions with their proofs left out, because it only runs them. Standard library
@@ -587,6 +589,40 @@ def driver(labels):
     return ServerPath.swap(head, "  | timeline (t : Timeline)\n", "  | timeline (t : Timeline)\n  | feed (i : FeedItem)\n  | page (p : Pagination)\n") + collected + DRIVER
 
 
+# --- Patterns -----------------------------------------------------------------------
+
+# The patterns of the theorem `patterns` in FollowingProof/Changed.lean and NetworkProof/Refused.lean: what each needs and the type of the value.
+PATTERNS = {
+    "Some(n)": ("", "Option<u64>"), "None": ("", "Option<u64>"), "Some(3)": ("", "Option<u64>"), "(Some(a), Some(b))": ("", "(Option<u64>, Option<u64>)"),
+    "LIMIT": ("const LIMIT: u64 = 3;", "u64"), "Some(LIMIT)": ("const LIMIT: u64 = 3;", "Option<u64>"), "(LIMIT, Some(b))": ("const LIMIT: u64 = 3;", "(u64, Option<u64>)"),
+    "Kind::FIRST": (ServerPath.UNREAD["Kind::FIRST"][0], "Kind"), "Some(Following)": (ServerPath.UNREAD["Following"][0], "Option<RequestType>"),
+}
+
+
+def patterns(path, program, tmp, env):
+    """Run each line of the theorem `patterns` of a Lean file in Rust. `program` gives the items and the call for a function, a type and a value."""
+    text = (ROOT / path).read_text()
+    before, after = re.search(r'\("(fn [^"]*)" \+\+ \w+ \+\+ "([^"]*)"\)', text).groups()
+    part = text[ServerPath.once(text, "theorem patterns :", path):].split(":= by decide")[0]
+    rows = re.findall(r'one "(.*?)" (\[.*?\]) =\s+(\[some .*?\])', part, re.S)
+    need(sorted(p for p, *_ in rows) == sorted(PATTERNS) and len(rows) == part.count('one "'), f"{path}: other patterns than here")
+    code, calls, want = ["#![allow(warnings)]"], [], []
+    for i, (pattern, values, answers) in enumerate(rows):
+        needs, ty = PATTERNS[pattern]
+        values, answers = ServerPath.rust_values(values), re.findall(r'some "(\w+)"', answers)
+        need(len(values) == len(answers), f"{path}, {pattern}: {len(values)} values and {len(answers)} answers")
+        for j, value in enumerate(values):
+            items, call = program(before + pattern + after, ty, value)
+            code.append(f"mod case{i}_{j} {{ {needs} {items} pub fn go() -> u64 {{ {call} }} }}")
+            calls.append(f'println!("{{}}", case{i}_{j}::go());')
+        want += ["1" if a == "stuck" else a for a in answers]
+    (tmp / "patterns.rs").write_text("\n".join([*code, "fn main() {", *calls, "}"]) + "\n")
+    Entry.run(["rustc", "--edition", "2021", "-o", "patterns", "patterns.rs"], tmp, env)
+    got = Entry.run([tmp / "patterns"], tmp, env).split()
+    need(got == want, f"{path}: Rust gives {got}, the theorem says {want}")
+    return len(got), part.count('"stuck"')
+
+
 # --- Comparison ---------------------------------------------------------------------
 
 class Scores(Entry.Cases):
@@ -745,6 +781,8 @@ def main():
         lib = tmp / "lean"
         lib.mkdir()
         env = {**os.environ, "LEAN_PATH": str(lib)}
+        count, unread = patterns("FollowingProof/Changed.lean", lambda fn, ty, v: (fn.replace("x: T", f"x: {ty}"), f"f({v})"), tmp, env)
+        print(f"ok    compiled Rust takes the listed branch of `if let` for {count} values. It takes the first one for the {unread} where Lean is stuck")
         built = [pool.submit(ServerPath.build_rust, tmp / "published", files, env, False, True)]
         for i, changes in enumerate(mutants.values()):
             new = dict(files)

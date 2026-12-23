@@ -254,6 +254,7 @@ theorem nonce_name (id : String) (n : Nat) : id ++ ("-" ++ (toString n ++ "")) =
   show _ = s!"{id}-{n}"
   glue
 
+set_option maxHeartbeats 400000 in
 /-- The round of a post, up to what its marshaller gives. -/
 theorem post_round (x : Entry.Post) (p : Int) (acts ins : List (V X)) (last : Option String) (id : String) (c : V X)
     (e : (if Entry.isModule .home x then run O.convoFile Src.marshalConversation else run O.postFile Src.marshalPost)

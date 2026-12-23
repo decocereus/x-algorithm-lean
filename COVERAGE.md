@@ -37,8 +37,11 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | How ranked candidates become posts and timeline entries | [TimelineOutput](TimelineOutput.lean), [OutputProof/](OutputProof) | Parsed and tested up to the input of the timeline encoder | [Order, identity and rounding](notes/TimelineOutput.md) |
 | How the in-network setting reaches Phoenix retrieval | [NetworkFlag](NetworkFlag.lean), [NetworkProof/](NetworkProof) | Parsed query updates, tested with supplied source responses | [Profile fallback, caching and retrieval](notes/NetworkFlag.md) |
 | Which query fields change when a lookup succeeds or fails | [QueryFields](QueryFields.lean), [FieldProof/](FieldProof) | Parsed field assignments and tests against Rust. Most lookup results are inputs to Lean. | [Field ownership and failures](notes/QueryFields.md) |
+| How served history affects repeat posts, reposts and replies | [ServedHistory](ServedHistory.lean), [HistoryProof/](HistoryProof) | Parsed history helpers and filter, tested with supplied histories | [History window, ID limit and exceptions](notes/ServedHistory.md) |
 | How Following calls the reverse chronological pipeline and builds pagination data | [FollowingPath](FollowingPath.lean), [FollowingProof/](FollowingProof) | Parsed and tested with supplied component behavior up to the timeline builder | [Order, scores and page boundaries](notes/FollowingPath.md) |
 | How Phoenix collects reply authors for selected posts | [ReplyContext](ReplyContext.lean), [ReplyProof/](ReplyProof) | Parsed and tested with supplied replies | [Account selection and shared data](notes/ReplyContext.md) |
+| How reply author IDs reach For You timeline entries | [SharedTimeline](SharedTimeline.lean), [SharedTimelineProof/](SharedTimelineProof) | Tested with the published reply and timeline code, assuming both components use the same reply data | [Reply IDs in the timeline](notes/SharedTimeline.md) |
+| How the three outer For You filters handle ads, notification posts and position changes | [OuterFilters](OuterFilters.lean), [OuterFilterProof/](OuterFilterProof) | Parsed and tested with sources and selector supplied as inputs | [Outer filter rules and limits](notes/OuterFilters.md) |
 | Order of calls, cutoff, finalization and dispatch | [StageRunner](StageRunner.lean), [StageProof/](StageProof) | Parsed, tested | [Runner contracts and limits](notes/StageRunner.md) |
 | Adding data to candidates, including missing and misordered answers | [Hydration](Hydration.lean), [HydrationProof/](HydrationProof) | Parsed, tested | [Length, identity and order](notes/Hydration.md) |
 | Running all four hydration stages inside the pipeline | [RunnerComposition](RunnerComposition.lean), [RunnerProof/](RunnerProof) | Parsed, tested | [Stage order, partial failures and cancellations](notes/RunnerComposition.md) |
@@ -57,6 +60,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Selection, ads and feed modules | [Delivery](Delivery.lean) | Model, tested | [Delivery](notes/Delivery.md) |
 | The parts above in one For You request | [RequestFlow](RequestFlow.lean), [FeedComposition](FeedComposition.lean) | Model, joins tested | [Request](notes/RequestFlow.md), [feed](notes/FeedComposition.md) |
 | Cache and served history across requests | [SideEffects](SideEffects.lean) | Model, tested | [Two requests](notes/SideEffects.md) |
+| How Phoenix writes and reuses cached candidates | [PostCache](PostCache.lean), [CacheProof/](CacheProof) | Parsed and tested with a model of Redis and assumptions about serialization | [Cache contents, expiry and examples](notes/PostCache.md) |
 | Choosing cached posts or fresh retrieval | [RetrievalRoutes](RetrievalRoutes.lean), [RouteProof/](RouteProof) | Parsed gates, modeled cache read, tested | [Route selection and limits](notes/RetrievalRoutes.md) |
 
 ### Source text and arithmetic
@@ -121,6 +125,8 @@ The [reply context feature](notes/ReplyContext.md) checks whether the viewer has
 
 The proof assumes both stages use the same reply data. Tests with the Rust runner checked that assumption. In a [Lean example](notes/ReplyContext.md#examples-that-the-kernel-runs), a cached post already carries reply IDs. Turning off the feature leaves those IDs in place. The example does not establish whether a client displays them.
 
+For a [fixed list of selected posts](notes/SharedTimeline.md), adding reply IDs can turn a standalone post into a conversation entry. The entry can gain reply author IDs and lose a topic or trend label. Its place in the list and sort index stay the same. This result concerns how the server formats the timeline. It cannot tell us whether replies affected the earlier selection of posts.
+
 ### Why a Following page can repeat
 
 Following decides whether a page is full before it filters the posts. It chooses the lowest positive post ID for pagination after filtering. In a [tested example](notes/FollowingPath.md#a-page-with-nothing-left), the source returns 101 posts and the filters remove all of them. The page counts as full but has no post ID to advance past. A request for older posts can then repeat the same boundary. The cursor result comes from a Lean model and comparisons with compiled Rust. The proof of the server path stops at the call to the timeline builder.
@@ -132,6 +138,22 @@ Under the [network flag proof's assumptions](notes/NetworkFlag.md#what-is-assume
 The [feed theorem](NetworkFlag.lean) traces each ordinary post ID in the returned feed to Thunder or the cache. It assumes that conversion preserves post IDs, later stages introduce no new post IDs and no other For You source supplies ordinary posts. Ads, video carousels and posts opened from notifications have separate item types.
 
 This does not establish that the viewer follows every author. Both cache calls pass the flag to the key function, but the release omits that function's implementation. The proof cannot determine whether flagged and unflagged requests use separate cache entries.
+
+### Can a post keep an old follow status?
+
+Yes, in the [two-request example](notes/PostCache.md#examples-that-the-kernel-runs). The viewer follows the author when Phoenix first labels the post. By the next request the viewer has unfollowed the author. Phoenix uses a cached list and skips the step that would have recomputed the label. The post still carries the old value. This does not establish that it appears on screen.
+
+The [visibility check](CacheProof/Level.lean) still runs on cached posts. In the example, the old label sends a post to the Home rules. A fresh lookup sends the same post to the Recommendations rules. The proof identifies which rules are requested. Whether they give different answers depends on the post and viewer.
+
+The cache requires at least 500 posts that are not reserved for the video carousel. The writer requests an expiry of 180 seconds from when the write lands. That timer starts after the follow list was read, so it cannot bound the age of the label by itself.
+
+### How long can a previously served post affect a reply?
+
+At the published defaults, a successful [history lookup](notes/ServedHistory.md) supplies records for one viewer, feed and platform. The filter uses up to 100 IDs, newest records first. A record exactly ten minutes old still qualifies. A newer record can push an older ID out before ten minutes pass. A stored ID records what the server logged alongside a response. It does not establish whether the item reached the viewer's device or whether the viewer read it.
+
+If a post's ID is in the list, the filter removes that post, its reposts and direct replies to it. Quoting the post alone does not trigger this check.
+
+A repost normally contributes two IDs in sequence, its own and the original's. In the [cutoff example](ServedHistory.lean), 99 IDs precede them. The repost takes slot 100. The original falls outside the list, so it can pass this filter along with its other reposts and direct replies, provided no other listed ID matches them.
 
 ### What a failed data lookup means
 
@@ -153,11 +175,15 @@ A plain hydrator ignores a response of the wrong length. If the length is correc
 - A post named by a push request skips the organic filters. It can also repeat as a carousel video, so "no repeats" holds for organic posts, not for the whole response.
 - The rule about posts beside ads covers organic posts and four of the blenders, including the published default. It does not cover an ad beside a pushed post or a carousel.
 
+### Can an organic post affect an ad from the same account?
+
+Yes. At the published defaults, [the same-author filter](notes/OuterFilters.md) removes the ad if the advertiser's positive account ID matches an organic post's author, the author of a reposted original or an account listed among the post's ancestors. A reply counts for this purpose only if the matching ancestor ID was loaded. The filter runs before selection, so it can remove the ad even if the organic post later misses the final cut.
+
 ### Positions
 
 `RequestFlow.Connected` keeps the position numbers that the blender wrote. X's served-post filter can move or drop items, and it then writes new numbers. That filter is off by default.
 
-`positions_do_not_connect` in [FeedComposition](FeedComposition.lean) gives an output that `Connected` excludes. `composed_connected` proves that positions are the only difference. Use `Composed` for a claim about positions. The timeline does not read them and is unaffected (`timeline_connected`).
+`positions_do_not_connect` in [FeedComposition](FeedComposition.lean) gives an output that `Connected` excludes. `composed_connected` proves that positions are the only difference. Use `Composed` for a claim about positions. The [timeline builder](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/util/urt/mod.rs#L77-L154) passes positions to the entry builders, then assigns final sort indexes from the order of the entries. Renumbering alone leaves that order unchanged.
 
 These numbers are an item's place in one response. They are not a measure of reach.
 

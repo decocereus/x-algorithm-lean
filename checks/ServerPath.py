@@ -17,6 +17,10 @@
    has. Lean runs `around` of ServerPath.lean, the server of `around_text`, with the same components. The query on
    entry, the response, the calls and the input of the side effects must agree. Edits of the server and of the runner
    must show in it.
+6. **Patterns.** `for_request` in ServerProof/Refused.lean must equal upstream, and the theorem about it must list what
+   compiled Rust returns for each `RequestType`. Compiled Rust also runs every function of `patterns_read` on every value
+   there and must give the listed answers. It takes the first arm for patterns of `patterns_refused` that the evaluator
+   leaves without a meaning, so going on to the next arm would be wrong.
 
 No proof is checked here. VerifyAll.py compiles every module, replays it through the kernel and reads its axioms. This
 script compiles the same definitions with their proofs left out, because it only runs them. Standard library only, plus
@@ -681,6 +685,103 @@ def driver(labels):
     return swap(head, "import Entry\n", "import ServerPath\n").replace("LABELS", str(labels)) + DRIVER.replace("NAMES", names)
 
 
+# --- Patterns ------------------------------------------------------------------------
+
+HISTORY = "home-mixer/clients/served_history_client.rs"
+# Patterns of `patterns_refused` for which Rust takes the first arm: what they need, the type and the value.
+UNREAD = {
+    "LIMIT": ("const LIMIT: u8 = 3;", "u8", "3"),
+    "params::LIMIT": ("mod params { pub const LIMIT: u8 = 3; }", "u8", "3"),
+    "Kind::FIRST": ("#[derive(PartialEq, Eq)] struct Kind(u8); impl Kind { const FIRST: Kind = Kind(0); const DEFAULT: Kind = Kind(0); }", "Kind", "Kind::DEFAULT"),
+    "Following": ("enum RequestType { ForYou, Following } use RequestType::*;", "RequestType", "RequestType::Following"),
+    "Alias::Following": ("enum RequestType { ForYou, Following } use RequestType as Alias;", "RequestType", "RequestType::Following"),
+    "[a, b]": ("", "&[u8]", "&[1, 2]"),
+    "Some(LIMIT)": ("const LIMIT: u8 = 3;", "Option<u8>", "Some(3)"),
+    "(true, LIMIT)": ("const LIMIT: u8 = 3;", "(bool, u8)", "(true, 3)"),
+    "LIMIT | 3": ("const LIMIT: u8 = 3;", "u8", "3"),
+}
+
+
+def rust_values(text):
+    """A Lean list of values of `V` as Rust expressions."""
+    toks = re.findall(r'"[^"]*"|\.?\w+|-|[()\[\],]', text)
+
+    def many(close):
+        out = []
+        while toks[0] != close:
+            out.append(one())
+            if toks[0] == ",":
+                toks.pop(0)
+        toks.pop(0)
+        return out
+
+    def one():
+        t = toks.pop(0)
+        if t == "[":
+            return many("]")
+        if t == "(":
+            inside = many(")")
+            return inside[0] if len(inside) == 1 else tuple(inside)
+        if t == "-":
+            return "-" + one()
+        if t in (".bool", ".nat", ".int", ".str"):
+            return one()
+        if t == ".tag":
+            return one().strip('"')
+        if t == ".none":
+            return "None"
+        if t in (".some", ".ok", ".err"):
+            return f"{t[1:].capitalize()}({one()})"
+        if t == ".con":
+            return f"{one().strip(chr(34))}({one()})"
+        if t == ".tup":
+            return f"({', '.join(one())})"
+        if t == ".struct":
+            name = one().strip('"')
+            return f"{name} {{ {', '.join(f'{f.strip(chr(34))}: {v}' for f, v in one())} }}"
+        need(re.fullmatch(r'\d+|true|false|"[^"]*"', t), f"Refused.lean: no Rust for {t}")
+        return t
+
+    return one()
+
+
+def patterns(up, tmp, env):
+    """Step 6. The kernel checks what the evaluator gives. This compares the same tables with compiled Rust."""
+    text = (ROOT / "ServerProof/Refused.lean").read_text()
+    part = lambda name: text[once(text, f"theorem {name} ", "Refused"):].split("\n/-- ")[0]
+    history, query = ((up / f).read_text() for f in (HISTORY, QUERY))
+    source = grab(history, "    pub fn for_request(", HISTORY)
+    need(re.search(r'def forRequest : String := "(.*?)"\n', text, re.S).group(1) == source, "forRequest is not upstream's text")
+    names = lambda t, start, where: re.findall(r"^    ([A-Z]\w+),", grab(t, start, where), re.M)
+    kinds, lines = names(query, "pub enum RequestType {", QUERY), names(history, "pub enum TimelineType {", HISTORY)
+    listed = {}
+    for left, right in re.findall(r'^    ((?:\| \.\w+ ?)+)=> "TimelineType::(\w+)"', part("for_request"), re.M):
+        listed |= {k[0].upper() + k[1:]: right for k in re.findall(r"\.(\w+)", left)}
+    need(set(listed) == set(kinds), f"for_request does not list {kinds}")
+    rows = re.findall(r'one "((?:[^"\\]|\\.)*)"\s+(\[.*?\]) =\s+(\[some .*?\])', part("patterns_read"), re.S)
+    need(len(rows) == part("patterns_read").count("one \"") == 11, "patterns_read has another form")
+    refused = part("patterns_refused")
+    code = ["#![allow(warnings)]", f"#[derive(Clone, Copy)] enum RequestType {{ {', '.join(kinds)} }}", f"#[derive(Debug)] enum TimelineType {{ {', '.join(lines)} }}",
+            f"impl TimelineType {{\n{source}\n}}", "enum Kind { Ab, Cd, Ef(u8), low, with(u8) }", "struct Point { a: u8, b: u8 }"]
+    calls, want = [f'println!("{{:?}}", TimelineType::for_request(RequestType::{k}));' for k in kinds], [listed[k] for k in kinds]
+    for i, (fn, values, answers) in enumerate(rows):
+        code.append(f"mod row{i} {{ use super::*; pub {fn.replace(chr(92) + chr(34), chr(34))} }}")
+        values, answers = rust_values(values), re.findall(r'some "(\d+)"', answers)
+        need(len(values) == len(answers), f"patterns_read, row {i}: {len(values)} values and {len(answers)} answers")
+        calls += [f'println!("{{}}", row{i}::f({v}));' for v in values]
+        want += answers
+    for i, (pat, (needs, ty, value)) in enumerate(UNREAD.items()):
+        need(re.search(rf'one "{re.escape(pat)}" .* = some "stuck"', refused), f"patterns_refused does not list {pat}")
+        code.append(f"mod unread{i} {{ {needs} fn f(x: {ty}) -> u8 {{ match x {{ {pat} => 1, _ => 2 }} }} pub fn go() -> u8 {{ f({value}) }} }}")
+        calls.append(f'println!("{{}}", unread{i}::go());')
+        want.append("1")
+    (tmp / "patterns.rs").write_text("\n".join([*code, "fn main() {", *calls, "}"]) + "\n")
+    Entry.run(["rustc", "--edition", "2021", "-o", "patterns", "patterns.rs"], tmp, env)
+    got = Entry.run([tmp / "patterns"], tmp, env).split()
+    need(got == want, f"patterns: Rust gives {got}, Refused.lean says {want}")
+    return len(want)
+
+
 # --- Comparison ---------------------------------------------------------------------
 
 def requests(labels):
@@ -774,6 +875,7 @@ def main():
         os.environ["LEAN_NUM_THREADS"] = "1"
         env = {**os.environ, "LEAN_PATH": str(lib)}
         RunnerComposition.TOP = "ServerPath"
+        read = patterns(up, tmp, env)
         with ThreadPoolExecutor(WORKERS) as pool:
             pinned = pool.submit(build_rust, tmp / "pinned", files, env, True)
             built = [pool.submit(build_rust, tmp / f"edit{i}", changed, env, False) for i, (changed, _) in enumerate(mutants)]
@@ -833,7 +935,8 @@ def main():
     print(f"{len(ITEMS)} items equal upstream. The parsed text and compiled Rust agree on {CASES} requests to the four For You methods, "
           f"and on {EDIT_CASES} requests for each of {len(EDITS)} edits, which change {min(changes)} to {max(changes)} answers.\n"
           f"With X's runner behind the server, they agree on {JOINED_CASES} requests. Of {EDIT_CASES} requests, "
-          f"{len(JOINED_EDITS)} edits of server or runner change {', '.join(map(str, joined_changes))}. Lean follows the {len(followed)} of the server.")
+          f"{len(JOINED_EDITS)} edits of server or runner change {', '.join(map(str, joined_changes))}. Lean follows the {len(followed)} of the server.\n"
+          f"Compiled Rust gives the {read} answers for patterns that Refused.lean lists.")
 
 
 if __name__ == "__main__":

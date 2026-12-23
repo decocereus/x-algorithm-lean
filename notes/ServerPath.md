@@ -33,7 +33,9 @@ All are in namespace `ServerProof`.
 | `Example.whole_request` | The kernel runs one request from the message to the response, with the parsed runner. |
 | `Example.test_users_get_nothing`, `opt_out_by_time`, `trace_blocks` | The findings below, as runs of the text. |
 | `Example.edits_show`, `card_edit`, `limit_matters` | Edited copies of the text give something else. |
-| `Refused.parser_refuses`, `evaluator_refuses` | Rust close to the fragment has no tree or no meaning, so no theorem speaks of it. |
+| `Refused.parser_refuses`, `evaluator_refuses`, `patterns_refused` | Rust close to the fragment has no tree or no meaning, so no theorem speaks of it. |
+| `Refused.for_request`, `patterns_read` | `TimelineType::for_request` of the release, for all five request types, and what other patterns give. |
+| `Refused.fails_sound`, `arm_unread`, `if_let_unread` | An arm is left out only if the value certainly fails its pattern. Otherwise the run is `stuck`. |
 
 ## What we found
 
@@ -56,6 +58,17 @@ All are in namespace `ServerProof`.
 | `Edited.lean`, `Example.lean`, `Refused.lean` | Altered copies, a server that the kernel can run, and what is refused. |
 
 A service may answer with anything, after any time, never, or with a panic. Its answer may depend on everything that happened in the request before.
+
+## Patterns
+
+Until 2026-12-23, `matchPat` had one answer, `none`, for "does not match" and for "this file cannot read the pattern". A `match` then went on to `_`. `TimelineType::for_request` has the arms `RequestType::RankedFollowing`, `RequestType::Following` and `_`, and the evaluator gave `Home` for all of them. Compiled Rust gives `RankedFollowing` and `HomeLatest` for the first two. Literals as patterns had the same fault, and `E::a` with a small letter was read as a variable, which matches everything.
+
+`matchPat` can now also be asked whether a value certainly fails a pattern (`.some .fails`). `match` and `if let` go on only then. Otherwise they are `stuck`.
+
+- **Compared:** `None`, `Some`, `Ok`, `Err`, variants without data or with one payload, Booleans, unsigned literals, strings, tuples, structs with all fields, `|`, and these inside each other.
+- **`stuck`:** constants, variants under an imported name, an alias or `Self` where the value has the full name, slices, variants with several payloads that could match, tuples and structs matched through `&mut`, and values that only other code can read. A path alone does not say whether it names a constant or a variant, so this file goes by the usual spelling: a name without a lower case letter may be a constant. That is a convention of this parser and evaluator, not a rule of Rust, which only warns about other spellings. So a variant such as `Kind::A` is `stuck` unless the value is that variant. A constant with a lower case letter in its name would be taken for a variant. A lone name with a small first letter is read as a variable.
+- **No earlier theorem was wrong by this.** The 28 items here use `Some`, `Ok`, `Err` and `Item::Post` in a `match` or `if let`. All modules on this evaluator compile again without a change to their text.
+- **The other evaluators that had this fault.** The `if let` of `FollowingProof/Semantics.lean` and `NetworkProof/Update.lean` now asks `.fails` too. `OutputProof/Semantics.lean` has a matcher of its own, which now has three answers: a match, a certain mismatch, and neither. See the notes on [Following](FollowingPath.md#the-check), [the network flag](NetworkFlag.md#the-check) and [timelines](TimelineOutput.md#patterns).
 
 ## What is assumed
 
@@ -85,6 +98,8 @@ A service may answer with anything, after any time, never, or with a panic. Its 
 4. The same for 27 edits, 600 requests each. Every edit changes answers of compiled Rust, and Lean follows it.
 5. **The server with the real runner.** All ten files of X's candidate-pipeline crate are compiled behind the same server, so `execute_stages` is upstream's. Only the path of `crate` changes, and the futures of `async_trait` are boxed without `Send`. The For You pipeline has made-up query hydrators, sources, filters, selector, late filter and side effect. It has no other kinds, like the published one. Lean runs `around`, the server for which `around_text` proves `OnText`. On 2,000 requests the query on entry, the response, the calls and the input of the side effects agree. The side effects run only after the response is there.
 6. Nine edits of the joined program each change answers of compiled Rust. Lean follows the three in the server. The six in the runner are: no query hydration, no dependent hydration, no late filter, no cut to the result size, no record of the cut items, and no side effects.
+
+7. **Patterns.** `for_request` in `Refused.lean` equals upstream. Compiled Rust returns what the theorem lists for each `RequestType`, and what `patterns_read` lists for each of its values. For nine of the patterns that are `stuck`, Rust takes the first arm, so going on to `_` would be wrong.
 
 `execute` and `current_time_ms` have no edit, since For You does not call the first and the time is not printed.
 

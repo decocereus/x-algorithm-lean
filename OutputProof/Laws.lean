@@ -22,7 +22,8 @@ variable {X α β : Type}
 /-! `simp` runs a program from the front: what comes later stays closed until its input is known. -/
 
 @[congr] theorem bind_front {a b : Res X α} (h : a = b) (f : α → Env X → Res X β) : a.bind f = b.bind f := by rw [h]
-@[congr] theorem on_front {a b : Option (Env X)} (h : a = b) (yes : Env X → β) (no : β) : onMatch a yes no = onMatch b yes no := by rw [h]
+@[congr] theorem on_front {a b : Option (Option (Env X))} (h : a = b) (yes : Env X → Res X (V X)) (no : Res X (V X)) :
+    onMatch a yes no = onMatch b yes no := by rw [h]
 @[congr] theorem each_front {f : V X → Env X → Res X (V X)} {vs ws : List (V X)} {e e' : Env X} (h : vs = ws) (h' : e = e') :
     each f vs e = each f ws e' := by rw [h, h']
 @[congr] theorem eachSome_front {f : V X → Env X → Res X (V X)} {vs ws : List (V X)} {e e' : Env X} (h : vs = ws) (h' : e = e') :
@@ -72,14 +73,14 @@ theorem opt_filter_back (o : Option α) (g : α → V X) (p : α → Bool) :
 
 /-! `if let`, `match` and `?` on an optional value -/
 
-theorem on_some (yes : Env X → β) (no : β) (b : Env X) : onMatch (.some b) yes no = yes b := rfl
-theorem on_none (yes : Env X → β) (no : β) : onMatch .none yes no = no := rfl
-theorem on_ite (c : Prop) [Decidable c] (b : Env X) (yes : Env X → β) (no : β) :
-    onMatch (if c then .some b else .none) yes no = if c then yes b else no := by split <;> rfl
-theorem on_opt (p : Rs) (f : α → V X) (o : Option α) (yes : Env X → β) (no : β) :
+theorem on_some (yes : Env X → Res X (V X)) (no : Res X (V X)) (b : Env X) : onMatch (.some (.some b)) yes no = yes b := rfl
+theorem on_none (yes : Env X → Res X (V X)) (no : Res X (V X)) : onMatch (.some .none) yes no = no := rfl
+theorem on_ite (c : Prop) [Decidable c] (b : Env X) (yes : Env X → Res X (V X)) (no : Res X (V X)) :
+    onMatch (.some (if c then .some b else .none)) yes no = if c then yes b else no := by split <;> rfl
+theorem on_opt (p : Rs) (f : α → V X) (o : Option α) (yes : Env X → Res X (V X)) (no : Res X (V X)) :
     onMatch (matchPat (.call (.path "Some") (.cons p .nil)) (optV f o)) yes no = o.elim no fun a => onMatch (matchPat p (f a)) yes no := by
   cases o <;> rfl
-theorem on_opt_none (f : α → V X) (o : Option α) (yes : Env X → β) (no : β) :
+theorem on_opt_none (f : α → V X) (o : Option α) (yes : Env X → Res X (V X)) (no : Res X (V X)) :
     onMatch (matchPat (.path "None") (optV f o)) yes no = o.elim (yes []) fun _ => no := by cases o <;> rfl
 theorem attempt_opt (f : α → V X) (o : Option α) (env : Env X) :
     attempt (optV f o) env = o.elim (.ret .none env) fun a => .ok (f a) env := by cases o <;> rfl
@@ -247,11 +248,18 @@ theorem seq_split (W : World X) (deep : Rs → Env X → Res X (V X)) (n : Nat) 
         exact ih r _ len more (by omega)
     | _ => exact absurd rfl len
 
+open Lean Meta in
+/-- `different` on two names. Its value is computed, and the kernel checks it. -/
+dsimproc_decl different_eq (different _ _) := fun e => do
+  let_expr different p t := e | return .continue
+  let (.lit (.strVal p), .lit (.strVal t)) := (p, t) | return .continue
+  return .done (toExpr (different p t))
+
 /-- Unfold the evaluator on concrete syntax. A step whose start is known goes on (`↓`) before `simp` looks at what comes later: a
 congruence law that finds nothing to do would let it in. -/
 macro "steps" "[" ls:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
   simp (decide := true) (implicitDefEqProofs := false) (maxSteps := 10000000) only [↓reduceIte, ↓ok_bind, ↓ret_bind, ↓panic_bind, ↓stuck_bind, ↓on_some, ↓on_none, run_fn, params, evalN, eval, seq, args, inits, arms, text, lookup, replace, leave, matchPat,
-    fieldOf_struct, withField_struct, alias, lib, change, changes, takesFn, map_list, map_none, map_some, map_opt, filter_list, filter_opt, filterMap_list, andThen_opt, orElse_opt,
+    fieldOf_struct, withField_struct, alias, different_eq, Option.join_some, lib, change, changes, takesFn, map_list, map_none, map_some, map_opt, filter_list, filter_opt, filterMap_list, andThen_opt, orElse_opt,
     then_bool, mapErr_ok, mapErr_err, elim_or, elim_or_env, opt_ok, opt_back, opt_filter_back, ite_ok, bindParams, isSome_none, isSome_some, isSome_opt, chained_list, chained_opt, optV_id_map, same_nat, same_int, greater_nat, decide_eq_true_eq, ite_bool,
     on_some, on_none, on_ite, on_opt, on_opt_none, attempt_opt, attempt_none, attempt_some, attempt_ok, attempt_err, opt_twice, opt_str, id_eq, opt_float, opt_ret_bind, opt_ret_close, opt_ret_drop, construct, func, found, named, castTo, defaultOf, display_str, display_nat, display_int,
     ok_bind, ret_bind, panic_bind, stuck_bind, ok_close, ret_close, ok_drop, ret_drop, ok_res, panic_res, orStuck_some,

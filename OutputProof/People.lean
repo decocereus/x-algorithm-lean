@@ -58,8 +58,8 @@ theorem people_makes (r : Persons X) (sort page : Int) (app : Int) :
   goes [people_call, people_const, people_checks, Persons.v]
   generalize made : each _ (r.persons.map Person.v) _ = items
   obtain ⟨items, rfl, plain⟩ := each_exists' (P := Plain) made fun p _ => by
-    goes [people_call, people_const, people_checks, Person.v]
-    exact ⟨_, rfl, _, rfl, rfl, rfl⟩
+    cases h : p.contextType <;> goes [people_call, people_const, people_checks, Person.v, Context.v, h] <;>
+      exact ⟨_, rfl, _, rfl, rfl, rfl⟩
   clear made
   rcases h : r.persons with _ | ⟨p, ps⟩ <;>
     goes [people_call, people_const, people_checks, List.map_nil, List.map_cons, List.head?_nil, List.head?_cons, Person.v] <;>

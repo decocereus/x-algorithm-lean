@@ -1,0 +1,173 @@
+[
+ {
+  "id": "served-recent-ids",
+  "level": "source",
+  "check": "checks/ServedHistory.py",
+  "theorems": [
+   "ServedHistory.recently_served",
+   "ServedHistory.listed",
+   "ServedHistory.shown_ids",
+   "ServedHistory.models_right",
+   "ServedHistory.window",
+   "ServedHistory.edited_window"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "recently_served_ids"
+   ]
+  },
+  "says": "For every history, time, u32 window and limit, the published text of recently_served_ids gives the IDs of the responses that are at most the window old, both ends included, newest first and stable at equal times, cut at the limit. It panics exactly if the start of the window is not an i64. An item gives its post ID and, for a repost, the original's ID. Responses without a time and items of the video carousel give nothing. Duplicates and both IDs of a repost take places under the limit. The model recentIds in FieldProof/Served.lean computes the same.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The Lean meaning of Rust is written by hand, and so are the iterator methods that Bridge.eval lacks (flatten, flat_map, max, sort_by_key, sort_unstable, count): they are tested with rustc, not proved. HistoryProof.link turns three kinds of node into calls of linked functions before a run: Reverse(x) and other tuple constructors, .await and as f64. Integer overflow is a panic here. A build without overflow checks wraps instead, which needs a time about 292 million years away. The numbers of EntityIdType are not in the release, so its constants are compared by name. ItemIds and the other Thrift types are taken with the fields that the text reads."
+ },
+ {
+  "id": "served-module-eligible",
+  "level": "source",
+  "check": "checks/ServedHistory.py",
+  "theorems": [
+   "ServedHistory.module_eligible",
+   "ServedHistory.models_right"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "is_module_eligible"
+   ]
+  },
+  "says": "For every history, the published text of is_module_eligible says yes exactly if no dated response in the history holds that kind of entry, or the newest one that does is at least the interval old. It panics exactly if that age is not an i64. The model eligible in FieldProof/Served.lean computes the same when it does not panic.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The Lean meaning of Rust is written by hand, and so are the iterator methods that Bridge.eval lacks (flatten, flat_map, max, sort_by_key, sort_unstable, count): they are tested with rustc, not proved. HistoryProof.link turns three kinds of node into calls of linked functions before a run: Reverse(x) and other tuple constructors, .await and as f64. Integer overflow is a panic here. A build without overflow checks wraps instead, which needs a time about 292 million years away. That a module may be shown does not mean that it is shown. The lookup passes only the history of this platform: FieldProof.served_runs proves it for the text of hydrate, and the check tests it."
+ },
+ {
+  "id": "served-other-platforms",
+  "level": "source",
+  "check": "checks/ServedHistory.py",
+  "theorems": [
+   "ServedHistory.other_platforms",
+   "ServedHistory.platform_apps",
+   "ServedHistory.elsewhere_text",
+   "ServedHistory.failure_is_silent",
+   "ServedHistory.platforms"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "other_platform_recent",
+    "ANDROID_APP_ID",
+    "IPHONE_APP_ID",
+    "RWEB_APP_ID",
+    "CROSS_PLATFORM_APP_IDS"
+   ]
+  },
+  "says": "For every answer of the scans, the published text of other_platform_recent gives nothing if EnableCrossPlatformServedIds is false, without a scan. If it is true, it gives the histories of the three listed apps whose platform is another one, in the order of the list. A scan that fails gives the same as an empty history.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The Lean meaning of Rust is written by hand, and so are the iterator methods that Bridge.eval lacks (flatten, flat_map, max, sort_by_key, sort_unstable, count): they are tested with rustc, not proved. HistoryProof.link turns three kinds of node into calls of linked functions before a run: Reverse(x) and other tuple constructors, .await and as f64. Integer overflow is a panic here. A build without overflow checks wraps instead, which needs a time about 292 million years away. join_all and await are taken to give the answers in order: a scan that panics or never ends is not covered, and the check has a join_all of its own. app_id_to_served_history_id is not in the release and is an arbitrary function. So it is not known which devices share a platform. If two of the three apps had one platform it would be read twice. The number of failures goes to a metric, which the check tests and the theorem does not state. Whether the database includes the record exactly at the start of the window is not in the release: the check runs both."
+ },
+ {
+  "id": "served-history-decides",
+  "level": "source",
+  "check": "checks/ServedHistory.py",
+  "theorems": [
+   "ServedHistory.history_decides",
+   "ServedHistory.history_applies",
+   "ServedHistory.blocked_iff",
+   "ServedHistory.relatives"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "hydrate",
+    "recently_served_ids"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/util/candidates_util.rs": [
+    "related_post_ids_iter"
+   ]
+  },
+  "says": "For You and Ranked Following, for every raw history of each platform, every query with a time in range and every list of posts: if the lookup answers, the filter for served posts drops a post exactly if the post, its original or its direct parent is in the list that recently_served_ids computes from that history. If the lookup for this platform fails, the list that the client sent decides instead. recently_served_ids is no longer an input, as it is in QueryFields.served_decides. The assumptions can hold together.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The Lean meaning of Rust is written by hand, and so are the iterator methods that Bridge.eval lacks (flatten, flat_map, max, sort_by_key, sort_unstable, count): they are tested with rustc, not proved. HistoryProof.link turns three kinds of node into calls of linked functions before a run: Reverse(x) and other tuple constructors, .await and as f64. Before hydrate runs, FieldProof.starCalls also rewrites its products to calls. Assumes, as QueryFields.served_decides does, that the enable conditions have their published defaults, that update of every query hydrator does what its text does (Follows), and that the hydrator returns what the run of its text gives (Says). The time minus the window must be an i64. The answer of other_platform_recent is supplied as the list that elsewhere_text proves for its text. The two texts do not run as one. The raw history is what the client returned: how the database stores, finds or expires it is not proved. One filter only: a kept post can still be dropped, ranked low or never be found, and a stored ID does not mean delivered or seen."
+ },
+ {
+  "id": "served-store-then-filter",
+  "level": "source",
+  "check": "checks/ServedHistory.py",
+  "theorems": [
+   "ServedHistory.after_serving",
+   "ServedHistory.stored_order"
+  ],
+  "sources": {
+   "home-mixer/side_effects/update_served_history_side_effect.rs": [
+    "build_post_entries",
+    "build_tweet_entry",
+    "nonzero"
+   ]
+  },
+  "says": "For every post with u64 IDs: from what the published build_post_entries stores about it, the lookup later lists the post, the IDs in its ancestors and, for a repost, the original, and nothing else about it. The order is fixed: the post, or its ancestors and it by number, each followed by the original of a repost. So a repost without ancestors takes two places and a reply one more than it has ancestors. If that is the only response in the history, it is in the window and it does not exceed the limit, the rule of the filter drops a candidate exactly if it, its original or its direct parent is one of these. After the window it does not. IDs from 2^63 survive the way through i64.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The Lean meaning of Rust is written by hand, and so are the iterator methods that Bridge.eval lacks (flatten, flat_map, max, sort_by_key, sort_unstable, count): they are tested with rustc, not proved. HistoryProof.link turns three kinds of node into calls of linked functions before a run: Reverse(x) and other tuple constructors, .await and as f64. Assumes that the storage returns what was stored, with the time of the request. The Thrift encoding, the key, the timeout of 300 ms, the scan limit of 100 responses, the deletion after 50 responses, any expiry in the database and records that cannot be read are not in the theorem. The check runs upstream's side effects and client on a sorted map in memory. The side effect runs only if is_prod() is true, and beside the response, so the next request can come first. ancestors is what the post carries: for posts in For You and Ranked Following the release fills it with the parent and the root, not with every post of a thread. The entries of ads, pushed posts, carousels, prompts, surveys and Who to Follow are covered by the check only."
+ },
+ {
+  "id": "served-limit-splits",
+  "level": "source",
+  "check": "checks/ServedHistory.py",
+  "theorems": [
+   "ServedHistory.repost_split",
+   "ServedHistory.stored_order",
+   "ServedHistory.cut",
+   "ServedHistory.cut_in_feed",
+   "ServedHistory.long_page",
+   "ServedHistory.reposts_fill"
+  ],
+  "sources": {
+   "home-mixer/query_hydrators/served_history_query_hydrator.rs": [
+    "recently_served_ids"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/util/candidates_util.rs": [
+    "related_post_ids_iter"
+   ],
+   "home-mixer/side_effects/update_served_history_side_effect.rs": [
+    "build_post_entries",
+    "build_tweet_entry",
+    "nonzero"
+   ]
+  },
+  "says": "The limit counts IDs and can part a repost from its original. For every history: if the repost's own ID takes the last place, the repost is dropped, and its original, its other reposts and direct replies to the original are not, unless a listed ID blocks them otherwise. If two places are left, all of these are dropped. If none is left, the repost blocks nothing. With the published settings this is 99, 98 and 100 newer IDs. The case of 99 is run through both pipelines to the parsed filter. One response with 35 replies, each stored with two ancestors, has 105 IDs, so the last two replies are not listed in the next request.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The Lean meaning of Rust is written by hand, and so are the iterator methods that Bridge.eval lacks (flatten, flat_map, max, sort_by_key, sort_unstable, count): they are tested with rustc, not proved. HistoryProof.link turns three kinds of node into calls of linked functions before a run: Reverse(x) and other tuple constructors, .await and as f64. repost_split and long_page are about recentList, which recently_served proves for the text. cut_in_feed uses stand-ins for the components, with made-up posts. Its lookup gives the answer that FieldProof.served_runs proves for hydrate, so its statement does not name that text. It uses and the assumptions of served-history-decides. How often a session reaches 100 IDs in ten minutes is not known. That a post is not dropped here does not mean that it is shown again: filters for seen posts, retrieval and ranking are not covered. The check runs the three cases and the long page on compiled Rust."
+ },
+ {
+  "id": "served-settings",
+  "level": "differential",
+  "check": "checks/ServedHistory.py",
+  "theorems": [
+   "ServedHistory.published_settings"
+  ],
+  "sources": {
+   "home-mixer/params/param.rs": [
+    "ExcludeServedTweetIdsDuration",
+    "ExcludeServedTweetIdsNumber",
+    "EnableCrossPlatformServedIds",
+    "EnableUrtMigrationComponents",
+    "EnableServedFilterAllRequests",
+    "WhoToFollowFatigueHours",
+    "FeedSurveyFatigueMinutes",
+    "VideoCarouselFatigueMinutes"
+   ]
+  },
+  "says": "The defaults in the release: a window of 10 minutes, a limit of 100 IDs, other platforms off, the lookup on, the filter on for all requests, 30 hours, 1,440 minutes and 60 minutes for the three modules.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. What X runs with is not in the release, and neither are Params and the macro param!. So the level stays below source: the theorem reads the declared value, and that get returns it is assumed, as in Activation."
+ },
+ {
+  "id": "served-feeds",
+  "level": "source",
+  "check": "checks/ServedHistory.py",
+  "theorems": [
+   "ServedHistory.feeds_apart",
+   "ServedHistory.edited_feeds"
+  ],
+  "sources": {
+   "home-mixer/clients/served_history_client.rs": [
+    "for_request"
+   ]
+  },
+  "says": "Ranked Following and Following each have their own history, and all other request types share that of For You. The parsed match runs as it is, for each of the five variants.",
+  "gaps": "An independent sub-agent reviewed this and added theorems and tests of its own, which nobody else has reviewed. No person has reviewed it. Discharges nothing. The meaning of a match on variants without data is HistoryProof.feedText, about twenty lines by hand. The check compares it with rustc on all five variants, for the published text and for two edited ones, and compares the lists of variants with upstream. That the history is separate per viewer, feed and platform follows from the key in timeline_pkey, which the check runs and no theorem states."
+ }
+]
