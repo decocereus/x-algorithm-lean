@@ -1,0 +1,123 @@
+name: Lean verification trial
+on:
+  push:
+    branches: [ci/lean-verification]
+    paths: ['.github/workflows/verify.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.task }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [Evidence, BlenderPath, Integrated]
+    env:
+      LEAN_NUM_THREADS: '2'
+      PYTHON_CPU_COUNT: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f423b6fb1d68ae3ecf1c0a0b96af0ea5ed86fbd4
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = 70395fcbca74896544ec62e9ea6c28d6eae0ae58
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 994
+          echo "6d43c1dc70a661dcfcbe7c5dc991f30bec9256b3fed3210856f58e67bfdac314  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          git rev-parse HEAD
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Check claim rules
+        if: matrix.task == 'Evidence'
+        run: python3 -B Inventory/test_source_evidence.py
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/lean-4.37.1-linux/bin:$PATH"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch X source and verify its Git tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          tmp = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+          root = v.download(tmp)
+          v.require_tree(root)
+          print(v.inventory.COMMIT, v.inventory.TREE)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print(f'UPSTREAM={root}', file=f)
+          PY
+      - name: Evidence fixtures and worker limits
+        if: matrix.task == 'Evidence'
+        run: |
+          python3 -B Inventory/test_worker_count.py "$UPSTREAM"
+          python3 -B Inventory/test_source_evidence.py --lean --source "$UPSTREAM"
+      - name: Isolated BlenderPath comparison
+        if: matrix.task == 'BlenderPath'
+        run: /usr/bin/time -v python3 -B checks/BlenderPath.py "$UPSTREAM"
+      - name: Full build, kernel replay and source comparisons
+        if: matrix.task == 'Integrated'
+        run: /usr/bin/time -v python3 -B VerifyAll.py --source "$UPSTREAM" --jobs 1 --check-jobs 1 --timeout 7200 --json "$RUNNER_TEMP/report.json"
+      - name: Report verification scope
+        if: always() && matrix.task == 'Integrated'
+        shell: bash
+        run: |
+          python3 -B - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          p = Path(os.environ['RUNNER_TEMP']) / 'report.json'
+          if not p.is_file():
+              raise SystemExit('No integrated report. Check preceding steps.')
+          r = json.loads(p.read_bytes())
+          lines = [
+              '### Frozen snapshot f423b6f',
+              f"- {len(r['lean'])} Lean modules, {sum(v['stated']['written'] for v in r['lean'].values())} written theorems",
+              f"- {len(r['checks'])} comparisons, {len(r['problems'])} problems",
+              f"- {len(r['closed_obligations'])} closed and {len(r['open_obligations'])} open targets",
+              f"- Report SHA-256: `{hashlib.sha256(p.read_bytes()).hexdigest()}`",
+              'Passing these checks does not establish full verification of the algorithm.'
+          ]
+          print(*lines, sep='\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              print(*lines, sep='\n', file=f)
+          for name, item in r['checks'].items():
+              if not item['ok']:
+                  print(name, item['output'][-3000:])
+          if r['problems'] or r['stale_modules'] or r['changed_during_run']:
+              raise SystemExit(1)
+          PY
