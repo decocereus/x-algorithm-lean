@@ -67,6 +67,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | When local scoring and the ranker's value model disagree | [LocalValue](LocalValue.lean), [LocalValueProof/](LocalValueProof) | Parsed local scorer and unconfigured score path. Comparison tested against Rust with supplied predictions and request data | [Score comparisons and assumptions](notes/LocalValue.md) |
 | DPP, dedup, debias and cold start | [Reranking](Reranking.lean) | Model, tested | [Reranking](notes/Reranking.md) |
 | Which posts lose their score when content overlaps | [RankContentDedup](RankContentDedup.lean), [ContentProof/](ContentProof) | Tested against compiled Rust on 362 synthetic requests. Covers the scores immediately after this step. | [Duplicate-content examples and limits](notes/RankContentDedup.md) |
+| What the ranker returns after checking for duplicates | [ContentReply](ContentReply.lean), [ContentReplyProof/](ContentReplyProof) | Lean and Rust agreed on the IDs, scores and heads in all 196 synthetic messages. The main theorem applies to 160 of them. | [Returned scores and assumptions](notes/ContentReply.md) |
 | Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
 | Which of the five Phoenix scorers run and how their results reach the top-50 selector | [FiveScorers](FiveScorers.lean), [FiveProof/](FiveProof) | Parsed scoring loop, enable checks and selector with supplied predictions, ranking replies and switches. The selection guarantee excludes NaN scores. | [Scoring through selection](notes/FiveScorers.md) |
 | From the first 50 places to the 35-post limit | [LateSelection](LateSelection.lean), [LateSelectionProof/](LateSelectionProof) | Lean and compiled Rust matched on 131 requests using the published code. Checks on 25 deliberate edits also passed. | [Late filters and unfilled places](notes/LateSelection.md) |
@@ -162,6 +163,12 @@ Yes, when the ranker has a configuration, content deduplication is enabled and t
 Only posts that keep their score can block another post. Suppose A uses media ID 701, B uses 701 and 702, and C uses 702. If A scores 9, B scores 5 and C scores 3, A blocks B. Since B adds no IDs, C keeps its score. If B has the highest score, it blocks both A and C.
 
 Config sync is off under the published startup defaults. The [comparison with Rust](https://github.com/decocereus/x-algorithm-lean/actions/runs/51442870817) checks this scoring step with supplied inputs. It cannot tell us how often X enables the rule or which posts a viewer sees.
+
+### Can a post keep its weighted score and still get a zero?
+
+Yes. In [a test with two posts quoting the same original](notes/ContentReply.md#small-messages), the first post has a weighted score of 3.5 and the second has 3.3. The first comes from outside the viewer’s network. The value model reduces its score to 2.625, so the second post wins the comparison. With duplicate checking active, the ranker returns final scores of 0 and 3.3. Both posts keep their weighted scores and their places in the reply.
+
+This example uses a configured ranker with DPP and negativity demotion off and an idle critic. The [comparison with Rust](https://github.com/decocereus/x-algorithm-lean/actions/runs/51457117351) uses synthetic messages, including some that omit fields Home Mixer would supply. It cannot tell us whether these posts would reach a viewer together.
 
 ### Does a missing score turn into zero?
 
