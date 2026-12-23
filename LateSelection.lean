@@ -3,6 +3,7 @@ import TopKSelection
 import LateSelectionProof.Holds
 import LateSelectionProof.Witness
 import LateSelectionProof.Unscored
+import LateSelectionProof.Distinct
 
 /-!
 # From the top-K selection to the Phoenix result of 35 posts
@@ -17,12 +18,16 @@ through that part too. The kernel parses the exact text of the five filters, of 
 * `who_is_kept`: the exact condition for a post to be kept. `one_per_conversation`. `nothing_lost`: every selected post is kept once or removed once.
 * `no_refill`: the result has the first 35 of the kept posts. If fewer are kept, it has fewer.
 * `only_the_first_fifty`, `never_comes_back`: a post after the 50th place is not in the result, however many posts the filters remove.
+* `carousel_only_stays_out`: a post for the carousel only is not in the result either.
 * `carousel_off`, `carousel_changes_nothing`: what the last filter and the copies for the carousel can change.
 * `order_kept`: when the result is in the order of the selection.
 * `hydrators_spare_the_selection`: which hydrators run in between, and that none of them can write a field that the selection or the conversation filter goes by.
 * `selection_to_result`: all of this for one list.
 * `in_request`: the same inside every finished run of the parsed `execute_stages`, on one query. `conditions_hold` shows that its conditions can all hold.
-* `fifty_one_posts`, `fifty_one_through_the_pipeline`: 51 posts of which the late filters remove 19, or 16. The result has 31 posts, or 34, and post 51 is not in it.
+* `no_refill_distinct`: 51 posts with different ids and originals and the published switches. The late filters remove 19, the result has 31 posts, and post 51 is not in it. With
+  51 places it would be. `distinct_posts_pass_dedup`: the filters that remove copies before the scorers keep all 51. `fifty_places_published`: 50 places are the published ones.
+* `fifty_one_posts`, `fifty_one_through_the_pipeline`: two requests for the late stage only, because two of their 51 posts repost one post. All late filters but the last remove 19
+  and leave 31. With the visibility hydrator alone they remove 16 and leave 34.
 * `missing_score_wins`, `copy_removes_conversation`, `flag_from_before`, `two_requests_differ`, `feed_gets_shorter`, `order_of_filters`: what else can happen.
 
 What a hydrator writes comes from a service. So the visibility action, the ancillary flag, the video above, the safety verdict and labels, and the media of a post are
@@ -134,6 +139,10 @@ theorem only_the_first_fifty {p : Late F} (m : p ∈ R.result fm hs) : ∃ w ∈
 on no post of the result. The posts must have different ids. -/
 theorem never_comes_back (distinct : (order.map Whole.id).Nodup) {i : Nat} (hi : 50 ≤ i) {w : Whole F} (place : order[i]? = some w) {p : Late F} (m : p ∈ R.result fm hs) :
     p.id ≠ w.id := fifty_first_out h distinct hi place m
+/-- **A post for the carousel only is never in the result**, whether by its flag or because all its sources are for the carousel, and also with the carousel off. `Selected`
+gives `same` in a request. The posts that come to `select` must have different ids. -/
+theorem carousel_only_stays_out (same : order.Perm (rivals whole R.request final)) (distinct : (final.map Whole.id).Nodup) {w : Whole F} (mw : w ∈ final)
+    (alone : TopKProof.carouselOnly R.request (whole.post w) = true) {p : Late F} (m : p ∈ R.result fm hs) : p.id ≠ w.id := carousel_only_out h same distinct mw alone m
 
 /-- **When the order stays.** If no selected score is negative, the kept posts are in the order of the selection, and each conversation keeps its first post that the first
 three filters let through. The copies for the carousel change nothing: the kept posts are those that the first four filters keep of the 50 alone (`S`), less those that the
@@ -181,7 +190,7 @@ write (`Published`).
 There is one query `q₂`, which the query hydrators made. The scorers, `select` and the five filters all read it. The list `kept` came from the first filters. If `kept` are posts
 `ws` and the switches are in `q₂`, then `final` are the scored posts and `order` is their order in `select`. `post` is the selection after the late hydrators. If its
 posts have fields of the declared types, then they are the selected posts at the same places (`Hydrated`), and the response `v` has `Rules.result` of them as its
-`selected_candidates`. So everything in parts 2 and 3 holds for the response. -/
+`selected_candidates`. So parts 2 and 3 are about this response. What they need besides, such as different ids or no negative score, is not shown here. -/
 theorem in_request {X : Outer F} {b : OutcomeProof.Built} {past : History F → OutcomeProof.Past F} {P : Picker F} {meters : History F → Meters F} {L : Components F}
     {on : Built → AttachProof.Query F → Bool} {G : StageProof.Fetches (AttachProof.Query F) (Val F) Built}
     {query : History F → Built → HydrationProof.QueryComp (AttachProof.Query F)} {part : History F → Built → Hydration.Part (AttachProof.Query F) (Val F)}
@@ -224,12 +233,35 @@ The kernel runs the parsed texts on binary64. A `Shown` has the ids after each s
 section
 open Examples
 
-/-- **51 posts, 50 places, 19 late removals.** Posts 50 and 51 have the same score, and 50 is earlier in memory, so 51 is not selected. The five filters remove 19 of the 50. The
-result has 31 posts, four fewer than it could, and 51 is not among them. -/
+/-- **51 different posts, 50 places, 19 late removals.** No two posts have the same id, original or score, and the switches have their published values, so three late filters run.
+* With the published 50 places, 51 has the lowest score and is not selected. The visibility filter removes 19 of the 50. The result has 31 posts, four fewer than it could, and 51
+  is not among them. Through the parsed `execute_stages` it is the same.
+* With 51 places, which upstream does not have, the same posts and filters give 32 posts, and 51 is one of them. -/
+theorem no_refill_distinct : distinct51.running = ["VFFilter", "AncillaryVFFilter", "DedupConversationFilter"] ∧
+    distinct51.run = some { selected := upTo 1 50, left := [51], kept := upTo 1 50 hidden, removed := hidden, response := upTo 1 50 hidden } ∧
+    hidden.length = 19 ∧ (upTo 1 50 hidden).length = 31 ∧ 51 ∉ upTo 1 50 hidden ∧ through distinct51 = some (upTo 1 50 hidden, hidden) ∧
+    distinct51.places 51 = some { selected := upTo 1 51, left := [], kept := upTo 1 51 hidden, removed := hidden, response := upTo 1 51 hidden } ∧
+    (upTo 1 51 hidden).length = 32 ∧ 51 ∈ upTo 1 51 hidden :=
+  ⟨distinct_gates.1, distinct_run.1, distinct_run.2.1, distinct_run.2.2.1, distinct_run.2.2.2, distinct_through, distinct_places.1, distinct_places.2.1, distinct_places.2.2⟩
+/-- **`places 50` is the published selection**, for every made-up request. So in `no_refill_distinct` only the number of places differs. -/
+theorem fifty_places_published (c : Case) : c.places 50 = c.run := places_fifty c
+/-- **The filters that remove copies before the scorers keep all 51 of these posts.** The kernel runs the parsed `DropDuplicatesFilter` and `RetweetDeduplicationFilter` on them. The
+posts of `fifty_one_posts` do not pass: 2 and 30 repost one post, and the second filter removes 30. The other filters and the sources before the scorers do not run here, so this does
+not say that a request brings these 51 posts to the selection. -/
+theorem distinct_posts_pass_dedup : distinct51.rows.length = 51 ∧ (distinct51.rows.map Row.id).Nodup ∧ (distinct51.rows.map Row.original).Nodup ∧
+    distinct51.copies Bridge.Src.dropDuplicatesFilter = some (distinct51.rows.map Row.id, []) ∧
+    distinct51.copies Bridge.Src.retweetDedupFilter = some (distinct51.rows.map Row.id, []) ∧
+    fifty.copies Bridge.Src.dropDuplicatesFilter = some (fifty.rows.map Row.id, []) ∧
+    fifty.copies Bridge.Src.retweetDedupFilter = some ((fifty.rows.map Row.id).filter (· != 30), [30]) := distinct_copies
+
+/-- **A test of the late stage: 51 posts, 50 places, 19 late removals for four reasons.** It starts at the selection. 2 and 30 repost one post, which the pipeline does not let
+through to the scorers. Posts 50 and 51 have the same score, and 50 is earlier in memory, so 51 is not selected. Four filters run and remove 19 of the 50. The result has 31 posts,
+and 51 is not among them. -/
 theorem fifty_one_posts : fifty.run = some { selected := upTo 1 50, left := [51], kept := upTo 1 50 gone, removed := gone, response := upTo 1 50 gone } ∧
     gone.length = 19 ∧ (upTo 1 50 gone).length = 31 := fifty_run
-/-- **The same posts through the whole parsed `execute_stages`**, but 49, 50 and 51 have no score, and only the visibility hydrator runs. 49 and 50 get the last two places. 16 posts
-are removed. The result has 34 posts. 51 is neither in it nor among the removed ones. -/
+/-- **Another test of the late stage, through the parsed `execute_stages`.** The posts are those of `fifty_one_posts`, but 49, 50 and 51 have no score, and only the visibility hydrator
+runs, so that no post is known to have a video above it. 49 and 50 get the last two places. 16 posts are removed, not 19, and the result has 34 posts, not 31. 51 is neither in it nor
+among the removed ones. -/
 theorem fifty_one_through_the_pipeline : through unscored = some (upTo 1 50 gone', gone') ∧ (upTo 1 50 gone').length = 34 := unscored_run
 
 /-- **A post without a score can take the place of one with a negative score.** 1 and 2 are one conversation, with the scores -1 and none. `select` reads the missing score as minus
@@ -243,9 +275,10 @@ theorem copy_removes_conversation : (shadow true).run = some { selected := [1, 3
 theorem flag_from_before : (early true).run.map (·.response) = some [2] ∧ (early false).run.map (·.response) = some [1, 2] := early_run
 /-- **One query for both halves is needed.** If the filters saw a query with the carousel off after `select` saw it on, a copy would be in the result. -/
 theorem two_requests_differ : ((shadow true).runWith names (shadow false).query).map (·.response) = some [2, 3] := two_requests
-/-- **Taking from the feed makes the result shorter.** Six videos are selected. Three of them move to the carousel, one of them because it has the same media as another. -/
-theorem feed_gets_shorter : feed.run = some { selected := [1, 2, 3, 4, 5, 6], left := [], kept := [2, 4, 5], removed := [1, 3, 6], response := [2, 4, 5] } ∧
-    ({ feed with takeFromFeed := false } : Case).run.map (·.response) = some [1, 2, 3, 4, 5, 6] := feed_run
+/-- **Taking from the feed makes the result shorter.** Seven videos are selected and four leave the feed: three that the carousel shows, and one with the same media as one of
+them. -/
+theorem feed_gets_shorter : feed.run = some { selected := [1, 2, 3, 4, 5, 6, 7], left := [], kept := [1, 4, 5], removed := [2, 3, 6, 7], response := [1, 4, 5] } ∧
+    ({ feed with takeFromFeed := false } : Case).run.map (·.response) = some [1, 2, 3, 4, 5, 6, 7] := feed_run
 /-- **The order of the filters matters.** 1 is dropped for its visibility, and 2 is in the same conversation. 2 stays, because the visibility filter is first. The other way round none would. -/
 theorem order_of_filters : names = ["VFFilter", "AncillaryVFFilter", "AncestorVideoFilter", "DedupConversationFilter", "VideoCarouselFilter"] ∧ reply.run.map (·.response) = some [2] ∧
     (reply.runWith ["DedupConversationFilter", "VFFilter"] reply.query).map (·.response) = some [] := reply_run

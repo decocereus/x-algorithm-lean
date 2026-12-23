@@ -69,6 +69,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Which posts lose their score when content overlaps | [RankContentDedup](RankContentDedup.lean), [ContentProof/](ContentProof) | Tested against compiled Rust on 362 synthetic requests. Covers the scores immediately after this step. | [Duplicate-content examples and limits](notes/RankContentDedup.md) |
 | Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
 | Which of the five Phoenix scorers run and how their results reach the top-50 selector | [FiveScorers](FiveScorers.lean), [FiveProof/](FiveProof) | Parsed scoring loop, enable checks and selector with supplied predictions, ranking replies and switches. The selection guarantee excludes NaN scores. | [Scoring through selection](notes/FiveScorers.md) |
+| From the first 50 places to the 35-post limit | [LateSelection](LateSelection.lean), [LateSelectionProof/](LateSelectionProof) | Lean and compiled Rust matched on 131 requests using the published code. Checks on 25 deliberate edits also passed. | [Late filters and unfilled places](notes/LateSelection.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
 | Home and recommendation rules on the same facts | [TimelineRules](TimelineRules.lean), [TimelineProof/](TimelineProof) | Parsed rules, modeled engine, tested | [Visibility levels and their limits](notes/TimelineRules.md) |
@@ -189,6 +190,16 @@ Yes. In [one example](PageProof/Cut.lean), 51 posts each score 1. The decoder pi
 Even [a single tie at the cutoff](notes/PageRerank.md#who-is-selected) can change which posts advance. In the exploration example, post 51 is drawn for place 50. Post 50 has the same score and comes earlier in the input, so it takes that place. Lean and compiled Rust agree on all three 51-post examples.
 
 Among posts competing for the main list, if no scores tie across the cutoff, the same top 50 advance. Both optional rerankers are off at the published defaults. Input order says nothing about who posted first. Five more filters, a limit of 35 posts and the For You mixer still stand between selection and the feed.
+
+### Can post 51 move up if 19 selected posts are removed?
+
+Once the selector has chosen 50 posts, Phoenix returns up to 35 of the survivors. It does not go back to position 51 if later filters leave fewer than 35. This guarantee assumes distinct post IDs and applies to a single request.
+
+In the [original example](notes/LateSelection.md#two-tests-of-the-late-stage-only), posts 50 and 51 tie. Post 50 comes first in the input and gets the last place. The filters remove 19 posts. The Lean proof and the separate Rust test both give 31 posts, with post 51 still out. Two candidates repost the same original, so an earlier filter would remove one before scoring in For You.
+
+The [second example](notes/LateSelection.md#nothing-fills-an-empty-place) uses 51 distinct originals with different scores. Both early duplicate filters keep all 51. The selector takes the top 50, and supplied visibility decisions remove 19. Lean and compiled Rust both return 31 posts, leaving post 51 out. The example starts at selection and tests the two earlier duplicate filters separately. It cannot tell us which posts reach a live feed.
+
+What happens if we change only the selection cutoff? With 51 places, the same 19 posts drop out, leaving 32. Post 51 now gets through. The [Lean proof](https://github.com/decocereus/x-algorithm-lean/actions/runs/51450333632/job/158989886516) and the [corrected Rust comparison](https://github.com/decocereus/x-algorithm-lean/actions/runs/51458009505) agree. The published selector uses 50 places.
 
 ### Can two scores tie after ranking?
 

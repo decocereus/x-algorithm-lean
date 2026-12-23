@@ -1,3 +1,4 @@
+import Bridge.Dedup
 import FiveProof.Examples
 import LateSelectionProof.Response
 
@@ -128,11 +129,13 @@ def meters : Meters Float := ⟨fun _ => some "filter", fun _ => some "filter", 
 
 /-! ## A run -/
 
-/-- The two lists that the parsed `Selector::run` around the parsed `select` returns. -/
-def Case.select (c : Case) : Option (List V × List V) :=
-  match c.outer.selectorRun [me, c.query.enc, .list (c.rows.map fun r => r.whole.enc), ctorV FiveProof.selectorStage] {} with
+/-- The two lists that `run` returns for the posts of the case. -/
+def Case.selectBy (c : Case) (run : OutcomeProof.Fn Float) : Option (List V × List V) :=
+  match run [me, c.query.enc, .list (c.rows.map fun r => r.whole.enc), ctorV FiveProof.selectorStage] {} with
   | .ok v _ => PageProof.halves v
   | _ => none
+/-- The same of the parsed `Selector::run` around the parsed `select`. -/
+def Case.select (c : Case) : Option (List V × List V) := c.selectBy c.outer.selectorRun
 /-- What the hydrators write to a post, by id. -/
 def Case.hydrate (c : Case) (v : V) : V := match c.rows.find? (·.id = idOf v), v with
   | some r, .struct n fs => .struct n (overlay r.found fs)
@@ -159,20 +162,63 @@ structure Shown where
   removed : List Nat
   response : List Nat
   deriving DecidableEq, Repr
-/-- `late` is the request that the filters see. In the pipeline it is the one that `select` saw. -/
-def Case.runWith (c : Case) (names : List String) (late : AttachProof.Query Float) : Option Shown := do
-  let sel ← c.select
+/-- From the two lists of the selection to the response. `late` is the request that the filters see. In the pipeline it is the one that `select` saw. -/
+def Case.after (c : Case) (names : List String) (late : AttachProof.Query Float) (selection : Option (List V × List V)) : Option Shown := do
+  let sel ← selection
   let g ← names.foldl (stepOf c.outer.fm c.picker late.enc) (some (sel.1.map c.hydrate, []))
   return ⟨sel.1.map idOf, sel.2.map idOf, g.1.map idOf, g.2.map idOf, (g.1.take 35).map idOf⟩
+def Case.runWith (c : Case) (names : List String) (late : AttachProof.Query Float) : Option Shown := c.after names late c.select
 def Case.run (c : Case) : Option Shown := c.runWith names c.query
+/-- The late filters that are on for this request: what their parsed `enable` says. -/
+def Case.running (c : Case) : List String := names.filter fun n => match lateFilter c.outer.fm c.picker n with
+  | some f => (match f.on [.val me, .val c.query.enc] [] with | .ok (.bool b) _ => b | _ => false)
+  | none => false
 
-/-! ## 51 posts -/
+/-! ## Another number of places
+
+Upstream has no such setting. This is a control: what would `select` do if its constant were another number? -/
+
+/-- The parsed `TopKScoreSelector::select` with all that `TopKProof.World.select` gives it, but `n` as `TOP_K_CANDIDATES_TO_SELECT`. -/
+def placesFn (W : TopKProof.World Float) (n : Nat) := callFn
+  { fm := W.sel.fm, consts := [("params::TOP_K_CANDIDATES_TO_SELECT", usz n)]
+    fns := [("video_carousel::moe_source_is_carousel_only", TopKProof.moeFn W.sel.fm),
+            ("video_carousel::is_carousel_only", TopKProof.isCarouselOnlyFn W.sel.fm),
+            ("video_carousel::is_enabled", TopKProof.isEnabledFn W.sel.fm),
+            (TopKProof.allowedName, TopKProof.allowedFn W.sel.fm), ("allowed_source", TopKProof.allowedCall W.sel.fm),
+            ("video_carousel::top_videos_by_carousel_score", W.top),
+            ("CarouselScoring::from_query", TopKProof.fromQueryFn W)]
+    meths := [("sort", false, W.sel.sort)] }
+  "Self" TopKProof.Src.select
+/-- `Selector::run` around it. -/
+def placesRun (x : Outer Float) (n : Nat) := PageProof.asScore (x.probes.run x.fm (placesFn x.top n))
+def Case.places (c : Case) (n : Nat) : Option Shown := c.after names c.query (c.selectBy (placesRun c.outer n))
+/-- **With 50 it is the published selection**, for any request here. So the number is all that differs. -/
+theorem places_fifty (c : Case) : c.places 50 = c.run := by
+  have same : placesFn c.outer.top 50 = c.outer.top.select := rfl
+  unfold Case.places Case.run Case.runWith Case.select placesRun FiveProof.Outer.selectorRun
+  rw [same]
+
+/-! ## The two filters before the scorers that remove copies -/
+
+/-- The parsed `filter` of `DropDuplicatesFilter` or `RetweetDeduplicationFilter`, with the parsed `deduplicate`, on the posts that `select` gets here: the ids that it keeps
+and those that it removes. -/
+def Case.copies (c : Case) (filter : Rs) : Option (List Nat × List Nat) :=
+  match callFn (pctx c.outer.fm [("deduplicate", Bridge.dedupFn c.outer.fm)]) "Self" filter [.val me, .val c.query.enc, .val (.list (c.rows.map fun r => r.whole.enc))] [] with
+  | .ok v _ => (pairOf v).map fun r => (r.1.map idOf, r.2.map idOf)
+  | _ => none
+/-- The post itself, or the one that it reposts. -/
+def Row.original (r : Row) : Nat := r.repost.getD r.id
+
+/-! ## 51 posts for the late stage
+
+These start at the selection. In the pipeline 30 would not get there: `RetweetDeduplicationFilter` runs before the scorers and leaves one post of each original. `distinct51`
+below has no such pair. -/
 
 /-- Two neighbours change places. -/
 def swapped : List Row → List Row
   | a :: b :: l => b :: a :: swapped l
   | l => l
-/-- **51 posts.** Post 1 has the best score, and so on, and 50 and 51 have the same score. 1 to 48 are not in that order in memory. 50 is before 51.
+/-- **51 posts, of which two are reposts of one post.** Post 1 has the best score, and so on, and 50 and 51 have the same score. 1 to 48 are not in that order in memory. 50 is before 51.
 * The visibility filter drops 3, 7, 12, 20, 33 and 41. Post 5 has an action that does not drop it, and most posts have none.
 * 8, 9, 22 and 34 are dropped as ancillary. Below a video are 15, 25 and 35, and the request excludes videos.
 * 1, 11, 21 and 31 are one conversation, 40, 42 and 44 another. 2 and 30 are reposts of the same post. 17 replies to 7, which is dropped. -/
@@ -193,8 +239,20 @@ def fifty : Case := { noVideos := true, rows := rows51 fun i => some (if i = 51 
 def upTo (a b : Nat) (out : List Nat := []) : List Nat := ((List.range (b + 1)).drop a).filter fun i => !out.contains i
 def gone : List Nat := [3, 7, 12, 20, 33, 41, 8, 9, 22, 34, 15, 25, 35, 11, 21, 30, 31, 42, 44]
 
-/-- The same posts, of which 49, 50 and 51 have no score. -/
+/-- The same posts, also for the late stage only, of which 49, 50 and 51 have no score. -/
 def unscored : Case := { fifty with rows := rows51 fun i => if i < 49 then some (100 - i.toFloat) else none }
+
+/-! ## 51 different posts -/
+
+/-- 2, 4, …, 38. -/
+def hidden : List Nat := (List.range 19).map fun n => 2 * (n + 1)
+/-- **51 posts with 51 ids and 51 originals.** None is a repost or a reply. Post 1 has the best score, then 2, and so on, and no two are the same. In memory they are not in that
+order. The visibility service drops the 19 in `hidden`, and nothing else is a reason to remove one. The switches have their published values, and the request does not exclude
+videos. -/
+def distinct51 : Case where
+  extras := 30
+  rows := swapped ((List.range 51).map fun n =>
+    ({ id := n + 1, score := some (100 - (n + 1).toFloat), action := if hidden.contains (n + 1) then some "Action::Drop" else none } : Row))
 
 /-! ## Small requests -/
 
@@ -222,20 +280,21 @@ def early (carousel : Bool) : Case := { rows := [{ id := 1, score := some 5, ext
 /-- **The carousel filter goes by the flag alone.** A post that has it from before is removed too, although it is selected first. -/
 theorem early_run : (early true).run.map (·.response) = some [2] ∧ (early false).run.map (·.response) = some [1, 2] := by decide +kernel
 
-/-- Six videos. The carousel takes from the feed, from the second place on. 4 is a high risk, 5 has an excluded label, and 1 and 3 have one media id. -/
+/-- Seven videos. The carousel takes from the feed, from the second place on. 4 is a high risk, 5 has an excluded label, and 3 and 7 have one media id. `picks` has what upstream's
+`select_videos` picks of these posts if each has its own author, and 4 and 5, which the filter does not offer. checks/LateSelection.py looks at that. -/
 def feed : Case where
-  rows := [{ id := 1, score := some 9, video := true, media := some 77 }, { id := 2, score := some 8, video := true }, { id := 3, score := some 7, video := true, media := some 77 },
-    { id := 4, score := some 6, video := true, verdict := some "BrandSafetyVerdict::HighRisk" }, { id := 5, score := some 5, video := true, labels := [7] },
-    { id := 6, score := some 4, video := true }]
+  rows := [{ id := 1, score := some 9, video := true }, { id := 2, score := some 8, video := true }, { id := 3, score := some 7, video := true, media := some 77 },
+    { id := 4, score := some 6, video := true, verdict := some "BrandSafetyVerdict::HighRisk" }, { id := 5, score := some 5, video := true, labels := [2] },
+    { id := 6, score := some 4, video := true }, { id := 7, score := some 3, video := true, media := some 77 }]
   carousel := true
   takeFromFeed := true
   position := 2
-  excluded := [7]
-  picks := [3, 4, 5, 6]
-/-- **Taking from the feed makes the response shorter.** 4 and 5 are not in the pool. 3 and 6 are taken, and so is 1, because it shows the video of 3. Nothing fills the
-places. Without `EnableVideoCarouselTakeFromFeed` all six stay. -/
-theorem feed_run : feed.run = some { selected := [1, 2, 3, 4, 5, 6], left := [], kept := [2, 4, 5], removed := [1, 3, 6], response := [2, 4, 5] } ∧
-    ({ feed with takeFromFeed := false } : Case).run.map (·.response) = some [1, 2, 3, 4, 5, 6] := by decide +kernel
+  excluded := [2]
+  picks := [2, 3, 4, 5, 6]
+/-- **Taking from the feed makes the response shorter.** 4 and 5 are not in the pool. 2, 3 and 6 are taken, and so is 7, because it shows the video of 3. Nothing fills
+the places. Without `EnableVideoCarouselTakeFromFeed` all seven stay. -/
+theorem feed_run : feed.run = some { selected := [1, 2, 3, 4, 5, 6, 7], left := [], kept := [1, 4, 5], removed := [2, 3, 6, 7], response := [1, 4, 5] } ∧
+    ({ feed with takeFromFeed := false } : Case).run.map (·.response) = some [1, 2, 3, 4, 5, 6, 7] := by decide +kernel
 
 /-- 1 is dropped by the visibility filter. 2 is in its conversation. -/
 def reply : Case := { rows := [{ id := 1, score := some 5, action := some "Action::Drop" }, { id := 2, score := some 4, ancestors := [1] }] }

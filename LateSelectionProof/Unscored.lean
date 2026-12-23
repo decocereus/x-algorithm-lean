@@ -1,6 +1,7 @@
 import LateSelectionProof.Met
 
-/-! The same with missing scores, and through the whole pipeline. -/
+/-! The posts of `Witness.lean` with three missing scores, through the parsed `execute_stages` with the visibility hydrator alone. So this is another request, and 34 posts are left,
+not 31. -/
 namespace LateSelectionProof.Examples
 /-- What the late filters remove when only the visibility hydrator ran, in the order in which they remove it. -/
 def gone' : List Nat := [3, 7, 12, 20, 33, 41, 8, 9, 22, 34, 11, 21, 30, 31, 42, 44]

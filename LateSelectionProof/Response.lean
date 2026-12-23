@@ -116,6 +116,30 @@ theorem fifty_first_out (distinct : (order.map Whole.id).Nodup) {i : Nat} (hi : 
     exact this ids
   · cases hj
 
+/-- **A post for the carousel only is never in the response**, by its flag or by its sources, also if the carousel is off. It is not one of the rivals that get the
+places, and the last filter removes the copies. The posts must have different ids. -/
+theorem carousel_only_out (same : order.Perm (rivals whole R.request final)) (distinct : (final.map Whole.id).Nodup) {w : Whole F} (mw : w ∈ final)
+    (alone : TopKProof.carouselOnly R.request (whole.post w) = true) {p : Late F} (m : p ∈ R.result fm hs) : p.id ≠ w.id := by
+  obtain ⟨u, mu, e⟩ := from_first_fifty h (List.mem_of_mem_take m)
+  have mr := List.mem_filter.mp (same.mem_iff.mp (List.mem_of_mem_take mu))
+  have free : (!TopKProof.carouselOnly R.request (whole.post u)) = true := mr.2
+  intro eq
+  have ids : u.id = w.id := (congrArg Brief.id e).trans eq
+  obtain ⟨i, hi, ei⟩ := List.mem_iff_getElem.mp mr.1
+  obtain ⟨j, hj, ej⟩ := List.mem_iff_getElem.mp mw
+  have apart := List.pairwise_iff_getElem.mp distinct
+  have one : u = w := by
+    rcases Nat.lt_trichotomy i j with l | l | l
+    · have n := apart i j (by simpa using hi) (by simpa using hj) l
+      simp only [List.getElem_map, ei, ej] at n
+      exact absurd ids n
+    · subst l; exact ei.symm.trans ej
+    · have n := apart j i (by simpa using hj) (by simpa using hi) l
+      simp only [List.getElem_map, ei, ej] at n
+      exact absurd ids.symm n
+  rw [one, alone] at free
+  exact absurd free (by decide)
+
 /-! ## The order -/
 
 /-- Three facts about the numbers. `f64_lower` proves them for binary64. -/

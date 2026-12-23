@@ -46,7 +46,7 @@ def pairOf : Val F → Option (List (Val F) × List (Val F))
   | .struct "FilterResult" [("kept", .list a), ("removed", .list b)] => some (a, b)
   | _ => none
 
-theorem answer_ok {α : Type} {v : Val F} {read : Val F → Option α} {a : α} (h : read v = some a) (s : Env F) (u : History F) : 
+theorem answer_ok {α : Type} {v : Val F} {read : Val F → Option α} {a : α} (h : read v = some a) (s : Env F) (u : History F) :
     answer (.ok v s) read u = StageProof.Out.ok a [] := by
   unfold answer; dsimp only; rw [h]
 theorem answer_panic {α : Type} (read : Val F → Option α) (u : History F) : answer (.panic : Res F (Val F)) read u = StageProof.Out.panic [] := rfl

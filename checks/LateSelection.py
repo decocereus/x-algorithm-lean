@@ -12,7 +12,8 @@
 3. Each case goes through that program and through the parsed texts in Lean, on binary64. They must agree on both lists of the selection, on the counts of each
    filter that ran, in order, on the kept and removed posts, on the result, on the left-over posts and on the videos in the query. Lean gets one thing from Rust: which
    posts `select_videos` picked. It gets the arguments too, and stops if its own are not the same.
-4. The made-up requests of LateSelection.lean must give in Rust what the theorems say.
+4. The made-up requests of LateSelection.lean must give in Rust what the theorems say. Upstream's drop_duplicates_filter.rs and retweet_deduplication_filter.rs, which run before
+   the scorers, are compiled unchanged too. They must keep all posts of the request with 51 different posts, and must remove one of the other 51.
 5. Each edit of the Rust must change what the program does. The edited text must break the proof about it, and the parsed edited text must give what edited Rust gives.
 
 NaN: `select` may panic or give any order then, so no case has a NaN before the selection. Cases that start after the selection have some.
@@ -41,6 +42,8 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKERS = int(os.environ.get("LATE_WORKERS", 3))
 FILTERS = "home-mixer/filters/"
 FILES = {n: f"{FILTERS}{n}.rs" for n in ["vf_filter", "ancillary_vf_filter", "ancestor_video_filter", "dedup_conversation_filter", "video_carousel_filter"]}
+# The two filters before the scorers that remove copies. They are run on the examples with 51 posts and are no part of the late stage.
+EARLY = {n: f"{FILTERS}{n}.rs" for n in ["drop_duplicates_filter", "retweet_deduplication_filter"]}
 FILTER, RUNNER = "candidate-pipeline/filter.rs", StageRunner.RUNNER
 PIPELINE = "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs"
 SAFETY, QUERY, PARAM = "home-mixer/models/brand_safety.rs", Top.QUERY, "home-mixer/params/param.rs"
@@ -62,6 +65,9 @@ ITEMS = [
     (SHARED, "ancestorVideoFilter", FILES["ancestor_video_filter"], "    fn filter("),
     (SHARED, "dedupConversationFilter", FILES["dedup_conversation_filter"], "    fn filter("),
     (SHARED, "getConversationId", FILES["dedup_conversation_filter"], "fn get_conversation_id("),
+    (SHARED, "dropDuplicatesFilter", EARLY["drop_duplicates_filter"], "    fn filter("),
+    (SHARED, "deduplicate", EARLY["drop_duplicates_filter"], "pub(crate) fn deduplicate("),
+    (SHARED, "retweetDedupFilter", EARLY["retweet_deduplication_filter"], "    fn filter("),
 ]
 PLACE = {name: (path, first) for _, name, path, first in ITEMS}
 PLACE["topKCandidates"] = (Top.CONFIG, "pub const TOP_K_CANDIDATES_TO_SELECT")
@@ -73,6 +79,11 @@ FIXED = [
     (FILES["dedup_conversation_filter"], "impl Filter<ScoredPostsQuery, PostCandidate> for DedupConversationFilter {\n    fn filter(\n"),
     (FILES["ancestor_video_filter"], "impl Filter<ScoredPostsQuery, PostCandidate> for AncestorVideoFilter {\n    fn enable("),
     (FILES["video_carousel_filter"], "impl Filter<ScoredPostsQuery, PostCandidate> for VideoCarouselFilter {\n    fn enable("),
+    # The two that remove copies have no `enable` of their own, and the constructor lists them among the first filters.
+    (EARLY["drop_duplicates_filter"], "impl Filter<ScoredPostsQuery, PostCandidate> for DropDuplicatesFilter {\n    fn filter(\n"),
+    (EARLY["retweet_deduplication_filter"], "impl Filter<ScoredPostsQuery, PostCandidate> for RetweetDeduplicationFilter {\n    fn filter(\n"),
+    (PIPELINE, "        let filters: Vec<Box<dyn Filter<ScoredPostsQuery, PostCandidate>>> = vec![\n            Box::new(DropDuplicatesFilter),\n"),
+    (PIPELINE, "            Box::new(OONNsfwSimclustersFilter),\n            Box::new(RetweetDeduplicationFilter),\n            Box::new(IneligibleSubscriptionFilter),\n"),
     # `==` on a verdict is the derived one, and `get` of a cell gives what `set` put there.
     (SAFETY, "#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]\n#[repr(i32)]\npub enum BrandSafetyVerdict {\n"
              "    #[default]\n    Unspecified = 0,\n    Safe = 1,\n    LowRisk = 2,\n    MediumRisk = 3,\n    HighRisk = 4,\n}\n"),
@@ -199,7 +210,7 @@ def video(id, score, open=0.5, **more):
 
 
 def fifty_one(score):
-    """`rows51` of LateSelectionProof/Examples.lean."""
+    """`rows51` of LateSelectionProof/Examples.lean. For the late stage only: 2 and 30 repost one post, so `RetweetDeduplicationFilter` would remove 30."""
     rows = [post(i, score(i), ancestors=[i - 10, 1] if i in (11, 21, 31) else [40] if i in (42, 44) else [7] if i == 17 else [], retweet=900 if i in (2, 30) else None,
                  action="Drop" if i in (3, 7) else "Tombstone" if i in (12, 20) else "NotEvaluated" if i in (33, 41) else "Allow" if i == 5 else "-",
                  ancillary=True if i in (8, 9, 22, 34) else False if i == 6 else None, above=True if i in (15, 25, 35) else False if i == 16 else None) for i in range(1, 52)]
@@ -208,20 +219,39 @@ def fifty_one(score):
     return rows
 
 
+def distinct():
+    """`distinct51` of LateSelectionProof/Examples.lean: 51 posts with different ids and originals. None is a repost or a reply."""
+    rows = [post(i, 100.0 - i, action="Drop" if i in HIDDEN else "-") for i in range(1, 52)]
+    for i in range(0, 50, 2):
+        rows[i], rows[i + 1] = rows[i + 1], rows[i]
+    return rows
+
+
+HIDDEN = list(range(2, 39, 2))
+SEEN = [i for i in range(1, 51) if i not in HIDDEN]
 GONE = [3, 7, 12, 20, 33, 41, 8, 9, 22, 34, 15, 25, 35, 11, 21, 30, 31, 42, 44]
 STAY = [i for i in range(1, 51) if i not in GONE]
+# The same if only the visibility hydrator ran, so that no post is known to have a video above it.
+GONE_VF = [i for i in GONE if i not in (15, 25, 35)]
+STAY_VF = [i for i in range(1, 51) if i not in GONE_VF]
 SHADOW = [post(1, -1.0), video(2, 9.0, ancestors=[1], only=True), post(3, -2.0)]
-FEED = [video(1, 9.0, media_id=77), video(2, 8.0), video(3, 7.0, media_id=77), video(4, 6.0, verdict="HighRisk"), video(5, 5.0, labels=[2]), video(6, 4.0), video(7, 3.0)]
-# Requests of LateSelectionProof/Examples.lean: selected, non_selected, kept, removed, result. In Rust `select_videos` wants three videos, so `feed` has one more here.
+FEED = [video(1, 9.0), video(2, 8.0), video(3, 7.0, media_id=77), video(4, 6.0, verdict="HighRisk"), video(5, 5.0, labels=[2]), video(6, 4.0), video(7, 3.0, media_id=77)]
+# Requests of LateSelectionProof/Examples.lean: selected, non_selected, kept, removed, result.
 EXAMPLES = {
+    # The published switches, and posts that the filters which remove copies would all keep.
+    "no_refill_distinct": (request(), distinct(), [list(range(1, 51)), [51], SEEN, HIDDEN, SEEN]),
+    # Three requests for the late stage only.
     "fifty_one_posts": (request(no_videos=True), fifty_one(lambda i: 50.0 if i == 51 else 100.0 - i), [list(range(1, 51)), [51], STAY, GONE, STAY]),
-    "51 posts, three without a score": (request(no_videos=True), fifty_one(lambda i: 100.0 - i if i < 49 else None), [list(range(1, 51)), [51], STAY, GONE, STAY]),
+    "fifty_one_posts, three without a score": (request(no_videos=True), fifty_one(lambda i: 100.0 - i if i < 49 else None), [list(range(1, 51)), [51], STAY, GONE, STAY]),
+    "fifty_one_through_the_pipeline": (request(no_videos=True), [{**p, "above": None} for p in fifty_one(lambda i: 100.0 - i if i < 49 else None)],
+                                       [list(range(1, 51)), [51], STAY_VF, GONE_VF, STAY_VF]),
     "missing_score_wins": (request(), [post(1, -1.0), post(2, ancestors=[1]), post(3, -2.0)], [[1, 3, 2], [], [2, 3], [1], [2, 3]]),
     "copy_removes_conversation, on": (request(extras=3, **ON), SHADOW, [[1, 3, 2], [2], [3], [1, 2], [3]]),
     "copy_removes_conversation, off": (request(extras=3), SHADOW, [[1, 3], [2], [1, 3], [], [1, 3]]),
     "flag_from_before, on": (request(extras=0, **ON), [post(1, 5.0, extra=True), post(2, 4.0)], [[1, 2], [], [2], [1], [2]]),
     "flag_from_before, off": (request(extras=0), [post(1, 5.0, extra=True), post(2, 4.0)], [[1, 2], [], [1, 2], [], [1, 2]]),
-    "feed_gets_shorter": (request(feed=True, position=2, excluded=[2], extras=0, **ON), FEED, None),
+    "feed_gets_shorter": (request(feed=True, position=2, excluded=[2], extras=0, **ON), FEED, [[1, 2, 3, 4, 5, 6, 7], [], [1, 4, 5], [2, 3, 6, 7], [1, 4, 5]]),
+    "feed_gets_shorter, off": (request(position=2, excluded=[2], extras=0, **ON), FEED, [[1, 2, 3, 4, 5, 6, 7], [], [1, 2, 3, 4, 5, 6, 7], [], [1, 2, 3, 4, 5, 6, 7]]),
     "order_of_filters": (request(), [post(1, 5.0, action="Drop"), post(2, 4.0, ancestors=[1])], [[1, 2], [], [2], [1], [2]]),
 }
 
@@ -282,8 +312,13 @@ def encode(items):
 # --- Compiled Rust ------------------------------------------------------------------
 
 ATTRIBUTES = Top.ATTRIBUTES
+# Upstream's tests of the carousel filter also name a source that no compiled filter names.
+SERVED = "ForYouPhoenixRetrievalMoe }"
+if Top.CRATES["xai_home_mixer_proto"].count(SERVED) != 1:
+    fail("the sources of TopKSelection.py have changed")
 CRATES = {
     **Top.CRATES,
+    "xai_home_mixer_proto": Top.CRATES["xai_home_mixer_proto"].replace(SERVED, "ForYouPhoenixRetrievalMoe, ForYouPhoenixRetrieval }"),
     "rustc_hash": """pub type FxHashMap<K, V> = std::collections::HashMap<K, V, std::hash::BuildHasherDefault<std::collections::hash_map::DefaultHasher>>;
 """,
     "xai_visibility_filtering": """pub mod models {
@@ -349,7 +384,7 @@ HOME = (Top.HOME
                  "        #[derive(Clone, Copy, Debug, PartialEq)] pub struct RetrievalSource")
         .replace("pub mod models {\n", "pub mod models {\n    pub mod brand_safety {\nVERDICT\n    }\n", 1)
         .replace("pub video_carousel_ctr_model:", "pub exclude_videos: bool, pub video_carousel: Arc<OnceLock<Vec<crate::models::candidate::PostCandidate>>>,\n            pub video_carousel_ctr_model:")
-        # The filter calls `select_videos` here, which notes the arguments and calls upstream's function.
+        # The filter calls `select_videos` here, which calls upstream's function and notes the arguments and the answer.
         .replace('#[path = "CAROUSEL"] pub mod video_carousel;', '''#[path = "CAROUSEL"] pub mod upstream_carousel;
     pub mod video_carousel {
         use crate::models::candidate::PostCandidate;
@@ -360,13 +395,16 @@ HOME = (Top.HOME
             let ids = |cs: Vec<&PostCandidate>| cs.iter().map(|c| format!("{}:{}", c.tweet_text, c.video_carousel_extra as u8)).collect::<Vec<_>>().join(" ");
             crate::ARGUMENTS.with(|v| *v.borrow_mut() = format!("{}/{}/{} {levels} {}", ids(pool.clone()), ids(main_feed.iter().collect()), authors as u8,
                 threshold.map_or("-".into(), |x| x.to_bits().to_string())));
-            super::upstream_carousel::select_videos(pool, main_feed, scoring, authors, levels, threshold)
+            let picked = super::upstream_carousel::select_videos(pool, main_feed, scoring, authors, levels, threshold);
+            crate::PICKED.with(|v| *v.borrow_mut() = ids(picked.iter().collect()));
+            picked
         }
     }''')
-        + "thread_local! { pub static ARGUMENTS: std::cell::RefCell<String> = Default::default(); }\n"
-        + "pub mod filters {\n" + "\n".join(f'    #[path = "{n.upper()}"] pub mod {n};' for n in FILES) + "\n}\n")
+        + "thread_local! { pub static ARGUMENTS: std::cell::RefCell<String> = Default::default(); pub static PICKED: std::cell::RefCell<String> = Default::default(); }\n"
+        + "pub mod filters {\n" + "\n".join(f'    #[path = "{n.upper()}"] pub mod {n};' for n in [*FILES, *EARLY]) + "\n}\n")
 DRIVER = """
 use filters::{ancestor_video_filter::AncestorVideoFilter, ancillary_vf_filter::AncillaryVFFilter, dedup_conversation_filter::DedupConversationFilter, vf_filter::VFFilter, video_carousel_filter::VideoCarouselFilter};
+use filters::{drop_duplicates_filter::DropDuplicatesFilter, retweet_deduplication_filter::RetweetDeduplicationFilter};
 use models::{brand_safety::BrandSafetyVerdict, candidate::*, query::*};
 use xai_candidate_pipeline::{filter::Filter, late::Late, selector::Selector};
 use xai_home_mixer_proto::ServedType::*;
@@ -390,7 +428,8 @@ RESULTSIZE
         cs.iter().map(|c| hydrated(c, &self.found[c.tweet_text.parse::<usize>().unwrap()])).collect()
     }
 }
-fn one(line: &str) -> String {
+/// With `early`, what the two filters that remove copies do with the posts as they come to `select` here. Each gets all of them.
+fn one(line: &str, early: bool) -> String {
     let mut parts = line.split(';');
     let w: Vec<&str> = parts.next().unwrap().split(' ').collect();
     let s: Vec<bool> = w[0].chars().map(|c| c == '1').collect();
@@ -431,9 +470,15 @@ fn one(line: &str) -> String {
             safety_labels: numbers(w[20]).into_iter().map(|n| SafetyLabelInfo { label_type: xai_x_thrift::tweet_safety_label::SafetyLabelType(n) }).collect(), ..Default::default()
         });
     }
+    if early {
+        let places = |cs: &[PostCandidate]| cs.iter().map(|c| c.tweet_text.clone()).collect::<Vec<_>>().join(" ");
+        let (by_id, by_original) = (DropDuplicatesFilter.filter(&q, posts.clone()), RetweetDeduplicationFilter.filter(&q, posts.clone()));
+        return format!("{}|{}|{}|{}", places(&by_id.kept), places(&by_id.removed), places(&by_original.kept), places(&by_original.removed));
+    }
     let post_selection_filters: Vec<Box<dyn Filter<ScoredPostsQuery, PostCandidate>>> = LATELIST;
     let pipeline = Phoenix { selector: top_k::TopKScoreSelector, filters: post_selection_filters, found };
     ARGUMENTS.with(|v| v.borrow_mut().clear());
+    PICKED.with(|v| v.borrow_mut().clear());
     let (sel, kept, result, removed, left, q) = pipeline.from_the_selection(q, posts.clone(), s[16]);
     let counts = calls::SEEN.with(|v| v.borrow().iter().filter_map(|s| s.strip_prefix("incr ").map(String::from)).filter(|s| !s.starts_with("TopK")).collect::<Vec<_>>());
     let show = |cs: &[PostCandidate], late: bool| cs.iter().map(|c| {
@@ -446,13 +491,15 @@ fn one(line: &str) -> String {
         format!("{i}:{score}:{}{}", c.carousel_only as u8, c.video_carousel_extra as u8)
     }).collect::<Vec<_>>().join(" ");
     let n = sel.non_selected.len();
-    format!("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", show(&sel.selected, false), show(&sel.non_selected, false), counts.join(","), show(&kept, true), show(&removed, true), show(&result, true),
-        show(&left[..n], false), show(&left[n..], true), q.video_carousel.get().map_or("-".into(), |v| format!("[{}]", show(v, true))), ARGUMENTS.with(|v| v.borrow().clone()))
+    format!("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}", show(&sel.selected, false), show(&sel.non_selected, false), counts.join(","), show(&kept, true), show(&removed, true), show(&result, true),
+        show(&left[..n], false), show(&left[n..], true), q.video_carousel.get().map_or("-".into(), |v| format!("[{}]", show(v, true))), ARGUMENTS.with(|v| v.borrow().clone()),
+        PICKED.with(|v| v.borrow().clone()))
 }
 fn main() {
     // `sort` takes its other branch for candidates this large in lists of 64 or more.
     assert!(std::mem::size_of::<PostCandidate>() >= 256);
-    if std::env::args().nth(1).is_some() {
+    let mode = std::env::args().nth(1);
+    if mode.as_deref() == Some("defaults") {
         let p = xai_feature_switches::Params::default();
 SHOWDEFAULTS
         return;
@@ -460,7 +507,7 @@ SHOWDEFAULTS
     std::panic::set_hook(Box::new(|_| {}));
     for line in std::io::stdin().lines() {
         let line = line.unwrap();
-        println!("{}", std::panic::catch_unwind(|| one(&line)).unwrap_or_else(|_| "panic".into()));
+        println!("{}", std::panic::catch_unwind(|| one(&line, mode.is_some())).unwrap_or_else(|_| "panic".into()));
     }
 }
 """
@@ -496,18 +543,19 @@ def libraries(base):
 def build(up, base, out, edit=None, tests=False):
     """The driver over upstream's files, of which one may have an edit: (file, old, new)."""
     out.mkdir()
-    texts = {p: read(up / p) for p in [Top.SELECTOR, Top.TOP_K, Top.CAROUSEL, FILTER, RUNNER, PIPELINE, Top.CONFIG, *FILES.values()]}
+    texts = {p: read(up / p) for p in [Top.SELECTOR, Top.TOP_K, Top.CAROUSEL, FILTER, RUNNER, PIPELINE, Top.CONFIG, *FILES.values(), *EARLY.values()]}
     if edit:
         path, old, new = edit
         if shipped(texts[path]).count(old) != 1:
             fail(f"cannot edit {old!r}")
         texts[path] = texts[path].replace(old, new, 1)
     if tests:
-        # Its tests are about functions that the late filters do not call, and need more of Home Mixer.
-        texts[Top.CAROUSEL] = shipped(texts[Top.CAROUSEL])
+        # The tests of these files need more of Home Mixer. Those of the first are about functions that the late filters do not call.
+        for path in [Top.CAROUSEL, *EARLY.values()]:
+            texts[path] = shipped(texts[path])
         texts[FILES["dedup_conversation_filter"]] = texts[FILES["dedup_conversation_filter"]].replace("#[tokio::test]\n    async fn", "#[test]\n    fn")
     where = {}
-    for path in [Top.SELECTOR, Top.TOP_K, Top.CAROUSEL, FILTER, *FILES.values()]:
+    for path in [Top.SELECTOR, Top.TOP_K, Top.CAROUSEL, FILTER, *FILES.values(), *EARLY.values()]:
         where[path] = out / "src" / path
         where[path].parent.mkdir(parents=True, exist_ok=True)
         where[path].write_text(texts[path])
@@ -526,10 +574,9 @@ def build(up, base, out, edit=None, tests=False):
     verdict = next(t for p, t in FIXED if p == SAFETY).replace(", serde::Serialize, serde::Deserialize", "")
     home = (HOME.replace("HELPERS", helpers).replace("SIDSOURCE", Top.cut(read(up / Top.SID), "pub fn sid_source_enabled(", Top.SID)).replace("VERDICT", verdict)
             .replace("UPSTREAM/home-mixer/params/mod.rs", str(out / "src/params/mod.rs")).replace('"CAROUSEL"', f'"{where[Top.CAROUSEL]}"').replace('"TOPK"', f'"{where[Top.TOP_K]}"'))
-    for name, path in FILES.items():
+    for name, path in {**FILES, **EARLY}.items():
         home = home.replace(f'"{name.upper()}"', f'"{where[path]}"')
     if tests:
-        home = home.replace("ForYouPhoenixRetrievalMoe }", "ForYouPhoenixRetrievalMoe, ForYouPhoenixRetrieval }")
         Top.rustc(out, "home_tests", home, "--test", *link)
         text = shipped(texts[FILTER]).rstrip() + "\n" + texts[FILTER][len(shipped(texts[FILTER])):]
         (out / "src" / FILTER).write_text(text)
@@ -573,7 +620,7 @@ def readPost (s : String) (i : Nat) : V × List (String × V) := match s.splitOn
       rest_ok := by simp [blank] }
     (w.enc, [("visibility_action", if ac == "-" then .none else .some (.ctor ("Action::" ++ ac) (if ac == "Drop" then [.struct "DropReason" []] else []))), ("drop_ancillary_posts", optV boolV (flag ax)),
       ("ancestor_has_video", optV boolV (flag ab)), ("brand_safety_verdict", if ve == "-" then .none else .some (ctorV ("BrandSafetyVerdict::" ++ ve))),
-      ("safety_labels", .list ((nats la).map fun k => Label.enc ⟨k, []⟩)), ("video_media_id", optV u64 (nat mi)), ("video_md5_hashes", optV (fun l => .list (l.map .str)) (many ha))])
+      ("safety_labels", .list ((nats la).map fun k => Label.enc ⟨Int.ofNat k, []⟩)), ("video_media_id", optV u64 (nat mi)), ("video_md5_hashes", optV (fun l => .list (l.map .str)) (many ha))])
   | _ => (.unit, [])
 def place (v : V) : String := match fieldV "tweet_text" v with | some (.str i) => i | _ => "?"
 def bit (f : String) (v : V) : String := match fieldV f v with | some (.bool b) => if b then "1" else "0" | _ => "?"
@@ -589,12 +636,16 @@ structure Texts where
   filter : Picker Float → String → Option (Late.Filter Float)
   names : List String := Examples.names
   size : Nat := 35
+  select : Outer Float → OutcomeProof.Fn Float := fun x => x.selectorRun
   carousel : Picker Float → Ctx Float × Rs
 def fm : FloatModel Float := Machine.f64 fun a _ => a
 def published : Texts := { filter := lateFilter fm, carousel := fun P => (carouselCtx fm P, carouselBody) }
 
+/-- The number that a constant holds. -/
+def number : Option V → Nat | some (.int _ n) => n.toNat | _ => 0
+
 def readCase (line : String) (t : Texts) : String := match line.splitOn "#" with
-  | [line, args, cell] => match line.splitOn ";" with
+  | [line, args, picked] => match line.splitOn ";" with
     | [] => ""
     | h :: ps => match h.splitOn " " with
       | [sw, n, a, b, seen, pos, lev, thr, exc] =>
@@ -621,7 +672,7 @@ def readCase (line : String) (t : Texts) : String := match line.splitOn "#" with
               let o := match fieldV "phoenix_scores" v with | some p => flt "video_open_score" p | _ => 0
               .ok (.flt (a * o + 0 * 0 + 0 * o * 0 + b * flt "weighted_score" v + 0 * o * 0 + 0 * 0 + 0)) s
             | _ => .stuck "carousel score" }
-        let picks := cell.splitOn " "
+        let picks := picked.splitOn " "
         -- The arguments must be those of Rust. The answer is Rust's, in its order.
         let P : Picker Float := {
           excluded := fun _ => (nats exc).map Int.ofNat
@@ -629,10 +680,10 @@ def readCase (line : String) (t : Texts) : String := match line.splitOn "#" with
           select := fun as s => match as with
             | [.val (.list pool), .val (.list above), .val .unit, .val (.bool authors), .val (.int .usize levels), .val t] =>
               let shown := s!"{showArgs pool}/{showArgs above}/{if authors then 1 else 0} {levels} {match t with | .some (.flt x) => toString x.toBits | .none => "-" | _ => "?"}"
-              if shown == args then .ok (.list (picks.filterMap fun p => pool.find? fun v => showPost v == p)) s else .stuck s!"select_videos got {shown}"
+              if shown == args then .ok (.list (picks.filterMap fun p => pool.find? fun v => showArgs [v] == p)) s else .stuck s!"select_videos got {shown}"
             | _ => .stuck "select_videos" }
         let sel : Except String (List V × List V) := if g 16 then .ok (rows.toList.map (·.1), []) else
-          match x.selectorRun [me, q, .list (rows.toList.map (·.1)), ctorV selectorStage] {} with
+          match t.select x [me, q, .list (rows.toList.map (·.1)), ctorV selectorStage] {} with
           | .ok v _ => match PageProof.halves v with | some r => .ok r | none => .error "no result"
           | .panic _ => .error "panic" | .never _ => .error "never" | .stuck w => .error ("stuck " ++ w)
         match sel with
@@ -659,7 +710,7 @@ def readCase (line : String) (t : Texts) : String := match line.splitOn "#" with
                 | _ => return "other"
               | _ => return s!"{name} is neither on nor off"
           return "|".intercalate [showPosts sel.1, showPosts sel.2, ",".intercalate counts, showPosts t'.1, showPosts t'.2, showPosts (t'.1.take t.size), showPosts sel.2, showPosts (t'.1.drop t.size),
-            written, args]
+            written, args, picked]
       | _ => "bad case"
   | _ => "bad line"
 def runAll (t : Texts) (file : String) (tag : String := "") : IO Unit := do
@@ -670,8 +721,9 @@ end LateSelectionProof.Check
 
 # --- Edits --------------------------------------------------------------------------
 
-# How the proof about an item is stated again: the definitions that read its text, the theorem about them, and the table with them. `LATE` is LateSelectionProof.
-LATE_FILES = {"C": "Context", "F": "Filters", "R": "Run", "K": "Carousel"}
+# How the proof about an item is stated again: the definitions that read its text, the theorem about them, and the table with them. If a theorem uses a lemma about
+# one of these definitions, the lemma is stated again too: the one in the library is about the definition there, and does not apply to the copy.
+LATE_FILES = {"C": "LateSelectionProof/Context", "F": "LateSelectionProof/Filters", "R": "LateSelectionProof/Run", "K": "LateSelectionProof/Carousel", "B": "Bridge/Filters2"}
 VF = ['def shouldDropFn (fm : FloatModel F) := callFn { fm } "Self" Bridge.Src.shouldDropAction',
       'def vfFn (fm : FloatModel F) := callFn (pctx fm [("should_drop_action", shouldDropFn fm)]) "Self" Bridge.Src.vfFilter']
 CONVO = ['def convoFn (fm : FloatModel F) := callFn { fm, meths := [("get_original_tweet_id", false, originalFn fm)] } "Self" Bridge.Src.getConversationId', ("C", "dedupFn")]
@@ -681,19 +733,20 @@ LISTS = "variable (fm : FloatModel F) (fs : List (String × Val F)) (cs : List (
 FORMS = "read_forms carouselBody Src.carouselFilter"
 CAROUSEL = [("C", "carouselCtx"), FORMS, ("C", "carouselFn")]
 SHOWS = [("C", "md5Fn"), ("C", "showsFn"), *CAROUSEL]
-PROOFS = {  # definitions, what the theorem needs in scope, the theorem, the filter that changes and its entry
-    "vf": (VF, "", [("F", "vf_run")], "VFFilter", "⟨alwaysFn Check.fm, vfFn Check.fm⟩"),
+PROOFS = {  # definitions, what the theorem needs in scope, the theorem, the filter that changes and its entry. Without a filter the entry is the selection.
+    "vf": (VF, LISTS, [("B", "shouldDrop_eq"), ("F", "vf_run")], "VFFilter", "⟨alwaysFn Check.fm, vfFn Check.fm⟩"),
     "ancillary": ([("C", "ancillaryFn")], LISTS, [("F", "ancillary_run")], "AncillaryVFFilter", "⟨alwaysFn Check.fm, ancillaryFn Check.fm⟩"),
     "ancestor": ([("C", "ancestorFn")], LISTS, [("F", "ancestor_run")], "AncestorVideoFilter", "⟨ancestorOnFn Check.fm, ancestorFn Check.fm⟩"),
     "ancestorOn": ([("C", "ancestorOnFn")], ASKED + "\n" + SWITCH, [("R", "ancestorOn_run")], "AncestorVideoFilter", "⟨ancestorOnFn Check.fm, ancestorFn Check.fm⟩"),
     "dedup": ([("C", "dedupFn")], "", [("F", "dedup_run")], "DedupConversationFilter", "⟨alwaysFn Check.fm, dedupFn Check.fm⟩"),
     "convo": (CONVO, "", [("F", "late_convo")], "DedupConversationFilter", "⟨alwaysFn Check.fm, dedupFn Check.fm⟩"),
     "carousel": (CAROUSEL, ASKED, [("K", "carousel_body")], "VideoCarouselFilter", "⟨carouselOnFn Check.fm, carouselFn Check.fm P⟩"),
-    "shows": (SHOWS, "", [("K", "shows_run")], "VideoCarouselFilter", "⟨carouselOnFn Check.fm, carouselFn Check.fm P⟩"),
+    "shows": (SHOWS, "", [("K", "md5_run"), ("K", "shows_run")], "VideoCarouselFilter", "⟨carouselOnFn Check.fm, carouselFn Check.fm P⟩"),
     "carouselOn": (['def carouselOnFn (fm : FloatModel F) := callFn { fm, fns := [("video_carousel::is_enabled", TopKProof.isEnabledFn fm), ("video_carousel::is_wanted", TopKProof.isWantedFn fm)] } '
                     '"Self" Src.carouselOn'], ASKED + "\n" + SWITCH, [("R", "carouselOn_run")], "VideoCarouselFilter", "⟨carouselOnFn Check.fm, carouselFn Check.fm P⟩"),
     "size": ([("C", "lateConsts"), *CAROUSEL], "", [("C", "lateConsts_eq")], "VideoCarouselFilter", "⟨carouselOnFn Check.fm, carouselFn Check.fm P⟩"),
-    "top": ([], "", ["theorem limit (fm : FloatModel F) : constV fm Bridge.Src.topKCandidates = some (usz 50) := rfl"], None, None),
+    "top": ([], "", ["theorem limit (fm : FloatModel F) : constV fm Bridge.Src.topKCandidates = some (usz 50) := rfl"], None,
+            "fun x => Examples.placesRun x (Check.number (constV Check.fm Bridge.Src.topKCandidates))"),
 }
 # Item, text, replacement, proof. Each text occurs once in the item.
 EDITS = [
@@ -705,11 +758,11 @@ EDITS = [
     ("dedupConversationFilter", "score > *best_score", "score >= *best_score", "dedup"),
     ("dedupConversationFilter", "unwrap_or(0.0)", "unwrap_or(-1.0)", "dedup"),
     ("dedupConversationFilter", "removed.push(previous);", "", "dedup"),
-    ("getConversationId", ".min()", ".max()", "convo"),
+    ("getConversationId", ".iter()\n        .copied()\n        .min()", ".first()\n        .copied()", "convo"),
     ("carouselOn", "is_enabled", "is_wanted", "carouselOn"),
     ("carouselFilter", ".partition(|candidate| candidate.video_carousel_extra)", ".partition(|candidate| !candidate.video_carousel_extra)", "carousel"),
     ("carouselFilter", ".saturating_sub(1)", ".saturating_sub(0)", "carousel"),
-    ("carouselFilter", "            RESULT_SIZE\n", "            0\n", "carousel"),
+    ("carouselFilter", "            RESULT_SIZE\n", "            0usize\n", "carousel"),
     ("carouselFilter", "Some(BrandSafetyVerdict::MediumRisk) => !drop_medium_risk", "Some(BrandSafetyVerdict::MediumRisk) => !drop_high_risk", "carousel"),
     ("carouselFilter", "None => !drop_high_risk && !drop_medium_risk", "None => !drop_high_risk || !drop_medium_risk", "carousel"),
     ("carouselFilter", "                .filter(|candidate| allowed_source(candidate))\n", "", "carousel"),
@@ -731,13 +784,14 @@ RUST_ONLY = [(RUNNER, "\n                .min(final_candidates.len())", ""), (RU
 
 
 def declaration(name):
-    """The text of one definition or theorem of my files, up to the next line that starts another."""
+    """The text of one definition or theorem, up to the next line that starts another."""
     file, name = name
-    text = read(ROOT / f"LateSelectionProof/{LATE_FILES[file]}.lean")
+    text = read(ROOT / f"{LATE_FILES[file]}.lean")
     m = re.search(rf"^(?:@\[rust\] )?(?:def|theorem) {re.escape(name)}\b.*\n(?:(?:[ \t].*)?\n)*", text, re.M)
     if not m:
         fail(f"no {name} in {LATE_FILES[file]}.lean")
-    return m[0].rstrip()
+    # Bridge/Filters2.lean opens `Src`. Here the text of the copy must be meant.
+    return m[0].rstrip().replace(" shouldDropAction,", " Bridge.Src.shouldDropAction,") if file == "B" else m[0].rstrip()
 
 
 def edited(up, proofs):
@@ -746,12 +800,7 @@ def edited(up, proofs):
     lines = ["import LateCheck" if not proofs else "import LateSelectionProof.Run", "set_option maxRecDepth 100000", "set_option linter.unusedVariables false"]
     spans, tables = [], []
     plain = {p: name for name, _, _, p in reversed(EDITS)}
-    if not proofs:
-        lines += ["import WiringProof.Published"] and []
     for k, (name, old, new, proof) in enumerate([(plain[p], "", "", p) for p in PROOFS] + EDITS):
-        if not proofs and PROOFS[proof][3] is None:
-            tables.append(None)
-            continue
         start = len(lines) + 1
         path, first = PLACE[name]
         text = Top.cut(read(up / path), first, path)
@@ -761,15 +810,20 @@ def edited(up, proofs):
         defs, scope, theorems, which, entry = PROOFS[proof]
         lines += [f"namespace LateSelectionProof.Edit{k}", "open Bridge SelectorProof", "open PageProof (queryV)", "open TopKProof (Request popular moe allowed seen allowedName)", "variable {F : Type}",
                   "set_option linter.unusedSimpArgs false", f"namespace {'Src' if mine else 'Bridge.Src'}"]
-        lines += f'late_item {name} r##"{text.replace(old, new) if old else text}"##'.split("\n") + [f"end {'Src' if mine else 'Bridge.Src'}"]
+        # `late_item` takes functions only. Source.lean and SourceFilters.lean read a constant with `rust_item` too.
+        kind = "rust_item" if "const " in first else "late_item"
+        lines += f'{kind} {name} r##"{text.replace(old, new) if old else text}"##'.split("\n") + [f"end {'Src' if mine else 'Bridge.Src'}"]
         lines += "\n".join(d if isinstance(d, str) else declaration(d) for d in defs).split("\n")
         middle = len(lines) + 1
         if proofs:
             lines += (scope + "\n" + "\n".join(d if isinstance(d, str) else declaration(d) for d in theorems)).split("\n")
+        elif which is None:
+            lines += [f"def texts : Check.Texts := {{ Check.published with select := {entry} }}"]
+            tables.append(f"Edit{k}.texts")
         else:
             body = "(carouselCtx Check.fm P, carouselBody)"
             lines += [f'def texts : Check.Texts := {{ filter := fun P n => if n = "{which}" then some {entry} else lateFilter Check.fm P n, carousel := fun P => {body}'
-                      + (", size := 36" if proof == "size" else "") + " }"]
+                      + (", size := Check.number (constV Check.fm Src.resultSize)" if proof == "size" else "") + " }"]
             tables.append(f"Edit{k}.texts")
         lines += [f"end LateSelectionProof.Edit{k}"]
         spans.append((f"{old!r} to {new!r} in {name}" if old else f"the text of {name}", bool(old), start, middle, len(lines) + 1))
@@ -817,7 +871,7 @@ class Lean:
     def compile(self, path, name, root):
         target = self.lib / f"{name.replace('.', '/')}.olean"
         target.parent.mkdir(parents=True, exist_ok=True)
-        return run(["lean", "-R", root, "-DwarningAsError=true", "-o", target, path], root, LEAN_NUM_THREADS="1", LEAN_PATH=str(self.lib))
+        return run(["lean", "-R", root, "-DwarningAsError=true", "-o", target, path], root, timeout=900, LEAN_NUM_THREADS="1", LEAN_PATH=str(self.lib))
 
     def compile_all(self):
         """As many at the same time as there are workers. A module waits for those that it imports."""
@@ -853,8 +907,7 @@ def check_proofs(name, lines, spans, lean, tmp):
 
 def with_answers(text, lines):
     """The cases, each with the arguments and the answer of `select_videos` in Rust."""
-    cell = lambda s: s[1:-1] if s.startswith("[") else ""
-    return "\n".join(f"{c}#{l.split('|')[-1] if '|' in l else ''}#{cell(l.split('|')[-2]) if '|' in l else ''}" for c, l in zip(text.splitlines(), lines)) + "\n"
+    return "\n".join("#".join([c, *(l.split("|")[-2:] if "|" in l else ["", ""])]) for c, l in zip(text.splitlines(), lines)) + "\n"
 
 
 def reached(items, lines):
@@ -882,12 +935,12 @@ def main():
         fail("; ".join(problems))
     items = cases()
     text = encode(items)
-    # The edits run on every third case and on those with a name.
-    few = [c for k, c in enumerate(items) if k < len(EXAMPLES) + 30 or k % 3 == 0]
+    # The edits run on the cases with a name, on the 30 after them and on every third of the rest.
+    few = [c for k, c in enumerate(items) if k < len(EXAMPLES) + 30 or (k - len(EXAMPLES)) % 3 == 2]
     with TemporaryDirectory(prefix="late-selection-") as folder, ThreadPoolExecutor(WORKERS) as pool, ThreadPoolExecutor(1) as lead:
         tmp = Path(folder).resolve()
         (tmp / "drift").mkdir()
-        print(f"ok    {len(ITEMS)} items of the late filters match upstream, {test_compare(up, tmp / 'drift')} altered copies do not. So do the texts of the selector, the runner, the constructor and the hydrators", flush=True)
+        print(f"ok    {len(ITEMS)} items of the late filters and of the two that remove copies match upstream, {test_compare(up, tmp / 'drift')} altered copies do not. So do the texts of the selector, the runner, the constructor and the hydrators", flush=True)
         base = libraries(tmp / "crates")
         lean = Lean(tmp, pool)
         rust, tests = pool.submit(build, up, base, tmp / "published"), pool.submit(build, up, base, tmp / "tests", None, True)
@@ -906,14 +959,25 @@ def main():
         if "panic" in lines:
             fail("the published program panics")
         for (name, (q, posts, want)), line in zip(EXAMPLES.items(), lines):
-            if want and ids((q, posts), line) != want:
+            if ids((q, posts), line) != want:
                 fail(f"{name}: Rust gives {ids((q, posts), line)}")
-        feed = ids(items[list(EXAMPLES).index("feed_gets_shorter")], lines[list(EXAMPLES).index("feed_gets_shorter")])
-        # 4 and 5 are not in the pool. 3, 6 and 7 are taken, and 1 shows the video of 3.
-        if feed != [[1, 2, 3, 4, 5, 6, 7], [], [2, 4, 5], [1, 3, 6, 7], [2, 4, 5]]:
-            fail(f"feed_gets_shorter: Rust gives {feed}")
+        # `feed` of Examples.lean has a made-up `select_videos`. Upstream's must pick the same: 4 and 5 are not in the pool, and 7 has the media of 3, which comes first.
+        cell = lines[list(EXAMPLES).index("feed_gets_shorter")].split("|")[8]
+        if (picked := [FEED[int(x.split(":")[0])]["id"] for x in cell[1:-1].split()]) != [2, 3, 6]:
+            fail(f"feed_gets_shorter: select_videos picks {picked} in Rust")
+        # The late filters that ran on the posts of `no_refill_distinct`: those that need no switch.
+        ran = re.findall(r"(\w+)\.run kept", lines[list(EXAMPLES).index("no_refill_distinct")].split("|")[2])
+        if ran != ["VFFilter", "AncillaryVFFilter", "DedupConversationFilter"]:
+            fail(f"no_refill_distinct: these late filters ran in Rust: {ran}")
+        # What `distinct_posts_pass_dedup` says, in Rust. All ids are different in both.
+        for name, lost in [("no_refill_distinct", []), ("fifty_one_posts", [30])]:
+            q, posts, _ = EXAMPLES[name]
+            every = [p["id"] for p in posts]
+            got = [[every[int(i)] for i in part.split()] for part in Top.results(driver, encode([(q, posts)]), 1, "early")[0].split("|")]
+            if len(set(every)) != 51 or got != [every, [], [i for i in every if i not in lost], lost]:
+                fail(f"{name}: the filters that remove copies give {got} in Rust")
         print(f"ok    upstream's files compile, their {count} tests pass and the published values are as written. {len(EXAMPLES)} named requests give in Rust what the theorems say. "
-              f"51 posts: {len(STAY)} in the result, and 51 is not", flush=True)
+              f"51 different posts, which DropDuplicatesFilter and RetweetDeduplicationFilter all keep: {len(SEEN)} in the result, and 51 is not", flush=True)
         jobs = []
         texts = [(PLACE[n][0], old, new) for n, old, new, _ in EDITS]
         # An edit is made inside its item. A short text can occur elsewhere in the file.
@@ -925,7 +989,7 @@ def main():
         part = encode(few)
         plain = Top.results(driver, part, len(few))
         modules = compiled.result()
-        (tmp / "LateCheck.lean").write_text(CORE + "")
+        (tmp / "LateCheck.lean").write_text(CORE)
         if (done := lean.compile(tmp / "LateCheck.lean", "LateCheck", tmp)).returncode:
             fail(f"the driver in Lean\n{done.stdout[:3000]}")
         proofs = [pool.submit(check_proofs, name, *made, lean, tmp) for name, made in [
@@ -935,7 +999,7 @@ def main():
         def ask(name, body, file, stdin):
             (tmp / file).write_text(stdin)
             (tmp / f"{name}.lean").write_text(body)
-            done = run(["lean", "--run", tmp / f"{name}.lean"], tmp, LEAN_NUM_THREADS="1", LEAN_PATH=str(lean.lib))
+            done = run(["lean", "--run", tmp / f"{name}.lean"], tmp, timeout=900, LEAN_NUM_THREADS="1", LEAN_PATH=str(lean.lib))
             if done.returncode:
                 fail(f"{name}\n{done.stdout[:3000]}")
             return done.stdout.split("\n")[:-1]
@@ -962,10 +1026,10 @@ def main():
             if not changed[-1]:
                 fail(f"edit {k} changes nothing in compiled Rust: {(EDITS + ORDERS + RUST_ONLY)[k]}")
             answers.append(got)
-        lines_, _, tables = edited(up, False)
-        more, _, named = orders(up, False)
+        lines_, spans, tables = edited(up, False)
+        more, ordered, named = orders(up, False)
         # The copies of the unedited texts come first.
-        todo = [(t, plain if i < len(PROOFS) else answers[i - len(PROOFS)]) for i, t in enumerate(tables) if t]
+        todo = [(t, plain if i < len(PROOFS) else answers[i - len(PROOFS)]) for i, t in enumerate(tables)]
         todo += [(t, plain if i == 0 else answers[len(EDITS) + i - 1]) for i, t in enumerate(named)]
         for i, (t, real) in enumerate(todo):
             (tmp / f"asked{i}").write_text(with_answers(part, real))
@@ -979,14 +1043,23 @@ def main():
             return ask(f"Follow{k}", f"import LateFollow\ndef main : IO Unit := do\n{calls}\n", f"unused{k}", "")
 
         said = [l.split("\t", 1) for job in [pool.submit(follow, k) for k in range(WORKERS)] for l in job.result()]
-        for i, (t, real) in enumerate(todo):
-            agree(f"{t}: an edited text", few, [l for n, l in said if n == str(i)], real)
+        whats = [s[0] for s in spans + ordered]
+        given = [[l for n, l in said if n == str(i)] for i in range(len(todo))]
+        for (t, real), what, mine in zip(todo, whats, given):
+            if other := [a for a, b in zip(mine, real) if a != b]:
+                print(f"differs in {len(other)} of {len(few)} requests: {t}, {what}. Lean {other[0][:200]}", flush=True)
+        for (t, real), what, mine in zip(todo, whats, given):
+            agree(f"{t}, {what}", few, mine, real)
         k = next(i for i, e in enumerate(EDITS) if e[0] == "topKCandidates")
-        back = ids(few[0], answers[k][0])
+        own, late = (list(EXAMPLES).index(n) for n in ("no_refill_distinct", "fifty_one_posts"))
+        back = ids(few[late], answers[k][late])
         if 51 not in back[0] or 51 not in back[4]:
             fail("with 51 places post 51 is selected")
+        # `no_refill_distinct` says the same of Lean. Only the number of places differs from the published run above.
+        if (back := ids(few[own], answers[k][own])) != [list(range(1, 52)), [], [*SEEN, 51], HIDDEN, [*SEEN, 51]]:
+            fail(f"no_refill_distinct with 51 places: Rust gives {back}")
         print(f"ok    {len(EDITS)} edits of the texts and {len(ORDERS)} of the order change what compiled Rust does, in {min(changed)} to {max(changed)} of {len(few)} requests. Each breaks its proof, and "
-              f"{len(PROOFS) + 1} copies of the unedited texts compile. Lean gives what Rust gives for {len(todo) - len(PROOFS)} of them. {len(RUST_ONLY)} edits of the runner change Rust too. With 51 places, post 51 is in the result", flush=True)
+              f"{len(PROOFS) + 1} copies of the unedited texts compile. Lean gives what Rust gives for all {len(EDITS) + len(ORDERS)}. {len(RUST_ONLY)} edits of the runner change Rust too. With 51 places, post 51 is in the result of both requests", flush=True)
     print(f"PASS in {time.monotonic() - clock:.0f} s")
 
 
