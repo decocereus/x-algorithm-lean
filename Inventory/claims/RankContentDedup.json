@@ -1,0 +1,76 @@
+[
+ {
+  "id": "rank-content-dedup-text",
+  "level": "differential",
+  "check": "checks/RankContentDedup.py",
+  "theorems": [
+   "RankContentDedup.text_is_rule",
+   "RankContentDedup.no_config",
+   "RankContentDedup.switched_off",
+   "RankContentDedup.no_post"
+  ],
+  "sources": {
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "The parsed content_dedup::apply, run from its first line to its last, changes the scores by a greedy rule. The posts with a finite score are visited from the highest score down by total_cmp, and on a tie by the smaller index. A post that shares a nonzero post id, a media id or, with the second switch, a digest with a post that kept its score loses its own and adds no key. Without parameters or with the switch off nothing changes. A finite score without a post is a panic.",
+  "gaps": "The Rust meaning (Bridge.eval, and the sort, sets, decode and metrics in ContentProof/Semantics.lean) is written by hand and compared with rustc on samples. It is not proved against Rust. A message is assumed to have the fields that the text reads, with decode returning the payload or an error. The schema is not in the release. Digests and media ids are opaque: they are only compared. No theorem is about the values of the metrics. The parameters exist only with a config, which is off by default, and what X deploys is not published. rank makes one score for each post, so the panic is about other callers."
+ },
+ {
+  "id": "rank-content-dedup-rule",
+  "level": "model",
+  "check": "checks/RankContentDedup.py",
+  "theorems": [
+   "RankContentDedup.one_row",
+   "RankContentDedup.above_is",
+   "RankContentDedup.not_ranked",
+   "RankContentDedup.no_repeat_left",
+   "RankContentDedup.best_stays",
+   "RankContentDedup.same_as_scoring"
+  ],
+  "sources": {
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "For the greedy rule: a row with a finite score loses it iff a row above it keeps its own and shares a key, and otherwise keeps the same score. Above means a higher score under total_cmp, or the same score and a smaller index. Missing, NaN and infinite scores stay and block nothing. No two rows that keep a finite score share a key. The first row keeps its score. The rule is Scoring.dedup.",
+  "gaps": "These are statements about the rule. That the text follows it is rank-content-dedup-text, with its limits. A cleared score is no removal: without DPP, rank sends 0.0 for it, which is not part of this claim."
+ },
+ {
+  "id": "rank-content-dedup-entry",
+  "level": "model",
+  "check": "checks/RankContentDedup.py",
+  "theorems": [
+   "RankContentDedup.entry"
+  ],
+  "sources": {
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "RankReplyPath.lean runs the switches of this function and has its body as a parameter. If that parameter is the rule for the posts of the message, its function is the whole parsed text, with the switch on.",
+  "gaps": "This is about one call. The theorems about whole requests in RankReplyPath.lean and RankRoundTrip.lean are not restated with the rule. The other stages before and after it are not part of this claim."
+ },
+ {
+  "id": "rank-content-dedup-examples",
+  "level": "model",
+  "check": "checks/RankContentDedup.py",
+  "theorems": [
+   "RankContentDedup.every_message",
+   "RankContentDedup.declared_switches",
+   "RankContentDedup.repeats",
+   "RankContentDedup.different",
+   "RankContentDedup.order_matters",
+   "RankContentDedup.special_values",
+   "RankContentDedup.other_lengths"
+  ],
+  "sources": {
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "Small requests that the kernel computes, all with different post ids: reposts, quotes, shared media, media from another post and shared digests, each with a repeat, and four requests without one. The order, ties, scores below zero, NaN, infinity, the two zeros, and lists with more or fewer scores than posts. Every list of posts has a message, so the conditions can be met. Both switches are true in the declared parameters.",
+  "gaps": "The posts and scores are made up. In For You two filters before the scorers leave one post for each original, so the requests with a post and its repost are not sent there. That is read from the source and not proved here. The declared values count only with a config."
+ }
+]
