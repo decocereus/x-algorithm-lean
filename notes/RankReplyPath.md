@@ -81,7 +81,7 @@ It reuses `ScoringInputs`, `LocalValue` and `RankerOutcome` without changing the
 
 - **The Rust meaning.** `ReplyPathProof/Semantics.lean` is written by hand. It is compared with rustc on samples and not proved. Functions are linked by name.
 - **The request holds the pool.** `with_config`, `off_round`, `off_stage` and `on_round` need it.
-- **The stages after their switches.** What demotion, content dedup and the critic do to the scores is an arbitrary function. That it keeps the length is a hypothesis. In Rust the stages get a slice, which cannot change its length.
+- **The stages after their switches.** This proof takes demotion, content deduplication and the critic as functions that preserve the number of scores. In Rust the stages get a slice, which cannot change its length. [RankContentDedup](RankContentDedup.md) separately proves the duplicate-content rule. Its `entry` theorem relates that rule to the function supplied here.
 - **DPP.** Its closing expression is parsed as an excerpt, under a signature that is ours. Its scores, the history and the semantic codes are arbitrary. `spawn_blocking` is a model of tokio in a build that unwinds on a panic.
 - **The value model.** `rank_source` and the theorems on DPP take its result as given. `model_panics` says what follows if it panics, and not when it does.
 - **Conditions of `with_config`.** Those of `LocalValue.ranker_source`, no DPP, no debias, and later stages that change nothing. So it says nothing about a pool in which content dedup finds a repeat. Dedup is on by default, and serves such a post with 0.

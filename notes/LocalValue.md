@@ -113,7 +113,7 @@ It reuses `Scoring`, `ScoreComposition`, `MachineBridge`, `Bridge`, `ScoringInpu
 
 Not part of the target, and not covered:
 
-- **Content dedup.** It runs in the ranker after the value model and is **on by default**. A post that repeats, quotes or reuses the media of a post with a higher score is served with 0. A fallback skips it, so such posts keep their local scores. No theorem here has this. The pools above have no repeats.
+- **Content deduplication.** The [separate proof](RankContentDedup.md) covers this step after the value model. Its switch defaults to on when a configuration is loaded. The server starts without one by default. A post loses its score here only if it shares a key with an earlier post that kept its score. The pools above have no repeats.
 - Negativity demotion and the critic, which are off by default, and DPP.
 - The values that X uses.
 

@@ -66,6 +66,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | How Home Mixer merges the ranker's scores with local scores | [RankerOutcome](RankerOutcome.lean), [OutcomeProof/](OutcomeProof) | Parsed and tested with supplied service replies and value-model inputs | [Ranker outcomes and limits](notes/RankerOutcome.md) |
 | When local scoring and the ranker's value model disagree | [LocalValue](LocalValue.lean), [LocalValueProof/](LocalValueProof) | Parsed local scorer and unconfigured score path. Comparison tested against Rust with supplied predictions and request data | [Score comparisons and assumptions](notes/LocalValue.md) |
 | DPP, dedup, debias and cold start | [Reranking](Reranking.lean) | Model, tested | [Reranking](notes/Reranking.md) |
+| Which posts lose their score when content overlaps | [RankContentDedup](RankContentDedup.lean), [ContentProof/](ContentProof) | Tested against compiled Rust on 362 synthetic requests. Covers the scores immediately after this step. | [Duplicate-content examples and limits](notes/RankContentDedup.md) |
 | Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
 | Which of the five Phoenix scorers run and how their results reach the top-50 selector | [FiveScorers](FiveScorers.lean), [FiveProof/](FiveProof) | Parsed scoring loop, enable checks and selector with supplied predictions, ranking replies and switches. The selection guarantee excludes NaN scores. | [Scoring through selection](notes/FiveScorers.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
@@ -150,6 +151,14 @@ The pipeline lists five scorers. Under the published defaults, only Phoenix and 
 In [two examples with all five enabled](notes/FiveScorers.md#requests-that-the-kernel-runs), Phoenix supplies a page slot in one run and leaves the picks empty in the other. With a slot, the decoder assigns the scores and exploration makes no draw. Without a slot, exploration draws the order. Enabling both steps does not shuffle the posts twice.
 
 The [comparison with Rust](notes/FiveScorers.md#what-the-check-compares) exercised all five scorers in 58 of 1,171 synthetic requests. Lean and Rust agreed exactly on 1,102 requests. In the remaining 69, a NaN score made a sort's comparisons inconsistent. Lean stopped there. Rust returned a result in 59 and stopped in 10. The check counts none of those 69 as agreement. These examples describe selection before the later filters and feed limits.
+
+### Can two quotes compete when the original is absent?
+
+Yes, when the ranker has a configuration, content deduplication is enabled and the request includes the shared quote ID. In [one example](notes/RankContentDedup.md#small-requests), two posts quote the same original. Their scores are 5 and 3. The original is absent. The ranker visits 5 first, records the quoted ID and clears the score of 3 when it encounters that ID again.
+
+Only posts that keep their score can block another post. Suppose A uses media ID 701, B uses 701 and 702, and C uses 702. If A scores 9, B scores 5 and C scores 3, A blocks B. Since B adds no IDs, C keeps its score. If B has the highest score, it blocks both A and C.
+
+Config sync is off under the published startup defaults. The [comparison with Rust](https://github.com/decocereus/x-algorithm-lean/actions/runs/51442870817) checks this scoring step with supplied inputs. It cannot tell us how often X enables the rule or which posts a viewer sees.
 
 ### Does a missing score turn into zero?
 
