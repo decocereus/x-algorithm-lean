@@ -1,0 +1,86 @@
+# No post twice at the scorers
+
+[FiveScorers](FiveScorers.md) follows a request from the filters to the selection. It takes the list that the filters left as given. `EarlySelection.lean` starts one stage earlier, at the posts that the hydrators left. It runs the published filters in the text of [xai-org/x-algorithm](https://github.com/xai-org/x-algorithm/tree/706805eb64838b32149655d53aad106794f71122) (Apache-2.0) at `706805eb64838b32149655d53aad106794f71122`.
+
+```sh
+python3 -B checks/EarlySelection.py /path/to/x-algorithm
+```
+
+The check needs Lean 4.37.1, `rustc` and the Python standard library.
+
+**Status: draft.** Neither the Lean files nor the comparison with compiled Rust has run yet. Only the parts of the check that need neither have run: the texts match upstream, 36 altered copies are refused, and so are 38 altered texts of the other filters. The claims are at `differential` and `model`. None closes an obligation. No person has reviewed the work.
+
+## The result
+
+`request_to_scorers` is about every finished run of the parsed `execute_stages` with the 22 filters that the parsed constructor lists. If the hydrators left well-formed posts, then:
+
+- The scorers get some of these posts, in the same order. Only `retrieval_sources` can differ.
+- **No id and no original is there twice.** The original is the reposted post, or the post itself.
+- The conclusions of `FiveScorers.in_request` hold for these posts, and the rivals for the 50 places are different in both ways too.
+
+Copies among the hydrated posts are allowed. That the output has none is a conclusion and not an assumption.
+
+| Filter | Place | Keeps |
+| --- | --- | --- |
+| `DropDuplicatesFilter` | 1 | The first post of each id |
+| `OONRetweetReplyFilter` | 8 | See below |
+| `RetweetDeduplicationFilter` | 10 | The first post of each original |
+
+None of the three has a switch of its own. The post that stays gets the retrieval sources of the copies that go.
+
+`OONRetweetReplyFilter` removes a repost if `in_network` is `Some(false)`. It removes such a reply too, unless `EnablePhoenixOonReplies` is on and the post came from Phoenix retrieval for Home. With `PhoenixOonRepliesRootOnly` on, it must also reply to the root of its conversation. A reply without ancestors goes in any case. **A post whose network is unknown counts as followed.** Both switches are `false` by the published defaults.
+
+## 51 posts
+
+| Posts before the filters | After the three |
+| --- | --- |
+| 51 with different originals | 51 |
+| 51 with different ids, of which 2 and 30 repost one post | 50, without 30 |
+| A repost by a muted author, then 51 different posts | 52, and 51 after the mute |
+
+So the second list cannot be what the scorers get (`not_a_scoring_input`). It can only be put there by hand.
+
+## A muted repost can take another one with it
+
+`muted_repost`: a muted author reposts a post, and then another author reposts it too. `RetweetDeduplicationFilter` keeps the first. `AuthorSocialgraphFilter` comes later and removes it for the mute. **Neither repost is left.** If the other author's repost came first, or if the mute were looked at first, that repost would stay.
+
+The place of `OONRetweetReplyFilter` matters in the same way (`order_matters`). It runs before the originals are compared, so a repost from outside the network cannot win and then be removed.
+
+## What is assumed
+
+- **The other 19 filters only leave posts out** (`Thins`). What one keeps is a sublist of what it got. No theorem is about their texts. The check looks for anything else that is done with the list, and runs each filter on samples.
+- **The hydrated posts are well-formed** (`Typed`, `FiveProof.Whole`). They have the fields that the texts read, with their types. No theorem says that the published sources and hydrators leave such posts.
+- **`Filter::run` passes the result of `filter` on**, panics or never returns (`Wrap`). Its text is not run here.
+- **The switches are in the feature table**, with their types.
+- **All assumptions of [FiveScorers](FiveScorers.md#limits)**, stated about the posts before the filters. One is that no post comes with an attached ranking.
+
+`assumptions_hold` says that made-up requests meet all of these. `whole_pipeline` has four that the kernel runs through the whole parsed pipeline. The mute is a definition in Lean there. In `muted_repost` it is the parsed text.
+
+## What the check does
+
+1. It compares 8 embedded texts, the runner and the constructor with upstream.
+2. It compiles upstream's 36 filter files and `run_filters` unmodified, with the stand-ins of [Filters](../checks/Filters.py). Each of the 19 filters must only leave posts out. After all 22, no id and no original may be there twice.
+3. 16 named requests must give in Rust what the theorems say. These and 400 random ones must give the same in Lean: the kept posts, the removed posts and their sources.
+4. 11 edits of the texts and 2 of the constructor must change what Rust does and break a proof. Lean must follow them. After three of the edits, and without `RetweetDeduplicationFilter`, copies must get through.
+
+The tests in upstream's filter files are not run. The Lean side of the comparison has its own loop over the filters. The parsed `execute_stages` runs only in the kernel, on the four requests. This is why the claim about whole requests is at `model`.
+
+## Not covered
+
+- **An original can be the id of another post that stays** (`repost_of_a_repost`). 9 reposts 1 and 5 reposts 9, and both stay.
+- Two posts with the same text or media are different posts here.
+- Whether the first copy is the better one. The order comes from the sources.
+- A run that panics or never ends.
+- How often any of this happens. All posts here are made up.
+
+## Files
+
+| File | Content |
+| --- | --- |
+| `EarlySelection.lean` | The statements |
+| `EarlySelectionProof/Posts.lean` | A post after the hydrators |
+| `EarlySelectionProof/Dedup.lean`, `Filters.lean` | `deduplicate` and the three filters |
+| `EarlySelectionProof/Wired.lean`, `Request.lean` | The filters in the runner, and one request to its selection |
+| `EarlySelectionProof/Examples.lean`, `Met.lean` | Made-up requests, and that they meet the assumptions |
+
+These files have no upstream text of their own. They run the texts in `Bridge/SourceFilters.lean`, `Activation.lean` and `WiringProof/Source.lean`, under Apache-2.0.
