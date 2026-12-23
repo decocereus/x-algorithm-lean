@@ -10,7 +10,7 @@ The check needs Lean 4.37.1, `rustc` and the Python standard library. The proofs
 
 **Status: reviewed once, and `home-scoring-1` stays open.** The review is of 2026-12-23. [It](#review) corrected statements and added theorems and controls. The additions have not been reviewed by anyone else. What is said about the parsed text of `rank`, its helpers and the gRPC method is at `source`. The switches of the later stages, the length of the DPP list and the way back to the home mixer are at `differential`, and the examples at `model`.
 
-This is the server half of a gap in [LocalValue](LocalValue.md), which assumed the reply. The client half is in [RankRequestPath](RankRequestPath.md). No theorem joins the two halves: that the request holds the pool is a condition here.
+This is the server half of a gap in [LocalValue](LocalValue.md), which assumed the reply. The client half is in [RankRequestPath](RankRequestPath.md). The server proof here assumes the request contains the local pool. [RankRoundTrip](RankRoundTrip.md) derives that correspondence in a single run by passing the client's message directly to the server.
 
 ## The answer
 
