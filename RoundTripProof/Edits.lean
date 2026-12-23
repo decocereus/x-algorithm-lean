@@ -31,8 +31,8 @@ theorem ask_stale : both.run { ask := some Edited.askStale } =
 /-- **If the service left out the last row**, the repost would keep its local score and the fallback would be recorded. -/
 theorem drop_last : both.run { answer := some Edited.dropLast } = ⟨.returned, [seen 1 2 2, seen 2 3.5 3.5], [(1, 0, some (2 : Float).toBits), (2, 1, some (3.5 : Float).toBits)],
       [(1, (2 : Float).toBits)], ["missing_candidate"]⟩ := by decide +kernel
-/-- The dedup makes no difference then. With a row of zero the repost ends with zero and there is no fallback, see `cleared_row`. -/
-theorem drop_cleared : cleared.run { answer := some Edited.dropLast } = ⟨.returned, [seen 1 2 2, seen 2 3.5 3.5], [(1, 0, some (2 : Float).toBits), (2, 1, some (3.5 : Float).toBits)],
-      [(1, (2 : Float).toBits)], ["missing_candidate"]⟩ := by decide +kernel
+/-- **The row of the second post is missing**, with the server of `cleared_row`. The post keeps its local score and the fallback is recorded. With a row of zero it ends with zero and there is none. -/
+theorem drop_cleared : cleared.run { answer := some Edited.dropLast } = ⟨.returned, [seen 1 3.5 3.5, seen 2 2 2], [(1, 0, some (3.5 : Float).toBits), (2, 0, some (2 : Float).toBits)],
+      [(1, (3.5 : Float).toBits)], ["missing_candidate"]⟩ := by decide +kernel
 
 end RoundTripProof.Examples

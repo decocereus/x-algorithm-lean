@@ -42,9 +42,8 @@ theorem copy_ids {cs : List (Cand α)} {ss : List α} (len : ss.length = cs.leng
   · rw [List.getElem?_eq_getElem lt, List.getElem?_eq_getElem (l := ss) (i := i) (by omega)]; rfl
   · rw [List.getElem?_eq_none (Nat.le_of_not_lt lt)]; rfl
 
-/-- **A server as in the release**, that can be reached and has a permit. Its `compute` is the parsed one, around any weights, scorer, rules and debias. -/
+/-- **A server as in the release**, that has a permit. Its `compute` is the parsed one, around any weights, scorer, rules and debias. -/
 structure Plain (fm : FloatModel α) (s : Site α) : Prop where
-  up : s.down = none
   permit : s.around.permit = true
   no_config : s.server.config = false
   no_dpp : s.server.dpp = none
@@ -65,18 +64,18 @@ structure FromRow (O : OutcomeProof.Outside α) (q : Req α) (cs : List (Cand α
 
 /-- **There and back, with nothing assumed about the rows.** The parsed `score` sends its request, the parsed service answers it, and `score` merges the answer, all in one run.
 Every candidate comes back at its place, with the score that the cold start gave it, and that score is from the row with its own id. -/
-theorem copy_round (C : Client fm at' M E marks q f a cs ps p k) (P : ∀ vs past, Plain fm (at' vs past)) (b : Built) (st : Val α) (t : Past α)
-    (sorts : ∀ o, Drawn (World fm at' M E marks) q cs t o → ∀ vs past, ∃ l, (at' vs past).around.sorts order ((copyOf cs o.scores).map Row.enc) = .ok l) :
+theorem copy_round (C : Client fm at' M E marks q f a cs ps p k) (U : Reached at' k) (P : ∀ vs past, (at' vs past).down = none → Plain fm (at' vs past)) (b : Built) (st : Val α) (t : Past α)
+    (sorts : ∀ o, Drawn (World fm at' M E marks) q cs t o → ∀ vs past, (at' vs past).down = none → ∃ l, (at' vs past).around.sorts order ((copyOf cs o.scores).map Row.enc) = .ok l) :
     ∃ o R cs' t', RankerOutcome.Local (World fm at' M E marks) q cs p o ∧ Drawn (World fm at' M E marks) q cs t o ∧
       Round fm at' M E marks q f a cs ps k b st t o R (copyOf cs o.scores) cs' t' ∧
       cs'.map Cand.id = cs.map Cand.id ∧ cs'.map Cand.score = o.scores.map some ∧
       ∀ i c, cs[i]? = some c → ∃ x, cs'[i]? = some x ∧ FromRow (World fm at' M E marks) q cs o (copyOf cs o.scores) i c x := by
-  obtain ⟨o, R, cs', t', L, D, r⟩ := closed C b st t (fun R => copies fm (posts R)) (by
+  obtain ⟨o, R, cs', t', L, D, r⟩ := closed C U b st t (fun R => copies fm (posts R)) (by
     intro o R L D ⟨ts, ls, mk, _, _, s⟩
     have n := RankerOutcome.scored_each L
     have e := sent_copies (fm := fm) s C.length n C.holds
     simp only [e]
-    exact ⟨copy_ids n, fun vs past => ⟨(P vs past).up, by rw [plain_serves (P vs past) R (by rw [e]; exact sorts o D vs past), e]⟩⟩)
+    exact ⟨copy_ids n, fun vs past u => by rw [plain_serves (P vs past u) R (by rw [e]; exact sorts o D vs past u), e]⟩)
   have n := RankerOutcome.scored_each L
   obtain ⟨ts, ls, mk, _, _, s⟩ := r.sent
   rw [sent_copies s C.length n C.holds] at r

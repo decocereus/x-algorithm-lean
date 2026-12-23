@@ -150,7 +150,9 @@ The pipeline lists five scorers. Under the published defaults, only Phoenix and 
 
 In [two examples with all five enabled](notes/FiveScorers.md#requests-that-the-kernel-runs), Phoenix supplies a page slot in one run and leaves the picks empty in the other. With a slot, the decoder assigns the scores and exploration makes no draw. Without a slot, exploration draws the order. Enabling both steps does not shuffle the posts twice.
 
-The [comparison with Rust](notes/FiveScorers.md#what-the-check-compares) exercised all five scorers in 58 of 1,171 synthetic requests. Lean and Rust agreed exactly on 1,102 requests. In the remaining 69, a NaN score made a sort's comparisons inconsistent. Lean stopped there. Rust returned a result in 59 and stopped in 10. The check counts none of those 69 as agreement. These examples describe selection before the later filters and feed limits.
+The [Linux comparison](notes/FiveScorers.md#what-the-check-compares) ran the same 1,171 synthetic requests on x86-64 and ARM64. On each machine Rust ran all five scorers in 58 requests. That counts how often the test exercised all five, regardless of the outcome.
+
+On each machine Lean matched Rust on 1,102 requests. For carousel scores that were NaN, Lean used the sign Rust recorded. In two requests that sign changed the order of extra videos. In the remaining 69 requests an inconsistent sort comparison prevented an exact check, so they are excluded from the match count. These tests end at selection, before the later filters and feed limits.
 
 ### Can two quotes compete when the original is absent?
 
@@ -170,7 +172,9 @@ If a whole row is missing from a reply, [Home Mixer keeps that post's local scor
 
 Under the published startup defaults, a successful reply and a failed call can leave [the same post IDs in the same order, with identical final and weighted scores](notes/RankRoundTrip.md). Home Mixer scores each post before the call. The default ranker returns those scores. If the call fails, Home Mixer keeps the scores it already had.
 
-The proof compares the same posts and cold-start draw, with distinct IDs, no attached ranking and no cached critic. It follows the request through the server and back to Home Mixer, assuming the message arrives intact. A server with its own scoring configuration can change the scores. The proof ends before feed selection.
+The proof compares the same posts, clock and cold-start draw, with distinct IDs, no attached ranking and no cached critic. It follows the request through the server and back to Home Mixer, assuming the message arrives intact. The modeled post fields agree even though a failed call records a fallback and can trigger a retry. A server with its own scoring configuration can change the scores. The proof ends before feed selection.
+
+The [round-trip comparison](notes/RankRoundTrip.md#the-check) matched Rust on 234 synthetic runs. Of the 203 runs that sent a request, 46 met the default-path theorem's conditions and seven met the configured theorem's conditions. In the configured tests, the effect of content deduplication came from Rust. The [separate check](notes/RankContentDedup.md#the-check) tests that function independently.
 
 ### Can a boost leave a post in the same position?
 

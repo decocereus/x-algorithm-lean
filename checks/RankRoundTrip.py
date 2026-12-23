@@ -8,16 +8,19 @@ checks/RankReplyPath.py. `--built DIR` takes compiled modules from DIR if each h
 
 1. The upstream files are the pinned ones. Each text of RoundTripProof/Edited.lean is an item of upstream with one change.
 2. RankRoundTrip.lean and everything it imports compile without warnings. Its theorems use only Lean's standard axioms, and the kernel accepts the owned modules
-   again in a replay. No forbidden construct appears in them. The claims name the public theorems, discharge nothing, and none of them is at `source`.
+   again in a replay. No forbidden construct appears in them. The claims name the public theorems and what they are about, discharge nothing, and none of them is at `source`.
 3. The loop on rustc. `VMRanker::score`, compiled from upstream, runs once with a ranker that fails, and its request is captured. The gRPC method, compiled from upstream
    with `rank`, answers exactly this request. Then `score` runs again on the same input with that answer. It must send the same request again.
 4. The loop in Lean, on the same input. The parsed `score` runs in the `World` of the theorems, which makes its own request and its own answer. It is given neither. The lookups,
-   every field of every request, every row of every answer, and the posts at the end must be those of rustc.
-5. For the runs that `there_and_back` is about, the compiled programs must do what it says: each post has the score that was sent for it, as after the failed call.
-6. Small controls: a repost alone, a post with a score of zero, a post with its repost, and two posts with one id.
+   every field of every request, every row of every answer, the fallbacks that are counted, and the posts at the end must be those of rustc.
+5. The runs that meet the conditions of `there_and_back` are counted apart from the others, and so are those that meet the conditions of `with_config`. In the first the compiled programs must do
+   what the theorem says: each post has the score that was sent for it, all its fields are those after the failed call, and only the failed call counts a fallback.
+6. Small controls. Some are lists that can get to this scorer: a post or a repost alone, a post with a score of zero, two posts with one picture, and two posts with the ids, authors, network marks and cached scores of `config_example`, where the
+   compiled programs must give the numbers of that theorem. The others are lists that For You does not send: a post with its repost, and two posts with one id.
 7. Edits of the request, of the answer, and of the merge go through both. Each must change some run, and both must agree on every run.
 
-Recorded from rustc and given to the evaluator: what the body of content dedup does to the scores. Not compared: DPP, debias, a value model with reported heads, NaN, and timeouts.
+Recorded from rustc and given to the evaluator: what the body of content dedup does to the scores. Not compared: DPP, debias, a value model with reported heads, NaN, timeouts, and all
+metrics but the fallbacks of `score`.
 Agreement on samples is evidence about the evaluators on this platform, not a proof. The messages, their bytes, the clients, the services and the switches are stand-ins. In particular
 nothing is encoded: this file hands each field over under its name. Everything is built in a private temporary directory.
 """
@@ -50,6 +53,7 @@ EDITS = [
     ("dropLast", "rankedCandidates", "        .zip(final_scores)\n", "        .zip(final_scores)\n        .take(req.candidates.len() - 1)\n"),
     (None, "rank", "s.unwrap_or(0.0)", "s.unwrap_or(1.0)"),
     (None, SCORE, "returned.remove(&c.tweet_id)", "returned.remove(&c.author_id)"),
+    (None, SCORE, "if missing > 0 {", "if missing > 1 {"),
 ]
 
 
@@ -70,6 +74,7 @@ def check_claims(files):
     public = {"RankRoundTrip." + n for n in re.findall(r"^theorem (\w+)", (ROOT / "RankRoundTrip.lean").read_text(), re.M)}
     need({t for c in claims for t in c["theorems"]} == public, "the claims and the public theorems differ")
     need(not any("discharges" in c for c in claims) and {c["level"] for c in claims} <= {"differential", "model"}, "a claim says more than this check shows")
+    need(all(c["sources"] for c in claims), "a claim names no upstream source, which VerifyAll.py refuses")
     for path in {p for c in claims for p in c["sources"]}:
         need(path in files, f"the claims name {path}, which is not pinned here")
         for n in {n for c in claims for n in c["sources"].get(path, [])}:
@@ -90,6 +95,17 @@ def lean_modules():
         code = re.sub(r'/-.*?-/|--[^\n]*|r##".*?"##', "", texts[name], flags=re.S)
         need(not re.search(I.FORBIDDEN, code), f"{name} uses a construct this check forbids")
     return texts
+
+
+# ---------------------------------------------------------------- the home mixer
+
+def count_fallbacks():
+    """`record_fallback` of the home mixer writes to a stand-in that remembers it. It is shown after the calls of a run."""
+    Q.CRATES["xai_stats_receiver"] = """thread_local! { pub static SEEN: std::cell::RefCell<Vec<String>> = Default::default(); }
+pub struct R; impl R { pub fn incr(&self, name: &str, labels: &[(&str, &str)], n: u64) {
+  if name.ends_with(".local_score_fallback") { SEEN.with(|s| s.borrow_mut().push(format!("fallback {} {n}", labels[0].1))) } } }
+pub fn global_stats_receiver() -> Option<R> { Some(R) }"""
+    Q.MAIN = P.patched(Q.MAIN, ('let calls = now(|n| n.log.join(" ; "));', 'let calls = now(|n| n.log.iter().cloned().chain(xai_stats_receiver::SEEN.take()).collect::<Vec<_>>().join(" ; "));'))
 
 
 # ---------------------------------------------------------------- the ranker, on a request of the home mixer
@@ -207,7 +223,8 @@ def main (args : List String) : IO Unit := do
 def runner(files):
     """The runner of checks/RankRequestPath.py for the whole of `score`, with the service in place of the scripted answers."""
     text = Q.WHOLE[:Q.WHOLE.index("def main (args")]
-    text = P.patched(text, ("import RankRequestPath", "import RankRoundTrip"), ("def runWhole (tree : Option Rs)", LOOP + "\ndef runWhole (I : Items) (tree : Option Rs)"),
+    text = P.patched(text, ("import RankRequestPath", "import RankRoundTrip"), ('    | "rank", [.ctor _ [.str c], _, r] =>', '    | "record_fallback", [.str r, .int _ n] => some s!"fallback {r} {n}"\n    | "rank", [.ctor _ [.str c], _, r] =>'),
+        ("def runWhole (tree : Option Rs)", LOOP + "\ndef runWhole (I : Items) (tree : Option Rs)"),
         ('  unless (← get).isEmpty do return "leftover input"\n', '  let config ← flag; let permit ← flag; let dedup ← vec (do return (← vec (opt num), ← vec (opt num)))\n  unless (← get).isEmpty do return "leftover input"\n'),
         ("  let O' := RankRequestPath.filled fm O (elsewhere c) marks\n", """  -- The scripted answers say only which route is down.
   let downOf := fun (r : Reply (Except V (List (OutcomeProof.Row Float)))) => match r with | .gave (.ok _) => none | _ => some (Val.str "scripted")
@@ -249,36 +266,53 @@ class Gen(Q.Gen):
             line[i + 5 + int(line[i + 4])] = "0"   # After the user, the time, two switches and the topics.
         return " ".join(line), config, r.random() < 0.92, r.choice([(0, 0), (0, 0), (0, 0), (1, 0), (0, 1), (1, 1)])
 
-    def small(self, posts, config=False, cached=False):
-        """Posts with one number each: id, id of the original or None, and a like prediction. With `cached` the number is the cached weighted score, which is served as it is."""
-        lines = [self.single(i, original).split() for i, original, _ in posts]
+    def small(self, posts, config=False, cached=False, second=False):
+        """Posts with one number each: id, id of the original or None, a like prediction, and what else is not as in `single`. With `cached` the number is the cached weighted score, which is
+        served as it is. With `second` there is an xDS client whose route is down, and DNS is tried after it."""
+        lines = [self.single(i, original).split() for i, original, *_ in posts]
         lone = self.single(None).split()
         i = next(k for k, (a, b) in enumerate(zip(lone, lines[0])) if a != b)   # Where the number of posts stands.
         out = lines[0][:i] + [str(len(posts))]
-        for line, (_, _, x) in zip(lines, posts):
+        for line, (_, original, x, *more) in zip(lines, posts):
+            more = more[0] if more else {}
             rest = line[i + 1:]
             end = len(rest) - (len(lone) - i - 1) - 7   # Seven tokens for this post come later.
             post = rest[:end]
+            network = 3 if original is None else 4
+            need(post[1] == "3" and post[network:network + 2] == ["+", "1"] and post[-12:-10] == ["0", "-"] and post[-6] == "-", "the small cases have another form")
+            post[1] = str(more.get("author", 3))
+            post[network + 1] = str(int(not more.get("out", False)))
+            tail = post[-11:]
             if cached:
-                need(post[-12:-10] == ["0", "-"], "the small cases have another form")
-                out += post[:-11] + ["+", S.bits(x)] + post[-10:]
-            else:
+                tail[0:1] = ["+", S.bits(x)]
+            if "picture" in more:
+                tail[-6:-5] = ["+", "1", str(more["picture"]), "0", "0"]
+            post = post[:-11] + tail
+            if not cached:
                 k = post.index(S.bits(0.5))
-                out += post[:k] + [S.bits(x)] + post[k + 1:]
+                post[k] = S.bits(x)
+            out += post
         if cached:
             need(out[i - 15:i - 11] == ["7", "1790000000000", "0", "0"], "the small cases have another form")
             out[i - 13] = "1"
         mid = lone[i + 1:]
-        cut = len(mid) - 8   # topics "0 0", labels "0 0", and the four of the ranker.
-        need(mid[cut:] == ["0", "0", "0", "0", "1", "1", "1", "-"], "the small cases have another form")
-        out += mid[:cut] + ["-", "-", "-", "0", "0", "0", "-"] * len(posts) + ["0", "0", "0", "0", "@XDS", "@DNS", "1", "-"]
-        return " ".join(out), config, True, (0, 0)
+        # At the end are topics "0 0", labels "0 0", and the four of the ranker.
+        need(mid[-8:] == ["0", "0", "0", "0", "1", "1", "1", "-"], "the small cases have another form")
+        need(mid[:10] == "0 0 0 0 - - 0 0 1 0".split(), "the small cases have another form")
+        if second:
+            mid[:10] = f"0 0 0 1 VMRankerEnableFallback {self.keys['VMRankerEnableFallback']} b 1 - - 1 0 1 0".split()
+        out += mid[:-8] + ["-", "-", "-", "0", "0", "0", "-"] * len(posts) + ["0", "0", "0", "0", "@XDS", "@DNS", "1", "-"]
+        return " ".join(out), config, True, (int(second), 0)
 
 
+# Lists that can get to this scorer, and after them lists that For You does not send. `turned` has the ids, authors, network marks and cached scores of `config_example`, `one picture` the numbers of `zero_and_missing`,
+# and `second route` those of `second_route`.
 CONTROLS = {
-    "post": ([(10, None, 0.5)], False), "repost": ([(20, 10, 0.5)], False), "zero": ([(10, None, 0.0)], False, True),
-    "pair": ([(10, None, 0.5), (20, 10, 0.25)], False), "pair, config": ([(10, None, 0.5), (20, 10, 0.25)], True), "repost, config": ([(20, 10, 0.5)], True),
-    "one id": ([(10, None, 0.5), (10, None, 0.25)], False),
+    "post": ([(10, None, 0.5)], False), "repost": ([(20, 10, 0.5)], False), "zero": ([(10, None, 0.0)], False, True), "repost, config": ([(20, 10, 0.5)], True),
+    "turned": ([(1, None, 3.5, {"author": 11, "out": True}), (2, None, 3.3, {"author": 12})], True, True),
+    "one picture": ([(1, None, 3.5, {"author": 11, "picture": 77}), (2, None, 2.0, {"author": 12, "picture": 77})], True, True),
+    "second route": ([(1, None, 3.5), (2, None, 2.0)], False, True, True),
+    "pair": ([(10, None, 0.5), (20, 10, 0.25)], False), "pair, config": ([(10, None, 0.5), (20, 10, 0.25)], True), "one id": ([(10, None, 0.5), (10, None, 0.25)], False),
 }
 
 
@@ -320,7 +354,7 @@ def around(tmp, tag, home, ranker, cases):
         w = answer.split()
         came = [("failed" if down[g[1][0] == "dns"] or not w[0].isdigit() else short(answer)) for g in Q.calls(line)[0] if g[0] == "rank"]
         want.append(" ".join(f"{line} | {' ; '.join(came)}".split()))
-    return failed, merged, [a for a, _ in answers], requests, ours, want
+    return failed, merged, [a for a, _ in answers], requests, ours, want, [replies.get(i, ["0", "0"])[1] for i in range(len(cases))]
 
 
 def table(answer):
@@ -382,45 +416,107 @@ def rows_of(text, names):
     return out
 
 
-def check_theorem(gen, cases, failed, merged, answers, requests):
-    """What the theorems say, on the compiled programs."""
-    n = {"rounds without a config": 0, "with a post at zero": 0, "rounds with a config": 0, "with a cleared row": 0, "with another score than after a failure": 0}
-    for (_, config, permit, down), a, b, answer, sent in zip(cases, failed, merged, answers, requests):
-        if sent is None or not permit or Q.calls(b)[1][0] != "ok":
+def fallbacks(line):
+    return [w for g, w in Q.calls(line)[0] if g == "fallback"]
+
+
+def conditions(case, merged, sent, seen):
+    """Whether a run meets the conditions of `there_and_back`, or with a config those of `with_config`, and why not. The query is read back from the line."""
+    line, config, permit, down = case
+    t = line.split()
+    flags, i = {}, 0
+    for _, n in Q.FLAGS:
+        flags[n], i = (t[i + 1], i + 2) if t[i] == "+" else (None, i + 1)
+    cached, rescore = t[i + 2] == "1", t[i + 3] == "1"
+    over = lambda n, default: t[t.index(n) + 3] if n in t else default
+    critic = cached and not rescore and over("EnableRankerVmRank", "0") == over("EnableCachedCritic", "0") == "1" and over("PageDecodeEta", S.bits(0.0)) == S.bits(1.0)
+    ids = [r[0] for r in sent]
+    if len(set(ids)) < len(ids):
+        return "one id twice"
+    if critic:
+        return "the cached critic is wanted"
+    if not permit:
+        return "no permit"
+    xds = any(g == "rank" and w[0] == "xds" for g, w in Q.calls(merged)[0])
+    if down[1] or xds and down[0] and over("VMRankerEnableFallback", "0") == "0":
+        return "a route is down"
+    if config:
+        if flags["ValueModelMode"] not in (None, "weighted") or any(n in t for n in ("FavoriteWeight", "ReplyWeight", "DwellWeight")):
+            return "other parameters than the ranker"
+        s = iter(seen.split())
+        scores = lambda: [next(s) if next(s) == "+" else None for _ in range(int(next(s)))]
+        if any(scores() != scores() for _ in range(int(next(s)))):
+            return "content dedup finds a repeat"
+    return None
+
+
+def check_theorem(gen, cases, failed, merged, answers, requests, seen):
+    """What the theorems say, on the compiled programs. The runs that a theorem is about are counted apart."""
+    met = {"there_and_back": 0, "with xDS down and DNS after it": 0, "with a post at zero": 0, "with_config": 0, "with another score than after a failure": 0}
+    out = {False: {}, True: {}}
+    for case, a, b, answer, sent, dedup in zip(cases, failed, merged, answers, requests, seen):
+        _, config, permit, down = case
+        if sent is None:
             continue
-        rows, posts, sent = table(answer), posts_of(b), rows_of(sent, gen.names)
-        need([r[0] for r in rows] == [r[0] for r in sent], "the answer has not one row for each post")
-        came = [g for g in Q.calls(b)[0] if g[0] == "rank" and not down[g[1][0] == "dns"]]
-        if not came or len({r[0] for r in rows}) < len(rows) or not rows:
-            continue
-        need([p[0] for p in posts] == [r[1] for r in rows], "a post has not the score of its row")
-        if config:
-            n["rounds with a config"] += 1
-            n["with a cleared row"] += any(r[1] == S.bits(0.0) for r in rows)
-            n["with another score than after a failure"] += posts != posts_of(a)
+        need(Q.calls(a)[1][0] == Q.calls(b)[1][0], "a run ends in another way without an answer")
+        if Q.calls(b)[1][0] != "ok":
+            why = "a service panics or is silent"
         else:
-            need([p[0] for p in posts] == [r[2] for r in sent] and posts == posts_of(a), "without a config a post has another score than was sent, or than after a failed call")
-            n["rounds without a config"] += 1
-            n["with a post at zero"] += any(p[0] == S.bits(0.0) for p in posts)
-    need(all(n.values()), f"never reached: {n}")
-    print(f"theorem: on the compiled programs each post has the score of the row with its own id. {n}", flush=True)
+            sent, posts = rows_of(sent, gen.names), posts_of(b)
+            why = conditions(case, b, sent, dedup)
+            rows = table(answer) if answer[0].isdigit() else None
+            need(rows is None or [r[0] for r in rows] == [r[0] for r in sent], "the answer has not one row for each post")
+        if why:
+            out[config][why] = out[config].get(why, 0) + 1
+            continue
+        need([p[0] for p in posts] == [r[1] for r in rows] and not fallbacks(b), "a post has not the score of its row, or a fallback is counted")
+        need(fallbacks(a) == [["rpc_error", str(len(posts))]], "a failed call does not count one fallback")
+        if config:
+            need([p[1] for p in posts] == [r[2] for r in rows], "a post has not the weighted score of its row")
+            met["with_config"] += 1
+            met["with another score than after a failure"] += posts != posts_of(a)
+        else:
+            need([p[0] for p in posts] == [r[2] for r in sent] and Q.calls(b)[1] == Q.calls(a)[1], "without a config a post has another score than was sent, or another field than after a failed call")
+            met["there_and_back"] += 1
+            met["with xDS down and DNS after it"] += any(g == "rank" and w[0] == "xds" and down[0] for g, w in Q.calls(b)[0])
+            met["with a post at zero"] += any(p[0] == S.bits(0.0) for p in posts)
+    need(all(met.values()), f"never reached: {met}")
+    print(f"theorem: runs that meet the conditions: {met}. Other runs with a request, by the first condition that fails: without a config {out[False]}, with one {out[True]}", flush=True)
 
 
-def check_controls(gen, names, failed, merged, answers, requests):
+def check_controls(gen, names, failed, merged, answers, requests, dropped):
     got = {n: ([r[:2] for r in rows_of(q, gen.names)], table(a), [p[0] for p in posts_of(m)], [p[0] for p in posts_of(f)])
            for n, f, m, a, q in zip(names, failed, merged, answers, requests)}
-    zero = S.bits(0.0)
+    counted = {n: fallbacks(m) for n, m in zip(names, merged)}
+    zero, bits = S.bits(0.0), lambda *xs: [S.bits(x) for x in xs]
     sent, rows, final, local = got["repost"]
     need(sent == [("20", "10")] and rows[0][0] == "20" and final == [rows[0][1]] == local and final[0] != zero, "a repost is not matched under its own id")
     need(got["post"][2] == final, "a repost has another score than its original")
     sent, rows, final, local = got["zero"]
     need(rows == [("10", zero, None, 0)] and final == [zero], "a score of zero gives no row")
+    # The numbers of `config_example`.
+    place = names.index("turned")
+    sent, rows, final, local = got["turned"]
+    need([r[0] for r in sent] == ["1", "2"] and [r[2] for r in rows_of(requests[place], gen.names)] == local == bits(3.5, 3.3), "the request of config_example has other scores")
+    need(rows == [("1", *bits(2.625, 3.5), 0), ("2", *bits(3.3, 3.3), 0)] and final == bits(2.625, 3.3) and [p[1] for p in posts_of(merged[place])] == bits(3.5, 3.3),
+         "the compiled programs give other numbers than config_example")
+    # Two ordinary posts with one picture. The row of the second has 0.0. Without the row it keeps its score.
+    sent, rows, final, local = got["one picture"]
+    need([r[1] for r in rows] == final == bits(3.5, 0.0) and local == bits(3.5, 2.0), "content dedup does not clear the second post with one picture")
+    gone = {n: (table(x.rsplit("|", 1)[1])[:], [p[0] for p in posts_of(x.rsplit("|", 1)[0])], fallbacks(x.rsplit("|", 1)[0])) for n, x in zip(names, dropped) if n in ("one picture", "zero")}
+    need(gone["one picture"][1:] == (local, [["missing_candidate", "1"]]) and len(gone["one picture"][0]) == 1, "a missing row looks like a row with 0.0")
+    need(gone["zero"] == ([], [zero], [["missing_candidate", "1"]]), "a post at zero does not count its missing row")
+    routes = [w for g, w in Q.calls(merged[names.index("second route")])[0] if g == "rank"]
+    need([w[0] for w in routes] == ["xds", "dns"] and routes[0][1:] == routes[1][1:] and got["second route"][2] == bits(3.5, 2.0), "DNS does not answer after xDS is down")
+    # Lists that For You does not send.
     need(got["pair"][2] == got["pair"][3] and len(set(got["pair"][2])) == 2, "a post and its repost are mixed up")
     sent, rows, final, local = got["pair, config"]
     need([r[0] for r in rows] == ["10", "20"] and rows[1][1] == zero == final[1] != local[1] and final[0] != zero, "content dedup does not clear the repost")
     sent, rows, final, local = got["one id"]
     need(final == [rows[1][1], local[1]] and final[0] != local[0], "two posts with one id are merged in another way")
-    print(f"controls: {len(names)} small inputs. A repost is asked, answered and merged as itself. A score of zero has a row. With a config content dedup gives a repost next to its original a row with 0.0", flush=True)
+    need(counted == {n: [["missing_candidate", "1"]] if n == "one id" else [] for n in names}, f"other fallbacks are counted: {counted}")
+    print(f"controls: {len(names)} small inputs. A repost alone is asked, answered and merged as itself. Two posts with the cached scores of config_example go out with 3.5 and 3.3 and come back with 2.625 and 3.3. "
+          "Of two posts with one picture the second has a row with 0.0 and ends with it. With the edit that drops the row it keeps 2, and a fallback is counted", flush=True)
 
 
 # ---------------------------------------------------------------- everything together
@@ -430,6 +526,7 @@ def compare(tmp, lean, env, files, items, gen):
     homes.mkdir()
     rankers.mkdir()
     P.CASE = ranker_case(files)
+    count_fallbacks()
     with ThreadPoolExecutor(2) as pool:
         libs = [pool.submit(Q.rust_crates, homes, files), pool.submit(P.base_program, rankers, files)]
         libs = [x.result() for x in libs]
@@ -447,10 +544,10 @@ def compare(tmp, lean, env, files, items, gen):
     print(f"rust: `VMRanker::score` and the gRPC method compiled from upstream, and {len(EDITS)} edited copies", flush=True)
     controls = [gen.small(*c) for c in CONTROLS.values()]
     cases = [gen.loop(n, c) for c in (False, True) for n in (1, 1, 2, 3, 4, 6, 9) for _ in range(16)] + controls
-    few = cases[::3] + controls
+    few = cases[:-len(controls)][::3] + controls
     (lean / "Loop.lean").write_text(runner(files))
     ours = lambda tag, lines, *e: ((tmp / f"{tag}-lean.txt").write_text("\n".join(lines) + "\n"), S.run(["lean", "--run", "Loop.lean", tmp / f"{tag}-lean.txt", *e], lean, env).splitlines())[1]
-    failed, merged, answers, requests, lines, want = around(tmp, "original", programs["home", None], programs["ranker", None], cases)
+    failed, merged, answers, requests, lines, want, seen = around(tmp, "original", programs["home", None], programs["ranker", None], cases)
     known = dict(zip((c[0] for c in cases), want))
 
     def one(k):
@@ -459,7 +556,7 @@ def compare(tmp, lean, env, files, items, gen):
             return
         side = "home" if at_home(EDITS[k]) else "ranker"
         pair = [programs[s, k if s == side else None] for s in ("home", "ranker")]
-        *_, theirs, new = around(tmp, f"edit{k}", *pair, few)
+        *_, theirs, new, _ = around(tmp, f"edit{k}", *pair, few)
         changed = sum(known[c[0]] != x for c, x in zip(few, new))
         need(changed, f"the edit {EDITS[k]} changes nothing")
         (lean / f"edit{k}.rs").write_text(change(EDITS[k])[2])
@@ -468,16 +565,14 @@ def compare(tmp, lean, env, files, items, gen):
     with ThreadPoolExecutor(WORKERS) as pool:
         results = list(pool.map(one, [None, *range(len(EDITS))]))[1:]
     sent = sum(r is not None for r in requests)
-    print(f"loop: rustc and Lean agree on {len(cases)} runs, {sent} with a request: the lookups, every field of the requests, every row of the answers, and the posts at the end", flush=True)
-    check_theorem(gen, cases, failed, merged, answers, requests)
+    recorded = sum(c[1] and x != "0" for c, x in zip(cases, seen))
+    print(f"loop: rustc and Lean agree on {len(cases)} runs, {sent} with a request: the lookups, every field of the requests, every row of the answers, the fallbacks, and the posts at the end. "
+          f"In {recorded} of them what content dedup did is recorded from rustc and not compared", flush=True)
+    check_theorem(gen, cases, failed, merged, answers, requests, seen)
     n = len(controls)
-    check_controls(gen, list(CONTROLS), *(x[-n:] for x in (failed, merged, answers, requests)))
-    # A row with 0.0 and a missing row, for the same input.
-    place = list(CONTROLS).index("pair, config")
-    dropped = [p[0] for p in posts_of(results[[e[0] for e in EDITS].index("dropLast")][1][place].rsplit("|", 1)[0])]
-    need(dropped[1] == posts_of(failed[-n:][place])[1][0] != S.bits(0.0), "a missing row looks like a row with 0.0")
+    check_controls(gen, list(CONTROLS), *(x[-n:] for x in (failed, merged, answers, requests)), results[[e[0] for e in EDITS].index("dropLast")][1])
     counts = [c for c, _ in results]
-    print(f"edits: rustc and Lean agree on all {len(EDITS)}. They change {counts} of {len(few)} runs. Without its row the repost of the control keeps its local score, with the row it has 0.0", flush=True)
+    print(f"edits: rustc and Lean agree on all {len(EDITS)}. They change {counts} of {len(few)} runs.", flush=True)
 
 
 def main():

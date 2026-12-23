@@ -7,7 +7,8 @@ import OutcomeProof.Examples
 The harness for small runs of the whole loop, on 64-bit floats: `Examples.lean` and `Edits.lean`. The kernel runs the parsed stage of the home mixer, its parsed request, the parsed service with the parsed `rank`, and the
 merge. The cold start is off, because its sort does not run in the kernel. `copy_round` has it for every request.
 
-The posts are made up. A repost has an id of its own and beside it the id of the post that it repeats.
+The posts are made up. In For You a post and a repost of it, or two posts with one id, do not get to this scorer together: two filters before it leave one of them.
+A repost has an id of its own and beside it the id of the post that it repeats.
 -/
 namespace RoundTripProof.Examples
 open Bridge
@@ -24,9 +25,9 @@ set_option maxHeartbeats 4000000
 abbrev V := Val Float
 abbrev fm : FloatModel Float := f64 pow
 
-/-- An ordinary post and a repost of it, each with a cached weighted score. That is their local score here. -/
+/-- An ordinary post, and a repost by a followed author, each with a cached weighted score. That is their local score here. -/
 def post (i : Nat) (w : Float) : Post' Float := { tweet_id := i, author_id := i + 10, weighted_score := some w }
-def repost (i source : Nat) (w : Float) : Post' Float := { post i w with retweeted := some source }
+def repost (i source : Nat) (w : Float) : Post' Float := { post i w with retweeted := some source, in_network := some true }
 
 /-- What the service does with the scores after the value model, and whether it has a config. The value model gives nothing here, so the sent scores are served. -/
 def server (config : Bool := false) (dedup : List (Option Float) → ScoringInputs.Ans (List (Option Float)) := .ok) (down : Option V := none) : Site Float where
@@ -41,6 +42,8 @@ def server (config : Bool := false) (dedup : List (Option Float) → ScoringInpu
 structure Case where
   posts : List (Post' Float)
   site : Site Float := server
+  /-- The xDS client, if there is one, and the error of its route, if that is down. `VMRankerEnableFallback` is then on. -/
+  xds : Option (Option V) := none
 
 /-- The two texts that the edits change. `none` is the published one. -/
 structure Texts where
@@ -50,9 +53,13 @@ structure Texts where
 namespace Case
 def cands (c : Case) : List (OutcomeProof.Cand Float) := c.posts.map fun p => whole p {} false {}
 /-- A request with cached scores and the published switches, without the cold start. -/
-def query : OutcomeProof.Req Float :=
+def query (c : Case) : OutcomeProof.Req Float :=
   let q := asking {} ⟨9, 1000, true, false, [], false, false, "RequestType::ForYou", none, [], none⟩
-  { q with base := { q.base with params := ("EnableViewerColdStart", .bool false) :: q.base.params } }
+  { q with base := { q.base with params := ("EnableViewerColdStart", .bool false) :: ("VMRankerEnableFallback", .bool c.xds.isSome) :: q.base.params } }
+/-- Which server a call meets: the same on both routes, but the route of xDS may be down. -/
+def at' (c : Case) : List V → List (OutcomeProof.Event Float) → Site Float := fun vs _ => match vs with
+  | .ctor _ [.str "xds"] :: _ => { c.site with down := (c.xds.getD none).or c.site.down }
+  | _ => c.site
 /-- The parsed `rank`, with another text for the rows of the reply if given. -/
 def rank (c : Case) (x : Texts) : ScoringInputs.Fn Float := match x.answer with
   | none => rankFn fm c.site.outside
@@ -68,7 +75,7 @@ def buildOf (x : Texts) := match x.ask with
       RequestPathProof.Src.build
 /-- `Site.reach` around this `rank`. -/
 def reach (c : Case) (x : Texts) : List V → Except V (List (OutcomeProof.Row Float))
-  | [_, _, Q] => match c.site.down with
+  | [x', y', Q] => match (c.at' [x', y', Q] []).down with
     | some e => .error e
     | none => heard (handlerFn fm c.site.around (c.rank x) [serviceV c.site.server c.site.around, .ctor "Request" [carried Q]])
   | _ => .error (.str "arguments")
@@ -104,28 +111,40 @@ def natAt (n : String) (v : V) : Nat := match ColdProof.fieldOf n v with | some 
 def shown (c : Case) (x : Texts) (r : OutcomeProof.Out Float V) : Shown :=
   let s := OutcomeProof.Examples.summary r
   let calls := match r with | .ok _ h | .panic h | .never h => h.calls | .stuck _ => []
-  let sent := calls.filterMap fun e => if e.name = "rank" then e.args.getLast? else none
+  let sent := calls.filterMap fun e => if e.name = "rank" then some e.args else none
   { how := s.how, posts := s.posts
-    asked := sent.flatMap fun Q => (rowsOf Q).map fun v => (natAt "tweet_id" v, natAt "retweeted_tweet_id" v, float (ColdProof.fieldOf "score" v))
-    answered := sent.flatMap fun Q => match c.reach x [.unit, .unit, Q] with | .ok rs => rs.map fun r => (r.id, r.score.toBits) | .error _ => []
+    asked := sent.flatMap fun Q => (rowsOf (Q.getLastD .unit)).map fun v => (natAt "tweet_id" v, natAt "retweeted_tweet_id" v, float (ColdProof.fieldOf "score" v))
+    answered := sent.flatMap fun Q => match c.reach x Q with | .ok rs => rs.map fun r => (r.id, r.score.toBits) | .error _ => []
     fallback := s.calls.filterMap fun e => if e.1 = "record_fallback" then some e.2 else none }
 
 /-- The run, with other texts if given. -/
 def run (c : Case) (x : Texts := {}) : Shown :=
-  shown c x (RankerOutcome.stage (c.world x) ⟨false, false⟩ query c.cands (.str "Scorer") {})
+  shown c x (RankerOutcome.stage (c.world x) ⟨c.xds.isSome, false⟩ c.query c.cands (.str "Scorer") {})
 
-theorem reach_is (c : Case) : c.reach {} = c.site.reach fm := by
+theorem reach_is (c : Case) (vs : List V) (past : List (OutcomeProof.Event Float)) : c.reach {} vs = (c.at' vs past).reach fm vs := by
   have h : c.rank {} = rankFn fm c.site.outside := rfl
-  funext vs; unfold reach Site.reach Site.serve; rw [h]
-  split <;> simp_all <;> split <;> simp_all <;> split <;> simp_all
+  have s : (c.at' vs past).outside = c.site.outside ∧ (c.at' vs past).around = c.site.around ∧ (c.at' vs past).server = c.site.server := by
+    unfold at'; split <;> exact ⟨rfl, rfl, rfl⟩
+  have d : (c.at' vs past).down = (c.at' vs []).down := rfl
+  unfold reach Site.reach Site.serve
+  rw [h, s.1, s.2.1, s.2.2, d]
+  split
+  · dsimp only
+    split <;> rename_i e <;> simp only [e]
+  · rename_i n
+    split
+    · rename_i x y Q; exact (n x y Q rfl).elim
+    · rfl
 theorem build_is (vs : List V) (past : List (OutcomeProof.Event Float)) : build {} vs = RequestPathProof.buildText fm named (fun _ _ _ => {}) vs past := by
   have h : buildOf {} = RequestPathProof.buildFn fm (named : RequestPathProof.Elsewhere Float) := rfl
   unfold build RequestPathProof.buildText; rw [h]
   split <;> simp_all <;> split <;> simp_all <;> split <;> simp_all
 /-- With no edit it is the loop of the theorems. -/
-theorem world_is (c : Case) : c.world {} = World fm (fun _ _ => c.site) LocalValueProof.Witness.outside named (fun _ _ _ => {}) := by
+theorem world_is (c : Case) : c.world {} = World fm c.at' LocalValueProof.Witness.outside named (fun _ _ _ => {}) := by
   have h : build {} = fun vs => RequestPathProof.buildText fm named (fun _ _ _ => {}) vs [] := funext fun vs => build_is vs []
-  unfold world; rw [reach_is, h]; rfl
+  have r : (fun vs (_ : List (OutcomeProof.Event Float)) => OutcomeProof.Reply.gave (c.reach {} vs)) = fun vs past => .gave ((c.at' vs past).reach fm vs) :=
+    funext fun vs => funext fun past => congrArg _ (c.reach_is vs past)
+  unfold world; rw [r, h]; rfl
 end Case
 
 end RoundTripProof.Examples

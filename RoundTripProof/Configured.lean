@@ -136,11 +136,10 @@ theorem own_row {rows : List (Row α)} (ids : rows.map (·.id) = cs.map Cand.id)
   simp only [Option.map_some, Option.some.injEq] at h
   exact ⟨r, hr, h, by rw [row, ← h]⟩
 
-/-- **A server with a config** and no DPP, that can be reached and has a permit. Its value model is the parsed one with the parsed weights and scorer and without debias.
+/-- **A server with a config** and no DPP, that has a permit. Its value model is the parsed one with the parsed weights and scorer and without debias.
 `w` is the weight for posts out of network and `rules` are the author rules. The conditions are about the server, the viewer and the clock. -/
 structure Valued (fm : FloatModel α) (s : Site α) (a : Ask α) (f : Flags) (K : LocalValueProof.Knobs α) (sw : Switches α) (w : α) (x : Bool) (rules : Nat → α)
     (head : ForYou.Scoring.Cand α → List (String × α × α)) : Prop where
-  up : s.down = none
   permit : s.around.permit = true
   config : s.server.config = true
   no_dpp : s.server.dpp = none
@@ -234,12 +233,12 @@ theorem value_ids {w : α} {x : Bool} {rules : Nat → α} {head : ForYou.Scorin
 /-- **There and back with a config.** The final and the weighted score of every post are those of the parsed value-model stage of the ranker, for the pool that the home mixer has
 scored in the same run. The request, its rows and the reply are not assumed. The conditions on the numbers (`Steady`) and the sort for the log are asked of the pools that
 can come up in this run. -/
-theorem value_round (Rd : Reads fm m) (T : Totals fm) (h01 : Bridge.UnitOrdered fm) (C : Client fm at' M E marks q f a cs ps p k) {n : Option Int} (A : Asks q K n)
+theorem value_round (Rd : Reads fm m) (T : Totals fm) (h01 : Bridge.UnitOrdered fm) (C : Client fm at' M E marks q f a cs ps p k) (U : Reached at' k) {n : Option Int} (A : Asks q K n)
     {sw : Switches α} {w : α} {x : Bool} {rules : Nat → α} {head : ForYou.Scoring.Cand α → List (String × α × α)}
-    (V : ∀ vs past, Valued fm (at' vs past) a f K sw w x rules head) (user : a.user < 2 ^ 64) (small : cs.length < 2 ^ 32)
+    (V : ∀ vs past, (at' vs past).down = none → Valued fm (at' vs past) a f K sw w x rules head) (user : a.user < 2 ^ 64) (small : cs.length < 2 ^ 32)
     (off : fm.le K.sigma (fm.lit 0 1) = true) (pre : K.raw.multiplier_pre_offset = false) (div : K.raw.enable_author_diversity = true)
     (authors : ∀ y, (ps.map (·.1.author_id)).count y < 128) (b : Built) (st : Val α) (t : Past α)
-    (N : ∀ o R, RankerOutcome.Local (World fm at' M E marks) q cs p o → Drawn (World fm at' M E marks) q cs t o → Posted fm at' M E marks q f a cs ps b o R → ∀ vs past,
+    (N : ∀ o R, RankerOutcome.Local (World fm at' M E marks) q cs p o → Drawn (World fm at' M E marks) q cs t o → Posted fm at' M E marks q f a cs ps b o R → ∀ vs past, (at' vs past).down = none →
       Steady fm m (at' vs past) K sw w x rules (itemsOf (paired ps R) o) ∧
       ∃ l, (at' vs past).around.sorts order ((valueRows m K w x rules head (itemsOf (paired ps R) o) R).map Row.enc) = .ok l) :
     ∃ o R cs' t', RankerOutcome.Local (World fm at' M E marks) q cs p o ∧ Drawn (World fm at' M E marks) q cs t o ∧
@@ -252,13 +251,13 @@ theorem value_round (Rd : Reads fm m) (T : Totals fm) (h01 : Bridge.UnitOrdered 
     (cs.map (weigh (World fm at' M E marks) q)) (by simp) C.setting.counts t.tick
   rw [List.map_map] at first
   have D0 : Drawn (World fm at' M E marks) q cs t o0 := ⟨t0, first⟩
-  obtain ⟨o, R, cs', t', L, D, r⟩ := closed C b st t (fun R => valueRows m K w x rules head (itemsOf (paired ps R) o0) R) (by
+  obtain ⟨o, R, cs', t', L, D, r⟩ := closed C U b st t (fun R => valueRows m K w x rules head (itemsOf (paired ps R) o0) R) (by
     intro o R L D sent
     have ⟨ts, ls, mk, _, _, s⟩ := sent
     obtain rfl := D0.one D
-    refine ⟨value_ids C.length C.holds s, fun vs past => ⟨(V vs past).up, ?_⟩⟩
-    obtain ⟨n1, n2⟩ := N _ R L D sent vs past
-    exact valued_serves Rd T h01 (V vs past) C.reads A C.length C.holds (RankerOutcome.scored_each L)
+    refine ⟨value_ids C.length C.holds s, fun vs past u => ?_⟩
+    obtain ⟨n1, n2⟩ := N _ R L D sent vs past u
+    exact valued_serves Rd T h01 (V vs past u) C.reads A C.length C.holds (RankerOutcome.scored_each L)
       (fun l => ColdStartSelection.rank_small (World fm at' M E marks).cold (q := q.full) C.setting.cold L l.1 l.2) user small off pre div authors s n1 n2)
   obtain rfl := D0.one D
   obtain ⟨ts, ls, mk, _, _, s⟩ := r.sent

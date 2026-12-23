@@ -75,7 +75,8 @@ theorem reply_quiet (r : Val α) : Adds (fun e => ¬ Fallback e) (replyM O b q k
 
 /-- A run of `score` in two parts: up to the reply `a`, and the merge. No fallback is recorded in the first part. -/
 theorem parted {o : ColdProof.Outcome α} {h h' : Past α} {out : List (Cand α)} (att : cs.head?.bind (·.attached) = none) (x : scoreM O b q k cs o h = .ok out h') :
-    ∃ a h1 ls l, h1.calls = h.calls ++ l ∧ (∀ e ∈ l, ¬ Fallback e) ∧ Told O q k h.calls h1.calls a ∧
+    ∃ a h1 ls l, (∃ v h0, joined (topicsM O b q cs (ColdProof.flts (cs.map (weigh O q)))) (labelsM O b q cs (ColdProof.flts (cs.map (weigh O q)))) h = .ok (v, ls) h0) ∧
+      h1.calls = h.calls ++ l ∧ (∀ e ∈ l, ¬ Fallback e) ∧ Told O q k h.calls h1.calls a ∧
       answerM cs (labelled O (locals O q cs o) ls) a h1 = .ok out h' := by
   unfold scoreM at x
   rw [att] at x
@@ -106,7 +107,7 @@ theorem parted {o : ColdProof.Outcome α} {h h' : Past α} {out : List (Cand α)
   obtain ⟨l4, c4, n4⟩ := a4 _ _ (by rw [e4]; rfl)
   obtain ⟨l5, c5, n5⟩ := (reply_quiet (O := O) (b := b) (q := q) (k := k) req) _ _ (by rw [e5]; rfl)
   have pre : h4.calls = h.calls ++ (l1 ++ l2 ++ l3 ++ l4) := by rw [c4, c3, c2, c1]; simp
-  refine ⟨a, h5, p.2, l1 ++ l2 ++ l3 ++ l4 ++ l5, by rw [c5, pre]; simp, ?_, (reply_told e5).older (by rw [pre]; exact List.prefix_append _ _), x⟩
+  refine ⟨a, h5, p.2, l1 ++ l2 ++ l3 ++ l4 ++ l5, ⟨p.1, h1, e1⟩, by rw [c5, pre]; simp, ?_, (reply_told e5).older (by rw [pre]; exact List.prefix_append _ _), x⟩
   intro e m
   simp only [List.mem_append] at m
   rcases m with (((m | m) | m) | m) | m
@@ -142,6 +143,12 @@ end
 abbrev World (fm : FloatModel α) (at' : List (Val α) → List (Event α) → Site α) (M : OutcomeProof.Outside α) (E : Elsewhere α)
     (marks : List (Val α) → List (Event α) → Nat → Marks) : OutcomeProof.Outside α := RankRequestPath.filled fm (wired fm at' M) E marks
 
+/-- **The ranker is reached.** The instances that DNS gives are up. Those of xDS are up too, unless `VMRankerEnableFallback` is on: then each of them may be down, because
+DNS is tried after it. -/
+structure Reached (at' : List (Val α) → List (Event α) → Site α) (k : Knobs α) : Prop where
+  dns : ∀ vs past, (at' (client "dns" :: vs) past).down = none
+  xds : k.fallback = true ∨ ∀ vs past, (at' (client "xds" :: vs) past).down = none
+
 /-- What is assumed of the client side. `cs` are the candidates, and `ps` are their posts. -/
 structure Client (fm : FloatModel α) (at' : List (Val α) → List (Event α) → Site α) (M : OutcomeProof.Outside α) (E : Elsewhere α)
     (marks : List (Val α) → List (Event α) → Nat → Marks) (q : Req α) (f : Flags) (a : Ask α) (cs : List (Cand α)) (ps : List (Post' α × Extras α))
@@ -171,6 +178,11 @@ def Posted (fm : FloatModel α) (at' : List (Val α) → List (Event α) → Sit
       [b.enc, q.enc, .list (cs.map Cand.enc), ColdProof.flts (cs.map (weigh (World fm at' M E marks) q))] ts ls ∧
     (∃ vs past, mk = marks vs past) ∧ Sent E f a q cs ps o ts ls mk R
 
+/-- `ls` are the labels that `score` got in this run, before it asked the ranker. -/
+def Marked (O : OutcomeProof.Outside α) (b : Built) (q : Req α) (cs : List (Cand α)) (t : Past α) (o : ColdProof.Outcome α) (ls : List (Label α)) : Prop :=
+  ∃ t0 v h0, ColdProof.coldStartFn O.cold [ColdProof.scorer, q.enc, .list (cs.map Cand.enc), ColdProof.flts (cs.map (weigh O q))] t.tick = .ok o.enc t0 ∧
+    joined (topicsM O b q cs (ColdProof.flts (cs.map (weigh O q)))) (labelsM O b q cs (ColdProof.flts (cs.map (weigh O q)))) { t with tick := t0 } = .ok (v, ls) h0
+
 /-- **One run, there and back.** From the past `t` the stage returned `cs'`. In between `score` sent `R`, the service answered with `rows`, and `score` merged them. -/
 structure Round (fm : FloatModel α) (at' : List (Val α) → List (Event α) → Site α) (M : OutcomeProof.Outside α) (E : Elsewhere α)
     (marks : List (Val α) → List (Event α) → Nat → Marks) (q : Req α) (f : Flags) (a : Ask α) (cs : List (Cand α)) (ps : List (Post' α × Extras α)) (k : Knobs α)
@@ -186,16 +198,18 @@ structure Round (fm : FloatModel α) (at' : List (Val α) → List (Event α) �
   rows_ids : rows.map (·.id) = cs.map Cand.id
   /-- `cs'` is `cs` with these rows merged. -/
   kept : RankerOutcome.Kept (World fm at' M E marks) q cs o (some rows) cs'
+  /-- The same for every field of a post: `cs'` is what `score` makes of the local scores, the labels of this run and these rows. -/
+  whole : ∃ ls, Marked (World fm at' M E marks) b q cs t o ls ∧ cs' = List.zipWith Cand.keep cs (OutcomeProof.answer (World fm at' M E marks) q cs o ls (some rows))
 
 section
 variable {fm : FloatModel α} {at' : List (Val α) → List (Event α) → Site α} {M : OutcomeProof.Outside α} {E : Elsewhere α}
   {marks : List (Val α) → List (Event α) → Nat → Marks} {q : Req α} {f : Flags} {a : Ask α} {cs : List (Cand α)} {ps : List (Post' α × Extras α)}
   {p : ColdProof.Switches α} {k : Knobs α}
 
-/-- **The loop closes.** `serves` is about the service alone: for every request that is about these candidates it sends back `rows R`, with one row for each candidate. -/
-theorem closed (C : Client fm at' M E marks q f a cs ps p k) (b : Built) (st : Val α) (t : Past α) (rows : Message α → List (Row α))
+/-- **The loop closes.** `serves` is about the instances that are up: for every request that is about these candidates they send back `rows R`, with one row for each candidate. -/
+theorem closed (C : Client fm at' M E marks q f a cs ps p k) (U : Reached at' k) (b : Built) (st : Val α) (t : Past α) (rows : Message α → List (Row α))
     (serves : ∀ o R, RankerOutcome.Local (World fm at' M E marks) q cs p o → Drawn (World fm at' M E marks) q cs t o → Posted fm at' M E marks q f a cs ps b o R →
-      (rows R).map (·.id) = cs.map Cand.id ∧ ∀ vs past, (at' vs past).down = none ∧ (at' vs past).serve fm R.seen = .ok (sentBack (rows R), [none, none])) :
+      (rows R).map (·.id) = cs.map Cand.id ∧ ∀ vs past, (at' vs past).down = none → (at' vs past).serve fm R.seen = .ok (sentBack (rows R), [none, none])) :
     ∃ o R cs' t', RankerOutcome.Local (World fm at' M E marks) q cs p o ∧ Drawn (World fm at' M E marks) q cs t o ∧
       Round fm at' M E marks q f a cs ps k b st t o R (rows R) cs' t' := by
   obtain ⟨o, t0, first, L⟩ := ColdStartSelection.contract (World fm at' M E marks).cold C.setting.laws (q := q.full) C.setting.cold (cs.map Cand.full)
@@ -212,7 +226,7 @@ theorem closed (C : Client fm at' M E marks q f a cs ps p k) (b : Built) (st : V
   · exact (name.elim (r x hx).1 (r x hx).2).elim
   have posted : Posted fm at' M E marks q f a cs ps b o R := ⟨ts, ls, mk, ⟨an0.topics, an0.labels⟩, mk0, s⟩
   obtain ⟨ids, sv⟩ := serves o R L ⟨t0, first⟩ posted
-  obtain ⟨an, h1, ls', l1, c1, n1, told, tail⟩ := parted C.no_reply e
+  obtain ⟨an, h1, ls', l1, mark, c1, n1, told, tail⟩ := parted C.no_reply e
   change t'.calls = t.calls ++ l at c
   change h1.calls = t.calls ++ l1 at c1
   -- the merge adds only calls of its own, so what was called before is in `l`
@@ -224,11 +238,17 @@ theorem closed (C : Client fm at' M E marks q f a cs ps p k) (b : Built) (st : V
     rintro _ more ev ⟨z, rfl⟩ w
     rw [c1, List.append_assoc] at w
     exact inl _ (by rw [List.append_cancel_left w]; simp)
-  have answer : ∀ vs past, (∃ u v, vs = [u, v, R.enc]) → (at' vs past).reach fm vs = .ok (rows R) := by
-    rintro vs past ⟨u, v, rfl⟩
-    obtain ⟨d, y⟩ := sv [u, v, R.enc] past
-    simp only [Site.reach, d, carried_seen, y, heard_rows]
-  have key : ∃ cl past more, an = .ok (rows R) ∧ t.calls <+: past ∧ h1.calls = past ++ ⟨"rank", [client cl, clusterV (World fm at' M E marks) k, R.enc]⟩ :: more ∧ Quiet more := by
+  have answer : ∀ vs past, (∃ u v, vs = [u, v, R.enc]) → (at' vs past).down = none → (at' vs past).reach fm vs = .ok (rows R) := by
+    rintro vs past ⟨u, v, rfl⟩ d
+    simp only [Site.reach, d, carried_seen, sv [u, v, R.enc] past d, heard_rows]
+  -- an instance that gave rows is up
+  have up : ∀ vs past rs, (∃ u v, vs = [u, v, R.enc]) → (at' vs past).reach fm vs = .ok rs → (at' vs past).down = none := by
+    rintro vs past rs ⟨u, v, rfl⟩ y
+    cases d : (at' [u, v, R.enc] past).down with
+    | none => rfl
+    | some e => simp only [Site.reach, d] at y; cases y
+  have key : ∃ cl past more, an = .ok (rows R) ∧ t.calls <+: past ∧ h1.calls = past ++ ⟨"rank", [client cl, clusterV (World fm at' M E marks) k, R.enc]⟩ :: more ∧ Quiet more ∧
+      (at' [client cl, clusterV (World fm at' M E marks) k, R.enc] past).down = none := by
     have shape : ∀ {past more : List (Event α)} {c' : String} {vs : List (Val α)}, t.calls <+: past → h1.calls = past ++ ⟨"rank", client c' :: vs⟩ :: more →
         client c' :: vs = [client c', clusterV (World fm at' M E marks) k, R.enc] := by
       intro past more c' vs pre w
@@ -244,14 +264,16 @@ theorem closed (C : Client fm at' M E marks q f a cs ps p k) (b : Built) (st : V
         have w := shape pre hz
         rw [w] at y ⊢
         have y : Reply.gave ((at' _ _).reach fm _) = Reply.gave (Except.ok rs) := y
-        rw [answer _ _ ⟨_, _, rfl⟩] at y; cases y
-        exact ⟨"dns", _, _, rfl, pre, rfl, n⟩
+        have d := up _ _ rs ⟨_, _, rfl⟩ (by injection y)
+        rw [answer _ _ ⟨_, _, rfl⟩ d] at y; cases y
+        exact ⟨"dns", _, _, rfl, pre, rfl, n, d⟩
       | xds pre n y =>
         have w := shape pre hz
         rw [w] at y ⊢
         have y : Reply.gave ((at' _ _).reach fm _) = Reply.gave (Except.ok rs) := y
-        rw [answer _ _ ⟨_, _, rfl⟩] at y; cases y
-        exact ⟨"xds", _, _, rfl, pre, rfl, n⟩
+        have d := up _ _ rs ⟨_, _, rfl⟩ (by injection y)
+        rw [answer _ _ ⟨_, _, rfl⟩ d] at y; cases y
+        exact ⟨"xds", _, _, rfl, pre, rfl, n, d⟩
       | critic _ _ w => rw [C.no_critic] at w; cases w
     | error er =>
       cases (show Heard _ q k t.calls none z from old) with
@@ -259,13 +281,15 @@ theorem closed (C : Client fm at' M E marks q f a cs ps p k) (b : Built) (st : V
         have w := shape pre hz
         rw [w] at y
         have y : Reply.gave ((at' _ _).reach fm _) = Reply.gave (Except.error _) := y
-        rw [answer _ _ ⟨_, _, rfl⟩] at y; cases y
-      | xdsFailed pre n _ y =>
+        rw [answer _ _ ⟨_, _, rfl⟩ (U.dns _ _)] at y; cases y
+      | xdsFailed pre n nf y =>
         have w := shape pre hz
         rw [w] at y
         have y : Reply.gave ((at' _ _).reach fm _) = Reply.gave (Except.error _) := y
-        rw [answer _ _ ⟨_, _, rfl⟩] at y; cases y
-  obtain ⟨cl, past, more, rfl, pre, w, n⟩ := key
+        rcases U.xds with s | s
+        · rw [nf] at s; cases s
+        · rw [answer _ _ ⟨_, _, rfl⟩ (s _ _)] at y; cases y
+  obtain ⟨cl, past, more, rfl, pre, w, n, d⟩ := key
   have zero : (merge (rows R) [] ((cs.map Cand.id).zip (labelled (World fm at' M E marks) (locals (World fm at' M E marks) q cs o) ls'))).2 = 0 := by
     refine merge_full _ _ (by rw [List.map_fst_zip (by simp [labelled_length, locals])]; exact C.once) (fun _ _ m => nomatch m) fun y m => ?_
     obtain ⟨c', mc, e'⟩ := List.mem_map.mp (List.of_mem_zip m).1
@@ -278,12 +302,14 @@ theorem closed (C : Client fm at' M E marks q f a cs ps p k) (b : Built) (st : V
   have same : l = l1 := List.append_cancel_left (c.symm.trans c1)
   subst same
   refine ⟨o, R, _, t', L, ⟨t0, first⟩, ?_, posted, ⟨cl, past, more, pre, w, n, ?_⟩, ⟨l, c, fun ev m => ⟨good ev m, n1 ev m⟩⟩, ids,
-    RankerOutcome.kept_answer (O := World fm at' M E marks) (q := q) (RankerOutcome.scored_each L) ls' (some (rows R))⟩
+    RankerOutcome.kept_answer (O := World fm at' M E marks) (q := q) (RankerOutcome.scored_each L) ls' (some (rows R)), ls', ?_, rfl⟩
   · rw [run]
     show OutcomeProof.M.bind _ _ _ = _
     unfold OutcomeProof.M.bind
     rw [e]; rfl
-  · rw [carried_seen]; exact (sv _ _).2
+  · rw [carried_seen]; exact sv _ _ d
+  · obtain ⟨v, h0, j⟩ := mark
+    exact ⟨t0, v, h0, first, j⟩
 end
 
 end RoundTripProof

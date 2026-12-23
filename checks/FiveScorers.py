@@ -10,7 +10,7 @@ FiveProof/ embeds no text of its own. It runs the texts of AttachProof/, Outcome
    and the parameters are compiled whole. The pipeline's own `score` and `select` and the constructor's list of scorers are cut from their files. What
    the program gets from outside is a stand-in that a request scripts. The same requests go through `Outer.stage5` and `Outer.selectorRun`, which the
    theorems are about, on binary64. After the five scorers every post must agree, with its predictions, slot, score and probability. So must the
-   lists `selected` and `non_selected`, the outside calls with their arguments and order, and how the request ends.
+   lists `selected` and `non_selected`, the carousel score of each post, the outside calls with their arguments and order, and how the request ends.
 3. The requests of FiveProof/Examples.lean, the page of 51 posts of FiveProof/Level.lean and larger pages go through the same program. The posts and the order
    must be those of the theorems. Rust also reports which `score` bodies it entered. In "all five run" these must be all five.
 4. The same with edits of the texts and of the order of the scorers. Compiled Rust must change, and Lean must follow it.
@@ -19,6 +19,12 @@ NaN: the library may panic or give any order if the comparison of a sort is not 
 the end, and they do not count as agreement. `agree` finds them by comparing the scores that Rust gave to that sort, and not by looking for a NaN. Their number
 must be OPEN. Up to the sort they must be equal, Lean must stop at it, and Rust may only have dealt the scores again or stopped too. Every other request, with a
 NaN or without, must be equal to the last bit. `test_agree` has made-up differences that must be refused.
+
+The sign of a NaN carousel score: `CarouselScoring::score` can be 0 * infinity. Rust leaves the sign of that NaN open, x86-64 and ARM64 differ in it, and `total_cmp`
+sorts by it. So such a request has one right answer for each choice of signs. The theorems have `score` as a parameter and cover each choice. Rust prints the bits
+of all its carousel scores. Lean works out every score itself and must get the same bits. Only where it gets a NaN too does it take the sign from Rust, and it stops
+if a sign is missing or is given for a number. With these signs the answers must be equal, as for all other requests. `ruled` also sorts the extras in Python by the
+bits that Rust printed. Lean must then give the right answer for both signs, whichever of them this machine has.
 
 It does not compile the proofs. Needs lean and rustc on PATH, and the Python standard library. Work happens in a temporary folder. FIVE_WORKERS is the
 number of programs that run at the same time, 3 if it is not set.
@@ -150,9 +156,19 @@ pub fn enter<'a>(name: &str, cs: impl IntoIterator<Item = &'a PostCandidate>) { 
         author_cold_start: scorers::author_cold_start::AuthorColdStart { author_rules: Arc::new(xai_feature_switches::AuthorRulesEvaluator) }, strato_client: Arc::new(Nobody), safety_label_client: Arc::new(Nobody) })));
 """),
     ("    let out = match how { Ok(Some(x)) => format!(\"ok {}\", x.iter().map(show).collect::<Vec<_>>().join(\",\")),", """    let all = |x: &[PostCandidate]| x.iter().map(show).collect::<Vec<_>>().join(",");
-    let out = match how { Ok(Some(x)) => { let memory = all(&x); match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pipeline.pick(&q, x))) {
-            Ok(r) => format!("ok {memory} # {} # {}", all(&r.selected), all(&r.non_selected)), Err(_) => format!("late {memory}") } }"""),
-    ("fn main() {", 'fn main() { if std::env::args().nth(1).as_deref() == Some("size") { println!("{}", std::mem::size_of::<PostCandidate>()); return; }'),
+    use util::video_carousel as carousel;
+    let numbers = |x: &[PostCandidate]| { let scoring = carousel::CarouselScoring::from_query(&q); x.iter().map(|c| scoring.score(c).to_bits().to_string()).collect::<Vec<_>>().join(" ") };
+    let out = match how { Ok(Some(x)) => { let memory = all(&x); let numbers = numbers(&x); match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| pipeline.pick(&q, x))) {
+            Ok(r) => {
+                // Those that `rank` compares, by upstream's own functions: place in `non_selected`, carousel score and `video_open_score`.
+                if carousel::is_enabled(&q) { let (allowed, scoring) = (carousel::allowed_source(&q), carousel::CarouselScoring::from_query(&q)); let count: usize = q.params.get(VideoCarouselExtraCandidates);
+                    let rivals = r.non_selected.iter().enumerate().filter(|&(_, c)| allowed(c) && carousel::is_carousel_video(c) && !carousel::was_seen(&q.seen_carousel_video_ids, c))
+                        .map(|(i, c)| format!("{i}={}={}", scoring.score(c).to_bits(), c.phoenix_scores.video_open_score.unwrap().to_bits())).collect::<Vec<_>>().join(",");
+                    now(|n| n.entered.push(format!("carousel>{count}:{rivals}"))); }
+                format!("ok {memory} # {} # {} # {numbers}", all(&r.selected), all(&r.non_selected)) } Err(_) => format!("late {memory}") } }"""),
+    ("fn main() {", """fn main() { if std::env::args().nth(1).as_deref() == Some("size") { println!("{}", std::mem::size_of::<PostCandidate>()); return; }
+    // The order that `total_cmp` has on the bits. Lean and Python have it too.
+    let ladder = [@LADDER@].map(f64::from_bits); for (i, a) in ladder.iter().enumerate() { for (j, b) in ladder.iter().enumerate() { assert_eq!(a.total_cmp(b), i.cmp(&j)); } }""".replace("@LADDER@", ", ".join(f"{b}u64" for b in Top.LADDER))),
 ]
 # `rand` with the scripted numbers for `random`. The other file is as in checks/ColdStartSelection.py.
 RAND = """
@@ -204,32 +220,79 @@ def build(lib, out, files):
 
 # --- Lean ---------------------------------------------------------------------------
 
+# The numbers of the driver. Lean's `Float` has one NaN, and `total_cmp` tells NaNs apart by their sign. So here a number is its bits, as in
+# checks/TopKSelection.py. The arithmetic is that of `Arithmetic.f64`, whose NaN is the positive one.
+NUMBERS = r"""structure Bits64 where
+  bits : UInt64
+def Bits64.val (x : Bits64) : Float := Float.ofBits x.bits
+def asBits (x : Float) : Bits64 := ⟨x.toBits⟩
+def Bits64.isNaN (x : Bits64) : Bool := x.val.isNaN
+def Bits64.toBits (x : Bits64) : UInt64 := x.bits
+def Bits64.toFloat32 (x : Bits64) : Float32 := x.val.toFloat32
+def Bits64.toUInt64 (x : Bits64) : UInt64 := x.val.toUInt64
+def Bits64.key (x : Bits64) : Int :=
+  let b := x.bits.toNat
+  if b < 2^63 then (b : Int) else -((b - 2^63 : Nat) : Int) - 1
+instance (k : Nat) : OfNat Bits64 k := ⟨asBits (Float.ofNat k)⟩
+instance : OfScientific Bits64 := ⟨fun m neg e => asBits (Float.ofScientific m neg e)⟩
+instance : Add Bits64 := ⟨fun x y => asBits (x.val + y.val)⟩
+instance : Mul Bits64 := ⟨fun x y => asBits (x.val * y.val)⟩
+def machine : FloatModel Float := Arithmetic.f64 fun x _ => x
+def fm : FloatModel Bits64 where
+  lit m e := asBits (machine.lit m e)
+  add x y := asBits (machine.add x.val y.val)
+  sub x y := asBits (machine.sub x.val y.val)
+  mul x y := asBits (machine.mul x.val y.val)
+  div x y := asBits (machine.div x.val y.val)
+  neg x := asBits (machine.neg x.val)
+  lt x y := machine.lt x.val y.val
+  le x y := machine.le x.val y.val
+  eq x y := machine.eq x.val y.val
+  max x y := asBits (machine.max x.val y.val)
+  min x y := asBits (machine.min x.val y.val)
+  powf x y := asBits (machine.powf x.val y.val)
+  finite x := machine.finite x.val
+  nan x := machine.nan x.val
+  negInf := asBits machine.negInf
+  ofInt z := asBits (machine.ofInt z)
+  total x y := compare x.key y.key
+  sum0 := asBits machine.sum0
+def ladder : List UInt64 := [@LADDER@]
+#guard ladder.zipIdx.all fun (a, i) => ladder.zipIdx.all fun (b, j) => fm.total ⟨a⟩ ⟨b⟩ == compare i j
+""".replace("@LADDER@", ", ".join(map(str, Top.LADDER)))
 # In place of the end of the driver of checks/PredictionAttach.py.
 TAIL = r"""  let on' := fun k (d : Bool) => do return (k, (Val.bool ((← opt b).getD d) : V))
   let explore ← on' "EnablePageRlExploration" false; let temperature := (← opt f).getD 0.2; let topK := (← opt n).getD 64
   let moe ← on' "EnableVideoCarouselMoeSource" false; let phoenixMoe ← on' "EnablePhoenixMOESource" false; let sid ← on' "EnableSidSource" false
   let moeOnly ← on' "EnableVideoCarouselMoeOnly" false; let popularOnly ← on' "EnableVideoCarouselPopularOnly" false
   let extra := (← opt n).getD 30; let openWeight := (← opt f).getD 1; let weightedWeight := (← opt f).getD 0; let draws := (← list f).toArray; let ids' ← list n
-  let ws : List (FiveProof.Whole Float) ← ps.mapM fun p => do
+  let ws : List (FiveProof.Whole Float) ← ps.zipIdx.mapM fun (p, k) => do
     let only ← b; let more ← b; let prob ← opt f
     let sources ← list do return ({ served := ["ServedType::ForYouInNetwork", TopKProof.popular, TopKProof.moe].getD (← n) "?" } : Bridge.Source Float)
     let value := match assoc "value" p.post.rest with | some (.flt x) => x | _ => 0
-    return { post := { p with post := { p.post with rest := [("value", .flt value)] } }, more := { prob, only, extra := more, sources } }
+    return { post := { p with post := { p.post with rest := [("value", .flt value), ("carousel_nan", optV .flt (nans.getD k none))] } }, more := { prob, only, extra := more, sources } }
   let table := [explore, ("PageRlExplorationTemperature", .flt temperature), ("PageRlExplorationTopK", Bridge.usz topK), moe, phoenixMoe, sid, moeOnly, popularOnly, ("VideoCarouselExtraCandidates", Bridge.usz extra)] ++ table
 """
 END = r"""  let q := { q with req := { q.req with base := { q.req.base with rest := [("seen_carousel_video_ids", .set (ids'.map Bridge.u64))] } } }
   let order := fun (c : V → V → Option Ordering) (l : List V) => l.mergeSort fun a b => c a b != some .gt
   let weight := fun k => match assoc k table with | some (.some (.flt x)) => x | _ => 0
+  -- `CarouselScoring::score`. If it is a NaN, the request says which one. It must say nothing about a number.
+  let carousel : V → Option Float := fun c =>
+    let open_ := get "video_open_score" (field "phoenix_scores" c)
+    let x : Float := openWeight * open_ + weight "VideoCarouselImmersiveVqvWeight" * 0 + weight "VideoCarouselOpenTimesImmersiveDwellWeight" * open_ * 0 + weightedWeight * get "weighted_score" c
+      + 0 * open_ * get "home_video_continuation_secs" (field "phoenix_scores" c) + 0 * 0 + 0
+    match x.isNaN, fieldOf "carousel_nan" c with
+    | false, some .none => some x
+    | true, some (.some (.flt y)) => if y.isNaN then some y else none
+    | _, _ => none
+  let numbers := fun (cs : List V) => " ".intercalate (cs.map fun c => (carousel c).elim "?" fun x => toString x.toBits.toNat)
   let X : FiveProof.Outer Float := {
-    A, exp := Float.exp, draw := fun i => draws.getD i 0, stable := fun c l => if Bridge.totalOn c l then some (order c l) else none
+    A, exp := fun x => asBits x.val.exp, draw := fun i => draws.getD i 0, stable := fun c l => if Bridge.totalOn c l then some (order c l) else none
     -- Sorts that keep their contracts and nothing more.
     unstable := fun c l => if Bridge.totalOn c l then some (order c l.reverse) else none
     nth := fun c k l => if Bridge.totalOn c l then some (((order c l).take k).reverse ++ ((order c l).drop k).reverse) else none
     fuel := ws.length + 1, size, receiver := some (some []), incr := fun _ _ _ => some (), scoring := fun _ => .unit
-    carouselScore := fun | [.val _, .val c], s =>
-                             let open_ := get "video_open_score" (field "phoenix_scores" c)
-                             .ok (.flt (openWeight * open_ + weight "VideoCarouselImmersiveVqvWeight" * 0 + weight "VideoCarouselOpenTimesImmersiveDwellWeight" * open_ * 0 + weightedWeight * get "weighted_score" c
-                               + 0 * open_ * get "home_video_continuation_secs" (field "phoenix_scores" c) + 0 * 0 + 0)) s
+    carouselScore := fun | [.val _, .val c], s => (match carousel c with | some x => .ok (.flt x) s | none => .stuck "sign of a NaN")
                          | _, _ => .stuck "carousel score"
     probes := ⟨fun _ => some "TopKScoreSelector", fun _ => some "TopKScoreSelector", fun _ => some [], fun _ => some (), fun _ => some [], fun _ => some (), fun _ => some none, fun _ => some [], fun _ => some (), fun _ => some ()⟩ }
   let calls := fun (h : Past Float) => s!" | {"; ".intercalate (h.calls.filterMap called)}"
@@ -241,7 +304,7 @@ END = r"""  let q := { q with req := { q.req with base := { q.req.base with rest
   return match e.scored X q ws {} with
     | .ok (.list vs) h => match e.picked X q (.list vs) h with
       | .ok r h => match fieldOf "selected" r, fieldOf "non_selected" r with
-        | some (.list a), some (.list b) => s!"ok {all vs} # {all a} # {all b}" ++ calls h ++ " | "
+        | some (.list a), some (.list b) => s!"ok {all vs} # {all a} # {all b} # {numbers vs}" ++ calls h ++ " | "
         | _, _ => "?"
       | .panic h => s!"late {all vs}" ++ calls h ++ " | select" | .never _ => "?" | .stuck w => "stuck in select: " ++ w
     | .ok _ _ => "?" | .panic h => "panic " ++ calls h ++ " | " ++ stop () | .never h => "never " ++ calls h ++ " | " | .stuck w => "stuck " ++ w
@@ -312,13 +375,21 @@ def driver():
     text = text[:text.index("  let posts : V := .list (ps.map AttachProof.Post.enc)\n")] + END
     for old, new in (("import AttachProof.Texts\nimport AttachProof.Ids", "import AttachProof.Texts\nimport FiveProof.World"),
                      ("def case (t : Texts) (edited : Option Bridge.Rs) : R String := do\n", BEFORE + "def case (e : Edits) (size : Nat) : R String := do\n"),
-                     ('let ranking ← b; let hasCached', 'let _ ← b; let hasCached'),
+                     ('let ranking ← b; let hasCached', 'let nans ← list (opt f); let _ ← b; let hasCached'),
                      ("let ps ← list post\n", "let ps ← list post\n" + TAIL),
                      ("empty := { tweet_id := 0, author_id := 0, rest := [", 'empty := { tweet_id := 0, author_id := 0, rest := [("page_rl_exploration_prob", .none), '),
                      ('o (g "retweeted_tweet_id")]', 'o (g "retweeted_tweet_id"), o (g "page_rl_exploration_prob"), flag (g "carousel_only"), flag (g "video_carousel_extra")]'),
                      ("def shown (v : V) : String :=\n", 'def flag : Option V → String | some (.bool x) => bit x | _ => "?"\ndef shown (v : V) : String :=\n')):
         text = swap(text, old, new)
-    return text
+    # What comes after the arithmetic has numbers of the type `Bits64`.
+    start = "def fm : FloatModel Float := Arithmetic.f64 fun x _ => x\n"
+    swap(text, start, "")
+    arithmetic, text = text.split(start)
+    for old, new in (("return Float.ofBits (← n).toUInt64", "return Bits64.mk (← n).toUInt64"), ("=> l.length.toFloat |", "=> asBits l.length.toFloat |")):
+        text = swap(text, old, new)
+    text = re.sub(r"\bFloat\b", "Bits64", text)
+    need(not (left := re.findall(r"\bBits64\.(?!mk\b)\w+", text)), f"the driver has functions of Float that `NUMBERS` does not replace: {left}")
+    return arithmetic + NUMBERS + text
 
 
 # --- Edits --------------------------------------------------------------------------
@@ -468,6 +539,55 @@ SCORE, PROB, SLOT, PLACES_50 = 11, 16, 7, 50
 OPEN = 69
 
 
+def is_nan(b):
+    return b & 2 ** 63 - 1 > fl(INF)
+
+
+def numbers(line):
+    """The bits of the carousel scores of all posts, in the order of memory. Only a request that returned has them."""
+    return [int(x) for x in line.split(" | ")[0].split(" # ")[3].split()] if line.startswith("ok ") else []
+
+
+def rivals(line):
+    """`VideoCarouselExtraCandidates`, and (place in `non_selected`, carousel score, `video_open_score`) of each post that `rank` compares, from a line of
+    the Rust program. None if the carousel is off."""
+    for x in line.rpartition(" | ")[2].split(";"):
+        if x.startswith("carousel>"):
+            count, _, posts = x.removeprefix("carousel>").partition(":")
+            return int(count), [tuple(map(int, p.split("="))) for p in posts.split(",") if p]
+    return None
+
+
+def ruled(line, nan=None):
+    """A line of the Rust program without its last part. The extras are chosen again: highest carousel score first, then highest `video_open_score`, both by
+    `total_cmp`, then by place. With `nan` every NaN among the carousel scores has these bits instead of its own."""
+    head, calls, _ = line.split(" | ")
+    memory, chosen, others, _ = head.split(" # ")
+    count, them = rivals(line) or (0, [])
+    new = lambda b: nan if nan is not None and is_nan(b) else b
+    best = sorted(them, key=lambda x: (-Top.total(new(x[1])), -Top.total(x[2]), x[0]))[:count]
+    chosen, posts = [c for c in chosen.split(",") if c], others.split(",")
+    # `video_carousel_extra` is the last field of a post.
+    extras = [posts[i].rpartition("=")[0] + "=1" for i, _, _ in best]
+    return " # ".join([memory, ",".join(chosen[:len(chosen) - len(best)] + extras), others, " ".join(str(new(b)) for b in numbers(line))]) + " | " + calls
+
+
+def by_rule(what, cases, rust):
+    """Compiled Rust must have chosen the extras by the carousel scores that it printed. This does not ask Lean, so it also covers requests with an open sort."""
+    for case, line in zip(cases, rust):
+        need(not line.startswith("ok ") or ruled(line) == core(line), f"{what}: the extras are not those of Rust's own carousel scores\n  request {case}\n  rust {line}")
+
+
+def for_lean(case, nans):
+    """A request for the Lean program. nans: for each post the bits of its carousel score if that is a NaN, or None."""
+    return " ".join(map(str, seq([opt(x) for x in nans]))) + " " + case
+
+
+def signs(line, nan=None):
+    """What `for_lean` needs from a line of the Rust program: which NaN. Nothing else of what Rust did gets to Lean. With `nan` it is this one each time."""
+    return [(b if nan is None else nan) if is_nan(b) else None for b in numbers(line)]
+
+
 def split(line):
     """How it ended, the three lists of posts, and the calls. A post is a list of fields."""
     left, calls, _ = line.split(" | ")
@@ -482,8 +602,8 @@ def core(line):
 
 
 def entered(line):
-    """[(scorer or `select`, the posts that it got)] of a line of the Rust program. Only what sorts has posts."""
-    return [(name, [c.split("=") for c in posts.split(",") if c]) for name, _, posts in (x.partition(">") for x in line.rpartition(" | ")[2].split(";") if x)]
+    """[(scorer or `select`, the posts that it got)] of a line of the Rust program. Only what sorts has posts. For the carousel see `rivals`."""
+    return [(name, [c.split("=") for c in posts.split(",") if c]) for name, _, posts in (x.partition(">") for x in line.rpartition(" | ")[2].split(";") if x) if name != "carousel"]
 
 
 def consistent(posts, by_place):
@@ -538,7 +658,7 @@ def unspecified(rust, lean, steps, at):
 
 
 def agree(what, cases, rust, lean):
-    """Compare two lists of answers. If every sort of a request had a consistent comparison, the answers must be equal. A NaN somewhere in the request is no
+    """Compare two lists of answers. Lean must have had the signs of Rust's NaN carousel scores. If every sort of a request had a consistent comparison, the answers must be equal. A NaN somewhere in the request is no
     excuse. Returns the others as {place in cases: whether Rust returned}. In those both must have come to the same sort with the same posts."""
     need(len(cases) == len(rust) == len(lean), f"{what}: {len(cases)} requests, {len(rust)} from Rust, {len(lean)} from Lean {lean[-1:]}")
     out = {}
@@ -548,18 +668,41 @@ def agree(what, cases, rust, lean):
             bad = None if core(a) == core(b) else "Rust and Lean differ"
         else:
             bad, out[i] = unspecified(a, b, steps, at), a.startswith("ok ")
+        # No NaN of a request has a payload, so the sign is all that Rust leaves open.
+        if not bad and (any(is_nan(x) and x not in Top.NANS for x in numbers(a)) or a.startswith("ok ") and len(numbers(a)) != len(split(a)[1])):
+            bad = "a NaN carousel score with a payload, or not one score for each post"
         need(not bad, f"{what}: {bad}\n  request {case}\n  rust {a}\n  lean {b}")
     return out
 
 
-def test_agree(cases, rust, lean, free):
-    """`agree` must refuse each of these pairs, which are made from answers of this run. Returns their names."""
+def both_signs(cases, rust, free):
+    """The requests that agree and rank a NaN carousel score, those of them whose extras depend on its sign, and what to ask Lean about them: request, sign
+    for each NaN, and what Lean must say. None is that it must stop, because a sign is missing or is given for a number."""
+    ranks = [i for i, x in enumerate(rust) if x.startswith("ok ") and i not in free and any(is_nan(b) for _, b, _ in (rivals(x) or (0, []))[1])]
+    swing = {i for i in ranks if len({ruled(rust[i], nan).split(" # ")[1] for nan in Top.NANS}) > 1}
+    mixed = next((i for i in ranks if any(not is_nan(b) for _, b, _ in rivals(rust[i])[1])), None)
+    need(swing and mixed is not None, "no request whose extras depend on the sign of a NaN")
+    rows = [(cases[i], signs(rust[i], nan), ruled(rust[i], nan)) for i in ranks for nan in Top.NANS]
+    missing, more = [None for _ in numbers(rust[mixed])], [x or Top.NANS[0] for x in signs(rust[mixed])]
+    return ranks, swing, [*rows, (cases[mixed], missing, None), (cases[mixed], more, None)]
+
+
+def follows_signs(rows, lean):
+    """Compare Lean with the last part of each row of `both_signs`."""
+    need(len(lean) == len(rows), f"{len(rows)} requests about signs, {len(lean)} answers of Lean {lean[-1:]}")
+    for (case, nans, want), got in zip(rows, lean):
+        need(core(got) == want if want else got.startswith("stuck in select"), f"Lean has another answer for these signs of NaN carousel scores: {nans}\n  request {case}\n  want {want or 'a stop in select'}\n  lean {got}")
+
+
+def test_agree(cases, rust, lean, free, swing):
+    """`agree` must refuse each of these pairs, which are made from answers of this run, and `by_rule` the last line. Returns their names. swing: requests
+    whose extras depend on the sign of a NaN."""
     def refused(name, i, a, b):
         try:
-            agree(name, [cases[i]], [a], [b])
+            by_rule(name, [cases[i]], [a]) if b is None else agree(name, [cases[i]], [a], [b])
         except SystemExit:
             return name
-        raise SystemExit(f"FAIL  agree accepts {name}")
+        raise SystemExit(f"FAIL  the comparison accepts {name}")
     first = lambda ok, why: next((i for i in range(len(cases)) if ok(i)), None) if any(ok(i) for i in range(len(cases))) else fail(f"no request for the control: {why}")
     nan = str(fl(NAN))
     has = lambda i: nan in cases[i].split(" ")
@@ -573,7 +716,18 @@ def test_agree(cases, rust, lean, free):
     late = first(lambda i: free.get(i) and lean[i].startswith("late "), "Rust goes on after the selector")
     down = first(lambda i: i in free and rust[i].startswith("panic "), "Rust panics in a page scorer")
     score = lambda part: "=".join([*(f := part.split("="))[:SCORE], "4607182418800017409", *f[SCORE + 1:]])
-    fewer = lambda part: (lambda ls: " # ".join([*ls[:2], ls[2].rpartition(",")[0]] if "," in ls[2] else [ls[0], ls[1].rpartition(",")[0], ls[2]]))(part.split(" # "))
+    fewer = lambda part: (lambda ls: " # ".join([*ls[:2], ls[2].rpartition(",")[0], ls[3]] if "," in ls[2] else [ls[0], ls[1].rpartition(",")[0], *ls[2:]]))(part.split(" # "))
+    # Changes of the carousel scores or of the extras in a request that ranks a NaN.
+    def number(line, which, new):
+        have = numbers(line)
+        k = next((k for k, x in enumerate(have) if which(x)), None)
+        need(k is not None, "no request for the control: a carousel score that is a NaN, and one that is a number")
+        return other(line, 0, lambda x: " # ".join([*x.split(" # ")[:3], " ".join(map(str, [*have[:k], new(have[k]), *have[k + 1:]]))]))
+    extras = lambda line, f: other(line, 0, lambda x: (lambda ls: " # ".join([ls[0], ",".join(f(ls[1].split(","))), *ls[2:]]))(x.split(" # ")))
+    a_number, turn = lambda x: not is_nan(x), first(lambda i: i in swing and any(not is_nan(x) for x in numbers(rust[i])), "extras that depend on a sign")
+    # The extras for the other sign, and the scores that Rust printed. This is what a Lean with one NaN gives on a machine with the other.
+    wrong = next(w for w in (ruled(rust[turn], nan).split(" # ")[1] for nan in Top.NANS) if w != rust[turn].split(" # ")[1])
+    flipped = lambda line: extras(line, lambda _: wrong.split(","))
     return [refused(*x) for x in (
         ("a stop without a NaN", plain, rust[plain], halt(plain, "select")), ("a stop, and a NaN that is no score", unread, rust[unread], halt(unread, "select")),
         ("a page scorer that stops, and a NaN that is no score", unread, rust[unread], f"panic  | {rust[unread].split(' | ')[1]} | "),
@@ -582,7 +736,11 @@ def test_agree(cases, rust, lean, free):
         ("a result of Lean after an open sort", page, rust[page], other(rust[page], 2, lambda x: "")), ("another call before an open sort", page, rust[page], other(lean[page], 1, lambda x: x + "; more")),
         ("a stop at another place", page, rust[page], other(lean[page], 2, lambda x: "select")), ("other posts at an open sort", page, rust[page], other(lean[page], 2, lambda x: x.partition(">")[0] + ">" + score(x.partition(">")[2]))),
         ("a new score after an open sort", page, other(rust[page], 0, lambda x: "ok " + score(x[3:])), lean[page]), ("other posts before the selector", late, rust[late], other(lean[late], 0, lambda x: "late " + score(x[5:]))),
-        ("a lost post after an open sort", late, other(rust[late], 0, fewer), lean[late]), ("silence at an open sort", down, "never" + rust[down][5:], lean[down]))]
+        ("a lost post after an open sort", late, other(rust[late], 0, fewer), lean[late]), ("silence at an open sort", down, "never" + rust[down][5:], lean[down]),
+        ("the extras for another sign of a NaN", turn, rust[turn], flipped(lean[turn])), ("a missing extra", turn, rust[turn], extras(lean[turn], lambda x: x[:-1])),
+        ("another carousel score", turn, rust[turn], number(lean[turn], a_number, lambda x: x ^ 1)), ("a NaN for a carousel score", turn, rust[turn], number(lean[turn], a_number, lambda x: Top.NANS[0])),
+        ("a carousel score for a NaN", turn, rust[turn], number(lean[turn], is_nan, lambda x: fl(INF))), ("a NaN with a payload in both", turn, number(rust[turn], is_nan, lambda x: x | 1), number(lean[turn], is_nan, lambda x: x | 1)),
+        ("extras that are not those of the printed scores", turn, flipped(rust[turn]), None))]
 
 
 def seen(line):
@@ -660,25 +818,34 @@ def main():
         need(int(size) >= 256, "the stand-in for a post is smaller than 256 bytes, so `sort` has one branch only")
         (lib / "Driver.lean").write_text(driver())
         plain = cases + [SILENT, NAN_RUN] + large + nans + odd + examples
+        ask = lambda exe, lines: run([exe], tmp, "\n".join(lines) + "\n").splitlines()
         parts = [plain[k::WORKERS] for k in range(WORKERS)]
-        for k, part in enumerate(parts):
-            (lib / f"cases{k}").write_text("\n".join(part))
-        (lib / "few").write_text("\n".join(few))
+        # Rust goes first, because Lean gets the signs of its NaN carousel scores.
+        reals = [ask(rust.result(), part) for part in parts]
+        def hand(name, lines, real):
+            need(len(lines) == len(real), f"{name}: {len(lines)} requests, {len(real)} from Rust")
+            (lib / name).write_text("\n".join(for_lean(c, signs(x)) for c, x in zip(lines, real)))
+        for k, (part, real) in enumerate(zip(parts, reals)):
+            hand(f"cases{k}", part, real)
+        hand("few", few, few_real := ask(rust.result(), few))
         lean = lambda *args: run(["lean", "--run", "Driver.lean", args[0], size, *args[1:]], lib, LEAN_PATH=str(lib)).splitlines()
         jobs = [pool.submit(lean, f"cases{k}") for k in range(WORKERS)]
-        follow, swapped = {}, {}
+        def both(name, changed, arg):
+            """The answers of the edited crate, and those of Lean with the same edit."""
+            got = ask(build(base, tmp / f"edit-{name}", changed), few)
+            hand(f"few-{name}", few, got)
+            return got, lean(f"few-{name}", arg)
+        follow = {}
         for name, (changed, item, text) in edits.items():
             if item != "order":
                 (lib / f"{name}.rs").write_text(text)
-            follow[name] = pool.submit(lean, "few", f"{item}={text if item == 'order' else name + '.rs'}")
-            swapped[name] = pool.submit(build, base, tmp / f"edit-{name}", changed)
+            follow[name] = pool.submit(both, name, changed, f"{item}={text if item == 'order' else name + '.rs'}")
         # The published list, named as an order: the way that the edits go, without an edit.
-        follow["same"] = pool.submit(lean, "few", "order=" + ",".join(BUILT_ORDER))
-        ask = lambda exe, lines: run([exe], tmp, "\n".join(lines) + "\n").splitlines()
+        same = pool.submit(lean, "few", "order=" + ",".join(BUILT_ORDER))
         whole, free, trio = {}, {}, ([], [], [])
-        for part, job in zip(parts, jobs):
-            real = ask(rust.result(), part)
+        for part, real, job in zip(parts, reals, jobs):
             said = job.result()
+            by_rule("published", part, real)
             free.update({len(trio[0]) + i: x for i, x in agree("published", part, real, said).items()})
             for l, more in zip(trio, (part, real, said)):
                 l += more
@@ -686,12 +853,19 @@ def main():
         with_nan = [i for i, c in enumerate(trio[0]) if str(fl(NAN)) in c.split(" ")]
         need(free.keys() <= set(with_nan) and len(free) < len(with_nan), "every NaN gets to an open sort")
         need(len(free) == OPEN, f"{len(free)} requests have a sort without a promise, and this file and notes/FiveScorers.md say {OPEN}")
-        print(f"ok    {len(plain)} requests ran in compiled Rust and in Lean. In {len(plain) - len(free)} of them every sort had a consistent comparison. All of these agree exactly: the posts after the five scorers, `selected`, `non_selected`, the calls "
+        print(f"ok    {len(plain)} requests ran in compiled Rust and in Lean. In {len(plain) - len(free)} of them every sort had a consistent comparison. All of these agree exactly: the posts after the five scorers, `selected`, `non_selected`, the carousel scores, the calls "
               f"and the end. {len(with_nan) - len(free)} of them have a NaN somewhere. Reached in all: " + ", ".join(f"{n} {c}" for n, c in reached([whole[c] for c in plain], plain).items()), flush=True)
         returned = sum(free.values())
         print(f"open  {len(free)} requests are not in that count. A NaN score made the comparison of a sort inconsistent, and the library promises no result. Lean stops there each time. This Rust returned {returned} times, which Lean does not follow, and "
               f"panicked {len(free) - returned} times. Up to that sort both have the same posts and calls, and after it Rust lost no post and changed no score", flush=True)
-        controls = test_agree(*trio, free)
+        # Both signs, whichever this machine has. What Lean must say is what Rust said, with the extras sorted by the other bits.
+        ranks, swing, rows = both_signs(trio[0], trio[1], free)
+        (lib / "signs").write_text("\n".join(for_lean(c, nans) for c, nans, _ in rows))
+        follows_signs(rows, lean("signs"))
+        here = sorted({"negative" if b >> 63 else "positive" for i in ranks for _, b, _ in rivals(trio[1][i])[1] if is_nan(b)})
+        print(f"ok    {len(ranks)} of the requests that agree rank a NaN carousel score, and in {len(swing)} the extras depend on its sign, which Rust leaves open. Here it was {' or '.join(here)}. Lean has the right answer for both signs in each. "
+              f"In all requests that returned, compiled Rust chose the extras by the scores that it printed", flush=True)
+        controls = test_agree(*trio, free, swing)
         print(f"ok    the comparison refuses {len(controls)} made-up differences: " + ", ".join(controls), flush=True)
         for name, (line, memory, a, b) in EXAMPLES.items():
             need(seen(whole[line]) == wanted(memory, a, b), f"{name}: Rust gives {seen(whole[line])} and the theorem {wanted(memory, a, b)}")
@@ -705,14 +879,15 @@ def main():
         need(whole[NAN_RUN].startswith("late ") or whole[NAN_RUN].startswith("ok "), "a page scorer stops at the NaN of `nan_run`")
         print(f"ok    {len(EXAMPLES)} requests give the posts and the order that the theorems say: " + ", ".join(EXAMPLES), flush=True)
 
-        need(not agree("the published order, given as an edit", few, [whole[c] for c in few], follow["same"].result()), "an open sort without a NaN")
+        need(few_real == [whole[c] for c in few], "Rust gives another answer the second time")
+        need(not agree("the published order, given as an edit", few, few_real, same.result()), "an open sort without a NaN")
         counts, journey = {}, few.index(EXAMPLES["journey"][0])
         firsts = {}
         for name in edits:
-            got = ask(swapped[name].result(), few)
+            got, said = follow[name].result()
             counts[name] = sum(core(whole[c]) != core(x) for c, x in zip(few, got))
             need(counts[name], f"{name}: compiled Rust does not change")
-            need(not agree(name, few, got, follow[name].result()), f"{name}: an open sort without a NaN")
+            need(not agree(name, few, got, said), f"{name}: an open sort without a NaN")
             firsts[name] = seen(got[journey])[2]
         need(firsts["ownId"] == [3, 2, 9] and firsts["rankerAfterDecode"] == [2, 3, 9], f"`journey_changed` says something else: {firsts}")
         print(f"ok    {len(edits)} edits of the texts and of the order change answers of compiled Rust, and Lean follows each: " + ", ".join(f"{n} {c}" for n, c in counts.items()) + f" of {len(few)}. "
