@@ -105,7 +105,7 @@ This was a review by hand and by test. The parser is not proved to follow Rust's
 - **Inputs of any value:** the clock, the drawn place, Beta samples, whether `Beta::new` accepts its parameters, and the author rules. Nothing is proved about how likely a draw is.
 - **Assumed of them:** `random_range(lo..hi)` stays in its range, `total_cmp` is a total order and `as usize` fits in 64 bits. The last two are proved for Lean's `Float`.
 - **Shape:** as many scores as posts, as in the caller in `vm_ranker.rs`, and follower counts in `i32`. Uneven lists can panic in both Rust and Lean.
-- **Numbers:** `order_after` and `small_pool` need finite scores. Lean has one NaN, so NaNs with a sign or payload are not covered. For zeros of different sign Rust's `max` may return either, and the check skips those.
+- **Numbers.** `order_after` and `small_pool` need finite scores. Lean has one NaN, so NaNs with a sign or payload are not covered. [Rust's `f64::max`](https://doc.rust-lang.org/std/primitive.f64.html#method.max) can return either input when comparing positive and negative zero. The standalone arithmetic sample omits these pairs. All requests using the published code still require bit-for-bit agreement.
 - **Not in the release:** `duration_since_creation_opt`, the feature-switch client, the author rules and the metrics receiver are stand-ins. So are `rand` and `rand_distr`, whose real code was not run.
 - **Treated as having no effect:** metrics, their labels and the count of tracked ids.
 - **Age** is what the clock gives at some tick. The theorems do not state that this tick lies within the call. For a post that failed an earlier gate the real code reads no clock.
@@ -116,6 +116,7 @@ This was a review by hand and by test. The parser is not proved to follow Rust's
 - Compiles X's `author_cold_start.rs` and `param.rs` without edits and gives rustc and Lean the same 1,040 random requests. They agree on every score bit, lift, answer of `lift_to_rank` and number of readings. 399 lifted a post and 11 panicked in both.
 - Compares 623 rows of `f64` arithmetic and casts.
 - Makes 25 edits to the Rust text. Each changes some of 4,000 results in rustc. Lean gives the new results too, on up to 40 requests for each edit.
+- One edit initializes unranked positions to zero, allowing a zero score to receive a lift. If the two inputs to `max` are opposite signed zeros, the check accepts either sign from Rust for that lifted score alone. Lean must return the first operand. The check keeps the request and compares every other score, the chosen post, the target rank and the clock readings exactly.
 - Gives four of these edits to the proofs, which fail in the module about the edited function.
 - Gives five texts outside the fragment to Lean, which refuses them or gets stuck.
 - Runs the six examples through X's compiled code, Lean and X's compiled `selector.rs`. Scores, lifts and places are those of the theorems.

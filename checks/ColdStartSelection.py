@@ -16,7 +16,8 @@ Needs lean and rustc on PATH, plus the Python standard library.
 3. The arithmetic of MachineBridge.lean and the cast to usize agree with rustc on edge values.
 4. Edits to the Rust go through both sides. Both agree again, and some result differs from the published one, so no
    theorem that states the published result can hold for the edited text. Four of them are also given to the proofs,
-   which must fail.
+   which must fail. One edit lets a score of zero be lifted, and Rust's `f64::max` may return either of two zeros of
+   different sign. Only for that edit and that one score, `agree` takes both from Rust. Lean must return the first.
 5. Code that the evaluator gives no meaning must be `stuck` or refused by the parser.
 6. The examples of ColdStartSelection.lean go through the same two programs, and the scores that come out through X's
    candidate-pipeline/selector.rs, compiled without edits. The lifts and final places are those of the theorems. With two
@@ -452,10 +453,11 @@ def numbers():
 # ---------------------------------------------------------------- edits
 
 # Item, a text that occurs once in it, its replacement, and the proof module that must fail, if it is tried
+ZEROS_PASS = ("positions", "usize::MAX; scores.len()", "0; scores.len()", None)
 EDITS = [
     ("positions", "**s != 0.0", "**s > 0.0", None),
     ("positions", ".then(a.cmp(&b))", ".then(b.cmp(&a))", "Places"),
-    ("positions", "usize::MAX; scores.len()", "0; scores.len()", None),
+    ZEROS_PASS,
     ("target", "random_range(lo..hi)", "random_range(lo..hi + 1).min(hi)", None),
     ("target", "b.total_cmp(a)", "a.total_cmp(b)", None),
     ("pickByScore", ".then(i.cmp(&j))", ".then(j.cmp(&i))", None),
@@ -498,6 +500,89 @@ def altered(up, name, old, new):
     return path, text, item, item.replace(old, new)
 
 
+# ---------------------------------------------------------------- the lifted zero
+
+def scores_of(row):
+    """The bits of the scores of a row of `case` or `example`, read in the order in which `case` writes them."""
+    words = iter(row.split()[1:])
+    n = lambda: int(next(words))
+    many = lambda g: [g() for _ in range(n())]
+    maybe = lambda g: g() if n() else None
+    skip = lambda: next(words)
+    many(n)
+    for _ in SWITCHES:
+        maybe(skip)
+    maybe(lambda: many(skip))
+    n(), many(n), many(lambda: [*(n() for _ in range(4)), *(maybe(skip) for _ in range(7))])
+    scores = many(n)
+    need(next(words, None) is None, f"words after the scores: {row}")
+    return scores
+
+
+def zero_tie(row, line):
+    """(index, score, target) if the lift in `line` is the `max` of two zeros of different sign, else None."""
+    scores, words = scores_of(row), line.split()
+    lift = re.fullmatch(r"(\d+):(\d+)", words[len(scores)]) if len(words) > len(scores) else None
+    i, rank = map(int, lift.groups()) if lift else (len(scores), 0)
+    if max(i, rank) >= len(scores):
+        return None
+    # `cold_start_target`: the score at `rank`, sorted down by `total_cmp`
+    target = sorted(scores, key=lambda b: b if b < 2 ** 63 else 2 ** 63 - 1 - b, reverse=True)[rank]
+    return (i, str(scores[i]), str(target)) if {scores[i], target} == {0, 2 ** 63} else None
+
+
+def agree(row, theirs, ours, edit=None):
+    """Whether the lines of Rust and Lean are the same. In a `zero_tie` under ZEROS_PASS, the lifted score is instead the
+    first operand in Lean, as `Scoring.rmax` says, and either operand in Rust. Every other word is still the same."""
+    tie = zero_tie(row, ours) if edit == ZEROS_PASS else None
+    if not tie:
+        return theirs == ours
+    i, score, target = tie
+    words = ours.split(" ")
+    return words[i] == score and theirs in (ours, " ".join([*words[:i], target, *words[i + 1:]]))
+
+
+def check_agree():
+    """`agree` takes the two zeros where it may, and nothing else."""
+    P, N, high = 0, 2 ** 63, [fl(20.0 - i)[0] for i in range(16)]
+
+    def lines(scores, i, rank=15):
+        """A row with these scores, and what comes back if post `i` is lifted and gets the given score."""
+        row = example(18, {}).rsplit(" ", 18)[0] + " " + " ".join(map(str, scores))
+        return row, lambda got, lift=f"{i}:{rank}", mark=f"{i}={rank}", t="t3", **other: " ".join(
+            [*(str(got if k == i else other.get(f"s{k}", s)) for k, s in enumerate(scores)), lift, mark, t])
+    # The post at 14 or 16 is lifted, and the zero of the other sign is the target, at rank 15
+    for first, second, i, scores in ((P, N, 14, [*high[:14], P, N, N, N]), (N, P, 16, [*high[:15], P, N, N])):
+        row, line = lines(scores, i)
+        yes = lambda x, y, edit=ZEROS_PASS: need(agree(row, x, y, edit), f"agree refuses\n{x}\n{y}")
+        no = lambda x, y, edit=ZEROS_PASS: need(not agree(row, x, y, edit), f"agree takes\n{x}\n{y}")
+        ours = line(first)
+        yes(line(first), ours)
+        yes(line(second), ours)
+        for edit in (None, *(e for e in EDITS if e != ZEROS_PASS)):
+            yes(ours, ours, edit)
+            no(line(second), ours, edit)
+        for x in (first, second):
+            no(line(x), line(second))  # Lean returns its first operand, even where Rust returns the other
+        for x in (1, N + 1, high[0], "nan"):
+            no(line(x), ours)
+            no(line(x), line(x))
+        for x in (first, second):
+            for other in ({"s17": P}, {"s0": high[1]}, {"lift": f"{i}:16"}, {"lift": "13:15"}, {"lift": "none"}, {"mark": f"{i}=14"}, {"t": "t4"}):
+                no(line(x, **other), ours)
+            for bad in (line(x) + " t3", line(x).rsplit(" ", 1)[0], line(x).split(" ", 1)[1], "panic", ""):
+                no(bad, ours)
+        for bad in ("none", f"{i}:18", "18:15"):  # no lift, or a place that does not exist
+            no(line(second, lift=bad), line(first, lift=bad))
+    # Not two zeros of different sign: equal zeros, a zero and another target, another score and a zero
+    for scores, i in (([*high[:14], P, P, N, N], 14), ([*high[:15], N, N, N], 16), ([*high, P, N], 16), ([*high[:15], 1, P, N], 16),
+                      ([*high[:14], P, N, N, N], 3)):
+        row, line = lines(scores, i)
+        for x in {P, N, *scores}:
+            for y in {P, N, *scores}:
+                need(agree(row, line(x), line(y), ZEROS_PASS) == (x == y), f"agree on {x} and {y} for a lift of {scores[i]} in {scores}")
+
+
 # In the order of their imports
 BASE = ["Bridge/Syntax", "Bridge/Semantics", "ScoringInputProof/Reader", "ScoringInputProof/Semantics", "ColdProof/Attr", "ColdProof/Semantics"]
 # What Lean says of a proof that no longer closes, as against a missing name or file
@@ -506,6 +591,7 @@ PROOFS = ["Leaves", "Lists", "Places", "Draws", "Whole"]
 
 
 def main(up):
+    check_agree()
     for path in (COLD, QUERY, PARAMS):
         need(sha256((up / path).read_bytes()).hexdigest() == DIGESTS[path], f"{path} is not the pinned file")
     need(sha256((up / SELECTOR).read_bytes()).hexdigest() == SELECTOR_DIGEST, f"{SELECTOR} is not the pinned file")
@@ -596,10 +682,10 @@ def main(up):
         lean = lambda rows, **env: sh([runner], "\n".join(rows), **env).splitlines()
         theirs = lambda i, rows: sh([builds[i].result()], "\n".join(rows)).splitlines()
 
-        def same(a, b, what, rows):
+        def same(a, b, what, rows, edit=None):
             need(len(a) == len(b) == len(rows), f"{what}: {len(a)} rows from Rust and {len(b)} from Lean for {len(rows)}")
             for x, y, t in zip(a, b, rows):
-                need(x == y, f"{what}\n{t}\nRust {x}\nLean {y}")
+                need(agree(t, x, y, edit), f"{what}\n{t}\nRust {x}\nLean {y}")
 
         found = [pool.submit(lean, rows) for rows in slices]
         lifts = panics = cases = 0
@@ -645,7 +731,7 @@ def main(up):
             need(differ, f"edit {i} of {name} changes nothing")
             keep = sorted(set(differ[:30]) | set(range(10)))
             same([want[k] for k in keep], lean([pool_of_cases[k] for k in keep], COLD_ITEM=name, COLD_TEXT=changed), f"edit {i} of {name}",
-                 [pool_of_cases[k] for k in keep])
+                 [pool_of_cases[k] for k in keep], EDITS[i])
             return len(differ)
 
         moved = list(pool.map(edited, range(len(EDITS))))
