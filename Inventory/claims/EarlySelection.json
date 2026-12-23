@@ -1,0 +1,115 @@
+[
+ {
+  "id": "early-filters-and-copies",
+  "level": "differential",
+  "check": "checks/EarlySelection.py",
+  "theorems": [
+   "EarlySelection.duplicate_filter",
+   "EarlySelection.repost_filter",
+   "EarlySelection.network_filter",
+   "EarlySelection.always_on",
+   "EarlySelection.what_dedup_keeps",
+   "EarlySelection.nothing_repeated",
+   "EarlySelection.something_repeated",
+   "EarlySelection.two_reposts",
+   "EarlySelection.fifty_one_posts",
+   "EarlySelection.repost_of_a_repost",
+   "EarlySelection.outside_the_network",
+   "EarlySelection.order_matters"
+  ],
+  "sources": {
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "DropDuplicatesFilter",
+    "filter",
+    "deduplicate"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "RetweetDeduplicationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "OONRetweetReplyFilter",
+    "filter"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "is_phoenix_home_retrieval"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "FilterResult",
+    "partition",
+    "enable"
+   ]
+  },
+  "says": "Running the parsed filter of DropDuplicatesFilter, RetweetDeduplicationFilter and OONRetweetReplyFilter on any list of well-formed posts. The first keeps the first post of each tweet_id and the second the first post of each original. The kept posts are some of the input in its order, equal in every field except retrieval_sources, which get those of the removed copies. No key is left twice. If all originals are different nothing is removed, and if two are equal fewer posts stay. The third keeps a post by its own fields and the two switches, and treats an unknown network as followed. None of the three replaces the default enable of the trait. In made-up requests 51 posts with different originals all stay, and of 51 posts in which two repost one post 50 stay.",
+  "gaps": "The Rust meaning in Bridge is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. FxHashMap is modelled as a map from keys to places. Ids and originals are different separately: an original can be the id of another post that stays. The posts have the fields that the texts read, with their types. The comparison with compiled Rust uses stand-ins for unpublished crates and made-up posts."
+ },
+ {
+  "id": "muted-repost-takes-another",
+  "level": "differential",
+  "check": "checks/EarlySelection.py",
+  "theorems": [
+   "EarlySelection.muted_repost"
+  ],
+  "sources": {
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "AuthorSocialgraphFilter",
+    "filter"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "RetweetDeduplicationFilter",
+    "filter"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients"
+   ]
+  },
+  "says": "In a made-up request two authors repost one post and the viewer muted the first. The parsed RetweetDeduplicationFilter keeps the first repost, and AuthorSocialgraphFilter, which the parsed constructor lists later, removes it for the mute. Neither is left. With the two posts or the two filters in the other order, the repost by the author who is not muted stays.",
+  "gaps": "The Rust meaning in Bridge is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. FxHashMap is modelled as a map from keys to places. One example. It does not say how often this happens."
+ },
+ {
+  "id": "hydrated-posts-to-scorers",
+  "level": "model",
+  "check": "checks/EarlySelection.py",
+  "theorems": [
+   "EarlySelection.filter_order",
+   "EarlySelection.request_to_scorers",
+   "EarlySelection.not_a_scoring_input",
+   "EarlySelection.whole_pipeline",
+   "EarlySelection.assumptions_hold",
+   "EarlySelection.applied"
+  ],
+  "sources": {
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "DropDuplicatesFilter",
+    "filter",
+    "deduplicate"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "RetweetDeduplicationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "OONRetweetReplyFilter",
+    "filter"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "is_phoenix_home_retrieval"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "FilterResult",
+    "partition",
+    "enable"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "run_filters"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "filters"
+   ]
+  },
+  "says": "In every finished run of the parsed execute_stages with the 22 filters that the parsed constructor lists, if the hydrators left well-formed posts, the filters left posts in the encoding of FiveProof.Whole that are some of those posts, in order and equal except for retrieval_sources, with all ids different and all originals different. The scorers got these posts. If the switches and ranges of FiveScorers hold for the posts before the filters, its conclusions hold for the posts after them, and the rivals for the 50 places have different ids and different originals. So a list with two posts of one original is never what the scorers get. Copies among the hydrated posts are allowed. The assumptions hold for made-up requests, four of which the kernel runs through the whole parsed pipeline.",
+  "gaps": "The other 19 filters are assumed to keep a sublist of what they get. The check searches their texts and runs them on samples. No theorem is about those texts. Filter::run around each filter is modelled: it passes the result on, panics or never returns. That the published sources and hydrators leave well-formed posts is assumed. The posts must come without an attached ranking, and the switches must be in the feature table with their types. The assumptions of FiveScorers stay. A run that panics or never ends is not covered. The Rust meaning in Bridge is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand. FxHashMap is modelled as a map from keys to places."
+ }
+]
