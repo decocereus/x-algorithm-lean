@@ -88,7 +88,13 @@ A review found two holes in the last two rules, now closed. With `mut x: &[u8]`,
 
 The rules cannot see interior mutability. For this code it does not matter. `TopKScoreSelector` has no fields, so `&self` holds nothing. `ScoredPostsQuery` has a `OnceLock` with the click model, which another task may fill during the call. `from_query` reads it once and `score` uses that copy. The check pins both texts.
 
-**Carousel scoring.** `CarouselScoring::from_query` and `score` are parameters. `score` must give the same number each time for a post and have no side effect. The formula, the click model and the value model in it are not proved here. The number may be NaN: `total_cmp` orders it.
+**Carousel scoring.** `CarouselScoring::from_query` and `score` are parameters. `score` must give the same number each time for a post and have no side effect. The formula, the click model and the value model in it are not proved here. The number may be NaN: `total_cmp` orders it, and the sign of the NaN decides where.
+
+**The sign of a NaN carousel score is open.** `0 * infinity` is a NaN. The Rust documentation, under "NaN bit patterns" of `f64`, says that a NaN from arithmetic has a non-deterministic sign. `total_cmp` puts a negative NaN below every number and a positive one above. So two builds of the same code may choose different extras. In a CI run on x86-64 the order was the one for negative NaNs from `0 * infinity`. On an ARM Mac it was the one for positive NaNs.
+
+- `select_source` holds for any type of numbers whose comparisons keep the stated laws, and for any `score`. So it gives an answer for each choice of signs, and does not say which one a machine takes. That the bits of `f64` keep those laws is not proved here.
+- `select64` is about Lean's `Float`, which has a single NaN. It cannot express two NaNs of different sign, or with a payload. For a `score` or a video-open prediction that is NaN, it says what happens when all of them are the positive NaN.
+- "The same number each time" is an assumption for NaN. The same documentation lets one operation give different signs on two runs. A `score` that did so would break the order that `sort_by` needs. The check looks for it, on samples.
 
 **The library sorts** keep their documented contracts, as in [SelectorOrder](SelectorOrder.md). **Rounds** of the evaluator's `while` must be more than the number of posts.
 
@@ -99,10 +105,14 @@ The rules cannot see interior mutability. For this code it does not matter. `Top
 - Runs the 9 tests of the selector. All pass.
 - Compares `run` with the theorems on 89 requests: ties, missing scores, infinities, signed zeros, up to 130 posts, each switch both ways, each reason not to be an extra, and NaN on posts that do not compete. It also checks that no other field of a post changes.
 - Compares the statistics calls with the theorems, and makes each one panic in turn.
-- Runs the parsed `run`, `select` and `sort` in Lean on the same requests, with the same results.
+- Compares 4 more requests about infinite and NaN carousel scores. Two of the 93 requests rank posts with a NaN carousel score, 6 and 5 of them. In the others there is one answer.
+- Has the compiled `CarouselScoring::score` print its bits for each post, before and after `run`. They must be the exact number that the formula gives in Python, or a NaN without payload where Python gets one. The compiled `run` must then return the one answer for those bits. The sign that Python gets is not used.
+- Runs the parsed `run`, `select` and `sort` in Lean on the same requests, with the same results. The numbers are the bits of `f64`, not `Float`. Lean works out each carousel score. For a NaN it takes the sign from the input, and it must give the right answer for all 64 and 32 choices of signs. It gets no output of the compiled code. If a sign is missing, or given for a score that is a number, it must stop.
+- Compares `total_cmp`, the order in Lean and the one in Python on 14 bit patterns, with NaNs of both signs and with payloads.
+- Gives its own comparison 4856 wrong lines: the answer for other signs, another number, a NaN for a number, a number for a NaN, a payload, extras in another order, missing or twice. All are refused.
 - Tries 84 requests with NaN among competing posts. With rustc 1.97.1, 35 panicked. The others kept every count.
 - Compiles three programs that the parser refuses, and sees the effect that their trees would hide.
-- Makes 20 edits to the Rust. Each one changes the compiled result and breaks the proof about that function. The same proofs compile on the unedited text.
+- Makes 20 edits to the Rust. Each one changes the compiled result, on requests with one answer, and breaks the proof about that function. The same proofs compile on the unedited text.
 
 It does not compile `TopKSelection.lean`, which needs `MachineBridge.lean`. `VerifyAll.py` does.
 
@@ -113,6 +123,8 @@ It does not compile `TopKSelection.lean`, which needs `MachineBridge.lean`. `Ver
 - How `score`, `carousel_only`, `retrieval_sources` and the predictions get their values.
 - `VideoCarouselFilter`, which later removes extras and builds the carousel.
 - The blenders, which have their own `select`.
+- Which sign a NaN carousel score has, and so which extras a request with an infinite prediction gets. Whether such a prediction occurs is not known.
+- NaNs with a payload among the predictions. The check only compares how they are ordered.
 - Memory.
 
 ## Evidence level

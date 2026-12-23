@@ -10,14 +10,18 @@
    with ties, missing scores, infinities, signed zeros, carousel posts and every switch.
    The statistics calls must be the stated ones, and a panic in any of them must stop it.
 4. The parsed `run`, `select` and `sort`, run by Lean, must give the same results.
-5. With a NaN score the compiled `select` must panic or keep the stated counts.
-6. Each edit to the Rust must change the compiled result and break its proof.
+5. A carousel score can be a NaN, as in 0 * infinity. Rust does not say which sign it has, and
+   `total_cmp` sorts by sign. So the theorems give one answer for each choice of signs. Compiled
+   Rust must give the answer for the signs that its own `score` returns. Lean must give every one.
+6. With a NaN score the compiled `select` must panic or keep the stated counts.
+7. Each edit to the Rust must change the compiled result and break its proof.
 
 Lean runs one command at a time. TopKSelection.lean itself needs MachineBridge.lean, so
 VerifyAll.py compiles it and reads its axioms. This script does not.
 Standard library only, plus `lean` and `rustc`. Work happens in a temporary folder.
 """
 from concurrent.futures import ThreadPoolExecutor
+from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import math
@@ -217,6 +221,14 @@ def test_compare(up, tmp):
 # --- Cases ------------------------------------------------------------------------
 
 NAN, INF = math.nan, math.inf
+# The bits of the NaNs that `CarouselScoring::score` may return here. Rust leaves the sign of a NaN from arithmetic open.
+# The rest is fixed on x86-64 and ARM64, because no NaN that goes in has a payload: see "NaN bit patterns" under `f64`.
+NANS = (0x7FF8000000000000, 0xFFF8000000000000)
+NEG_NAN = struct.unpack("<d", struct.pack("<Q", NANS[1]))[0]
+# Bits in the order of `total_cmp`: NaNs with a payload, quiet and signaling ones, infinities, a normal, a subnormal, zeros.
+LADDER = [0xFFF8000000000001, 0xFFF8000000000000, 0xFFF0000000000001, 0xFFF0000000000000, 0xBFF0000000000000,
+          0x8000000000000001, 0x8000000000000000, 0x0000000000000000, 0x0000000000000001, 0x3FF0000000000000,
+          0x7FF0000000000000, 0x7FF0000000000001, 0x7FF8000000000000, 0x7FF8000000000001]
 SWITCHES = ["for_you", "eligible", "hidden", "bottom", "on", "moe_source", "moe_home", "sid", "moe_only", "popular_only"]
 ON = dict(for_you=True, eligible=True, on=True)
 
@@ -290,6 +302,22 @@ def cases():
     return out
 
 
+def carousel_cases():
+    """More requests like those of `cases`, about carousel scores that are infinite or NaN."""
+    full = [post(i, 9.0) for i in range(50)]
+    odd = [video(400, 0.0, NAN), video(401, 0.0, NEG_NAN), video(402, 0.0, INF), video(403, 0.0, -INF),
+           video(404, 0.0, 0.7, weighted=INF), video(405, 0.0, 0.5), video(406, 0.0, -0.5)]
+    return [(request(extras=3, **ON), full + odd),
+            # Infinite scores that are not NaN have one answer.
+            (request(extras=4, weights=(0.0, 1.0), **ON),
+             full + [video(410 + i, 0.0, i / 10, weighted=w) for i, w in enumerate([1.0, -INF, INF, None, INF, -1.0])]),
+            # So have NaN scores that `rank` never sees: the carousel is off, or the posts are among the 50 or not eligible.
+            (request(extras=3, **{**ON, "hidden": True}), full + odd),
+            (request(extras=3, seen=[402], **ON), [video(500, 99.0, INF)] + full + [
+                video(402, 0.0, INF), video(501, 0.0, INF, reply=1), video(502, 0.0, -INF, media=2),
+                video(503, 0.0, 0.5), video(504, 0.0, 0.6)])]
+
+
 def nan_cases():
     rng = random.Random(2)
     return [(request(extras=5, **ON), [video(i, NAN if rng.randrange(5) == 0 or i == n // 2 else rng.random(), 0.5,
@@ -303,9 +331,9 @@ def bits(x):
     return struct.unpack("<Q", struct.pack("<d", x))[0]
 
 
-def total(x):
-    """A key with the order of `total_cmp`."""
-    return bits(x) if bits(x) < 2 ** 63 else -(bits(x) - 2 ** 63) - 1
+def total(b):
+    """A key for the bits of a number, with the order of `total_cmp`."""
+    return b if b < 2 ** 63 else -(b - 2 ** 63) - 1
 
 
 def carousel_score(q, c):
@@ -313,6 +341,12 @@ def carousel_score(q, c):
     a, b = q["weights"]
     o, w = (0.0 if x is None else x for x in (c["open"], c["weighted"]))
     return a * o + 0.0 * 0.0 + 0.0 * o * 0.0 + b * w + 0.0 * o * 0.0 + 0.0 * 0.0 + 0.0
+
+
+def score_bits(q, c):
+    """The bits of that score. None for a NaN: the sign that Python gets says nothing about Rust."""
+    x = carousel_score(q, c)
+    return None if x != x else bits(x)
 
 
 def carousel_only(q, c):
@@ -332,15 +366,30 @@ def eligible(q, c):
             and c["open"] is not None and c["id"] not in q["seen"] and original not in q["seen"])
 
 
-def pick(q, posts):
-    """`TopKProof.pick`: (selected, non_selected) as (input position, score, flag, extra)."""
+def split(q, posts):
+    """The first 50 and `TopKProof.leftOver`, as (input position, post, score, flag, extra)."""
     rows = [(i, c, c["score"], c["only"], c["extra"]) for i, c in enumerate(posts)]
     order = sorted((r for r in rows if not carousel_only(q, r[1])), key=lambda r: -(-INF if r[2] is None else r[2]))
-    rest = order[50:] + [(i, c, None, True, e) for i, c, _, _, e in rows if carousel_only(q, c)]
-    best = sorted((r for r in rest if eligible(q, r[1])),
-                  key=lambda r: (-total(carousel_score(q, r[1])), -total(r[1]["open"])))
-    extra = [(i, c, s, o, True) for i, c, s, o, _ in best[:q["extras"]]] if is_on(q) else []
-    return [[(i, s, o, e) for i, _, s, o, e in part] for part in (order[:50] + extra, rest)]
+    return order[:50], order[50:] + [(i, c, None, True, e) for i, c, _, _, e in rows if carousel_only(q, c)]
+
+
+def unsigned(q, posts):
+    """The positions of the posts that `rank` compares and whose carousel score is a NaN."""
+    return [r[0] for r in split(q, posts)[1] if eligible(q, r[1]) and score_bits(q, r[1]) is None] if is_on(q) else []
+
+
+def pick(q, posts, nans):
+    """`TopKProof.pick`: (selected, non_selected) as (input position, score, flag, extra).
+    The theorems hold for any function as `score`. `nans` completes it: the bits for each position in `unsigned`."""
+    first, rest = split(q, posts)
+
+    def key(r):
+        b = score_bits(q, r[1])
+        return -total(nans[r[0]] if b is None else b), -total(bits(r[1]["open"]))
+
+    best = sorted((r for r in rest if eligible(q, r[1])), key=key) if is_on(q) else []
+    extra = [(i, c, s, o, True) for i, c, s, o, _ in best[:q["extras"]]]
+    return [[(i, s, o, e) for i, _, s, o, e in part] for part in (first + extra, rest)]
 
 
 def show(result):
@@ -356,7 +405,78 @@ def calls(n, a, b):
             ["labels Selector TopKScoreSelector result_empty", "incr TopKScoreSelector.run result_empty 1"] if a == 0 else [])
 
 
+def answers(q, posts):
+    """What `run` returns and calls, for each choice of the bits of the NaNs in `unsigned`. One entry if there are none."""
+    places = unsigned(q, posts)
+    if len(places) > 6:
+        fail(f"{len(places)} NaN scores are too many to try every sign")
+    out = {}
+    for signs in product(NANS, repeat=len(places)):
+        a, b = pick(q, posts, dict(zip(places, signs)))
+        out[signs] = show([a, b]) + "|" + ",".join(calls(len(posts), len(a), len(b)))
+    return out
+
+
+def wrong(item, answer, line):
+    """What is wrong with a line of the compiled driver, or None. It ends with the score of every post.
+    Each score must be the exact number, or a NaN where a NaN is due. The rest must be the one answer for those scores."""
+    q, posts = item
+    head, _, tail = line.rpartition("|")
+    if not all(x.isdecimal() for x in tail.split()) or len(tail.split()) != len(posts):
+        return f"no score for each post, or not the same twice\ngot  {line}"
+    scores = [int(x) for x in tail.split()]
+    for i, (c, got) in enumerate(zip(posts, scores)):
+        due = score_bits(q, c)
+        if got not in (NANS if due is None else (due,)):
+            return f"the carousel score of post {i} is {got:#x}, not {'a NaN without payload' if due is None else hex(due)}"
+    good = answer[tuple(scores[i] for i in unsigned(q, posts))]
+    return None if head == good else f"{len(posts)} posts\ngot  {head}\nwant {good}"
+
+
+def check_wrong(items, want):
+    """`wrong` takes each answer with its own scores and refuses it with others. Returns how many lines it refused."""
+    refused = 0
+
+    def no(item, answer, line, what):
+        nonlocal refused
+        if not wrong(item, answer, line):
+            fail(f"the comparison takes {what}")
+        refused += 1
+
+    for item, answer in zip(items, want):
+        q, posts = item
+        places = unsigned(q, posts)
+        lines = {}
+        for signs, good in answer.items():
+            nans = dict(zip(places, signs))
+            due = [score_bits(q, c) for c in posts]
+            lines[signs] = [str(nans.get(i, NANS[0]) if b is None else b) for i, b in enumerate(due)]
+            if problem := wrong(item, answer, f"{good}|{' '.join(lines[signs])}"):
+                fail(f"the comparison refuses an answer of the theorems\n{problem}")
+        if not places:
+            continue
+        if len(set(answer.values())) < 2:
+            fail("the signs of these NaN scores change nothing, so they test nothing")
+        for signs, scores in lines.items():
+            for other in set(answer.values()) - {answer[signs]}:
+                no(item, answer, f"{other}|{' '.join(scores)}", "the answer for other signs")
+        signs, scores = next(iter(lines.items()))
+        good, number = answer[signs], next(i for i, c in enumerate(posts) if score_bits(q, c) is not None)
+        for i, x, what in [(number, int(scores[number]) ^ 1, "another number"), (number, NANS[0], "a NaN for a number"),
+                           (places[0], bits(INF), "a number for a NaN"), (places[0], NANS[0] + 1, "a NaN with a payload")]:
+            no(item, answer, f"{good}|{' '.join([*scores[:i], str(x), *scores[i + 1:]])}", what)
+        chosen, rest = good.split("|", 1)
+        chosen = chosen.split(" ")
+        for part, what in [([*chosen[:-2], chosen[-1], chosen[-2]], "two extras in the other order"), (chosen[:-1], "a missing extra"),
+                           ([*chosen[:-1], chosen[-2]], "an extra twice")]:
+            no(item, answer, f"{' '.join(part)}|{rest}|{' '.join(scores)}", what)
+        for line in ["panic", good, f"{good}|", f"{good}|{' '.join(scores[1:])}", f"{good}|unstable"]:
+            no(item, answer, line, "a line without the scores")
+    return refused
+
+
 def encode(items):
+    """A line for each request and its posts. Lean gets (request, posts, size of a post, bits of the NaN scores)."""
     def num(x):
         return "-" if x is None else str(bits(x))
 
@@ -364,13 +484,14 @@ def encode(items):
         return "-" if x is None else str(int(x))
 
     lines = []
-    for q, posts in items:
+    for q, posts, *more in items:
+        size, nans = more or (None, {})
         head = ["".join(str(int(q[k])) for k in SWITCHES), str(q["extras"]), num(q["weights"][0]), num(q["weights"][1]),
-                ",".join(map(str, q["seen"])) or "-"]
+                ",".join(map(str, q["seen"])) or "-", *([str(size)] if more else [])]
         lines.append(";".join([" ".join(head)] + [" ".join([
             str(c["id"]), opt(c["retweet"]), opt(c["reply"]), num(c["score"]), opt(c["has_video"]), opt(c["media"]),
-            str(int(c["only"])), str(int(c["extra"])), c["sources"] or "-", num(c["open"]), num(c["weighted"])])
-            for c in posts]))
+            str(int(c["only"])), str(int(c["extra"])), c["sources"] or "-", num(c["open"]), num(c["weighted"]),
+            *([str(nans.get(i, "-"))] if more else [])]) for i, c in enumerate(posts)]))
     return "\n".join(lines) + "\n"
 
 
@@ -539,7 +660,7 @@ pub mod util {
 }
 #[path = "TOPK"] pub mod top_k;
 """
-# Reads cases. Prints the result of `run`, then `|` and its calls, or `panic`.
+# Reads cases. Prints the result of `run`, its calls and the bits of all carousel scores, with `|` between them, or `panic`.
 DRIVER = """
 use models::{candidate::*, query::*};
 use xai_candidate_pipeline::{candidate_pipeline::PipelineStage, selector::Selector};
@@ -581,6 +702,11 @@ fn one(line: &str, stop: usize) -> String {
             weighted_score: num(w[10]), ..Default::default()
         }
     }).collect();
+    let scores = || {
+        let scoring = util::video_carousel::CarouselScoring::from_query(&q);
+        posts.iter().map(|c| scoring.score(c).to_bits().to_string()).collect::<Vec<_>>().join(" ")
+    };
+    let before = scores();
     calls::SEEN.with(|v| v.borrow_mut().clear());
     calls::STOP.with(|x| x.set(stop));
     let r = top_k::TopKScoreSelector.run(&q, posts.clone(), PipelineStage::Selector);
@@ -593,11 +719,17 @@ fn one(line: &str, stop: usize) -> String {
         let score = c.score.map_or("-".into(), |x| if x.is_nan() { "nan".into() } else { x.to_bits().to_string() });
         format!("{i}:{score}:{}{}", c.carousel_only as u8, c.video_carousel_extra as u8)
     }).collect::<Vec<_>>().join(" ");
-    format!("{}|{}|{}", show(&r.selected), show(&r.non_selected), calls::SEEN.with(|v| v.borrow().join(",")))
+    let after = scores();
+    format!("{}|{}|{}|{}", show(&r.selected), show(&r.non_selected), calls::SEEN.with(|v| v.borrow().join(",")),
+        if before == after { after } else { "unstable".into() })
 }
 fn main() {
     // `sort` takes its other branch for candidates this large in lists of 64 or more.
     assert!(std::mem::size_of::<PostCandidate>() >= 256);
+    let ladder: Vec<f64> = [LADDER].into_iter().map(f64::from_bits).collect();
+    for (i, a) in ladder.iter().enumerate() {
+        for (j, b) in ladder.iter().enumerate() { assert_eq!(a.total_cmp(b), i.cmp(&j)); }
+    }
     std::panic::set_hook(Box::new(|_| {}));
     let stop = std::env::args().nth(1).map_or(usize::MAX, |s| s.parse().unwrap());
     for line in std::io::stdin().lines() {
@@ -605,7 +737,7 @@ fn main() {
         println!("{}", std::panic::catch_unwind(|| one(&line, stop)).unwrap_or_else(|_| "panic".into()));
     }
 }
-"""
+""".replace("LADDER", ", ".join(f"{b}u64" for b in LADDER))
 
 
 def rustc(out, name, text, *options):
@@ -700,15 +832,19 @@ def check_rust(up, tmp, items, want):
         fail(f"the tests in {TOP_K}\n{done.stdout[-3000:]}")
     text = encode(items)
     lines = results(driver, text, len(items))
-    for (q, posts), line, good in zip(items, lines, want):
-        if line != good:
-            fail(f"compiled run differs from the theorems\n{q}\n{len(posts)} posts\ngot  {line}\nwant {good}")
+    signs = set()
+    for item, answer, line in zip(items, want, lines):
+        if problem := wrong(item, answer, line):
+            fail(f"compiled run differs from the theorems\n{item[0]}\n{problem}")
+        scores = line.rpartition("|")[2].split()
+        signs |= {f"{'negative' if int(scores[i]) == NANS[1] else 'positive'} for open {item[1][i]['open']}" for i in unsigned(*item)}
     # A panic in the k-th statistics call stops `run`. One after the last call changes nothing.
     few = [k for k, (q, posts) in enumerate(items) if len(posts) < 3]
     part = encode([items[k] for k in few])
     for stop in range(11):
         for k, line in zip(few, results(driver, part, len(few), stop)):
-            if line != ("panic" if stop < want[k].count(",") + 1 else want[k]):
+            made = next(iter(want[k].values())).count(",") + 1
+            if line != "panic" if stop < made else wrong(items[k], want[k], line):
                 fail(f"a panic in statistics call {stop + 1} gave {line}")
     nans, panics = nan_cases(), 0
     for (q, posts), line in zip(nans, results(driver, encode(nans), len(nans))):
@@ -726,8 +862,9 @@ def check_rust(up, tmp, items, want):
             fail(f"NaN among {len(posts)} posts gave {line}")
 
     def edited(k):
+        # Only requests with one answer count, so no sign of a NaN can be what an edit changes.
         got = results(build_rust(up, base, tmp / f"edit{k}", EDITS[k]), text, len(items))
-        return sum(a != b for a, b in zip(got, want))
+        return sum(len(answer) == 1 and bool(wrong(*x)) for x in zip(items, want, got) for answer in [x[1]])
 
     with ThreadPoolExecutor(2) as pool:
         for edit, changed in zip(EDITS, pool.map(edited, range(len(EDITS)))):
@@ -736,15 +873,19 @@ def check_rust(up, tmp, items, want):
     version = run(["rustc", "--version"], tmp).stdout.split()[1]
     return [f"ok    the {tests} tests in {TOP_K} pass, with stand-ins for other files",
             f"ok    compiled run matches the theorems on {len(items)} requests, and so do its statistics calls",
+            "ok    its carousel scores are the exact numbers, and NaN where 0 * infinity or a NaN goes in",
             "ok    a panic in any statistics call stops run, and nothing else changes",
             f"ok    each of {len(EDITS)} edits changes the compiled result",
             "ok    three programs that the parser refuses compile, and have the effect that their trees would hide",
-            f"note  NaN among contenders, rustc {version}: of {len(nans)} requests {panics} panicked, the others kept the counts"]
+            f"note  NaN among contenders, rustc {version}: of {len(nans)} requests {panics} panicked, the others kept the counts",
+            f"note  signs of the NaN carousel scores here, which Rust leaves open: {', '.join(sorted(signs))}"]
 
 
 # --- Lean ---------------------------------------------------------------------------
 
 # Runs the parsed `run`. The unstable sort reverses first, and every statistics call succeeds.
+# Numbers are bits, because Lean's `Float` has one NaN and `total_cmp` tells them apart. The runner works out each carousel
+# score. Only if that is a NaN does it take the bits from the input. It is stuck if they are missing or not due.
 RUNNER = r"""import TopKProof.Select
 import TopKProof.Run
 open Bridge SelectorProof
@@ -768,32 +909,40 @@ def ok (s : String) := (TopKProof.parseItem s).isSome
 #guard !ok "fn f(m: M, v: Vec<u64>) -> Vec<u64> { v.into_iter().filter(|x| m.good(x)).collect() }"
 #guard !ok "fn f(m: &M, v: Vec<u64>) -> Vec<u64> { let m = k(1); v.into_iter().filter(|x| m.good(x)).collect() }"
 #guard !ok "fn f(m: &M, v: Vec<u64>) -> Vec<u64> { v.into_iter().filter(|x| m.a.good(x)).collect() }"
-def key (x : Float) : Int :=
-  let b := x.toBits.toNat
+structure Bits64 where
+  bits : UInt64
+def Bits64.val (x : Bits64) : Float := Float.ofBits x.bits
+def asBits (x : Float) : Bits64 := ⟨x.toBits⟩
+def key (x : Bits64) : Int :=
+  let b := x.bits.toNat
   if b < 2^63 then (b : Int) else -((b - 2^63 : Nat) : Int) - 1
-def fm : FloatModel Float where
-  lit m e := Float.ofScientific m true e
-  add := (· + ·)
-  sub := (· - ·)
-  mul := (· * ·)
-  div := (· / ·)
-  neg := (- ·)
-  lt a b := a < b
-  le a b := a ≤ b
-  eq a b := a == b
+def fm : FloatModel Bits64 where
+  lit m e := asBits (Float.ofScientific m true e)
+  add a b := asBits (a.val + b.val)
+  sub a b := asBits (a.val - b.val)
+  mul a b := asBits (a.val * b.val)
+  div a b := asBits (a.val / b.val)
+  neg a := asBits (-a.val)
+  lt a b := decide (a.val < b.val)
+  le a b := decide (a.val ≤ b.val)
+  eq a b := a.val == b.val
   max a _ := a
   min a _ := a
   powf a _ := a
-  finite := Float.isFinite
-  nan := Float.isNaN
-  negInf := -(1 / 0)
-  ofInt := Float.ofInt
+  finite a := a.val.isFinite
+  nan a := a.val.isNaN
+  negInf := asBits (-(1 / 0))
+  ofInt n := asBits (Float.ofInt n)
   total a b := compare (key a) (key b)
-  sum0 := 0
-def order (l : List (Val Float)) (c : Cmp Float) := l.mergeSort fun a b => c a b != some .gt
-def flt (f : String) (fs : List (String × Val Float)) : Float :=
-  match assoc f fs with | some (.some (.flt x)) => x | _ => 0
-def world (size fuel : Nat) (a b : Float) : World Float where
+  sum0 := asBits 0
+-- `total` has the order that the driver checks for `total_cmp`. The bits of a `Float` would not do.
+def ladder : List UInt64 := [LADDER]
+#guard ladder.zipIdx.all fun (a, i) => ladder.zipIdx.all fun (b, j) => fm.total ⟨a⟩ ⟨b⟩ == compare i j
+#guard (Float.ofBits 0xFFF8000000000000).toBits == 0x7FF8000000000000
+def order (l : List (Val Bits64)) (c : Cmp Bits64) := l.mergeSort fun a b => c a b != some .gt
+def flt (f : String) (fs : List (String × Val Bits64)) : Float :=
+  match assoc f fs with | some (.some (.flt x)) => x.val | _ => 0
+def world (size fuel : Nat) (a b : Bits64) : World Bits64 where
   sel := { fm := fm, size := size, fuel := fuel, stable := fun c l => some (order l c)
            unstable := fun c l => some (order l.reverse c)
            score := callFn { fm, consts := [("f64::NEG_INFINITY", .flt fm.negInf)] } "Self" SelectorProof.Src.score }
@@ -801,9 +950,13 @@ def world (size fuel : Nat) (a b : Float) : World Float where
   carouselScore := fun as s => match as with
     | [.val (.tup [.flt a, .flt b]), .val (.struct _ fs)] =>
       let o := match assoc "phoenix_scores" fs with | some (.struct _ ps) => flt "video_open_score" ps | _ => 0
-      .ok (.flt (a * o + 0 * 0 + 0 * o * 0 + b * flt "weighted_score" fs + 0 * o * 0 + 0 * 0 + 0)) s
+      let x : Float := a.val * o + 0 * 0 + 0 * o * 0 + b.val * flt "weighted_score" fs + 0 * o * 0 + 0 * 0 + 0
+      match x.isNaN, assoc "nan_bits" fs with
+      | false, some .none => .ok (.flt (asBits x)) s
+      | true, some (.some (.flt y)) => if y.val.isNaN then .ok (.flt y) s else .stuck "not a NaN"
+      | _, _ => .stuck "bits of a NaN"
     | _ => .stuck "carousel score"
-def probes : Probes Float where
+def probes : Probes Bits64 where
   name vs := match vs with | [.ctor "Self" []] => some "TopKScoreSelector" | _ => none
   typeName vs := match vs with | [.ctor "Self" []] => some "type" | _ => none
   begin vs := match vs with | [.ctor "Stage" [], .str "TopKScoreSelector", .str "type"] => some [.str "b"] | _ => none
@@ -820,43 +973,43 @@ def probes : Probes Float where
   incr vs := match vs with
     | [.ctor "StatsReceiver" [], .str "TopKScoreSelector.run", .list [.str "result_empty"], .int .u64 1] => some () | _ => none
 def nat (s : String) : Option Nat := s.toNat?
-def num (s : String) : Option Float := s.toNat?.map fun b => Float.ofBits b.toUInt64
+def num (s : String) : Option Bits64 := s.toNat?.map fun b => ⟨b.toUInt64⟩
 def flag (s : String) : Option Bool := s.toNat?.map (· == 1)
-def readPost (s : String) (i : Nat) : Val Float :=
+def readPost (s : String) (i : Nat) : Val Bits64 :=
   match s.splitOn " " with
-  | [id, rt, re, sc, hv, me, on, ex, so, op, we] =>
+  | [id, rt, re, sc, hv, me, on, ex, so, op, we, na] =>
     let src := (so.toList.filter (· != '-')).map fun c =>
-      ({ served := if c == 'P' then popular else if c == 'M' then moe else "ServedType::ForYouInNetwork" } : Source Float)
-    let c : Post Float := {
+      ({ served := if c == 'P' then popular else if c == 'M' then moe else "ServedType::ForYouInNetwork" } : Source Bits64)
+    let c : Post Bits64 := {
       tweet_id := id.toNat!, retweeted_tweet_id := nat rt, in_reply_to_tweet_id := nat re, score := num sc
       has_video := flag hv, media_count := (nat me).map Int.ofNat, carousel_only := on == "1"
       video_carousel_extra := ex == "1", retrieval_sources := src, video_open_score := num op }
     Val.struct "PostCandidate" (c.fields ++
-      [("weighted_score", optV .flt (num we)), ("tweet_text", .str (toString i))])
+      [("weighted_score", optV .flt (num we)), ("nan_bits", optV .flt (num na)), ("tweet_text", .str (toString i))])
   | _ => .unit
-def showPost : Val Float → String
+def showPost : Val Bits64 → String
   | .struct _ fs =>
     let score := match assoc "score" fs with
-      | some (.some (.flt x)) => if x.isNaN then "nan" else toString x.toBits | some .none => "-" | _ => "?"
+      | some (.some (.flt x)) => if x.val.isNaN then "nan" else toString x.bits | some .none => "-" | _ => "?"
     let b := fun f => match assoc f fs with | some (.bool b) => if b then "1" else "0" | _ => "?"
     let i := match assoc "tweet_text" fs with | some (.str i) => i | _ => "?"
     s!"{i}:{score}:{b "carousel_only"}{b "video_carousel_extra"}"
   | _ => "?"
-def one (line : String) (size : Nat) : String :=
+def one (line : String) : String :=
   match line.splitOn ";" with
   | [] => ""
   | h :: ps => match h.splitOn " " with
-    | [sw, n, a, b, seen] =>
+    | [sw, n, a, b, seen, size] =>
       let s := sw.toList.map (· == '1')
       let g := fun i => s.getD i false
-      let q : Request Float := {
+      let q : Request Bits64 := {
         request_type := if g 0 then "RequestType::ForYou" else "RequestType::RankedFollowing"
         video_carousel_eligible := g 1, video_carousel_hidden := g 2, is_bottom_request := g 3
         enable_video_carousel := g 4, enable_video_carousel_moe_source := g 5, enable_phoenix_moe_source := g 6
         enable_sid_source := g 7, enable_video_carousel_moe_only := g 8, enable_video_carousel_popular_only := g 9
         video_carousel_extra_candidates := n.toNat!, seen_carousel_video_ids := (seen.splitOn ",").filterMap nat }
       let cs := ps.zipIdx.map fun (p, i) => readPost p i
-      let W := world size (cs.length + 1) ((num a).getD 0) ((num b).getD 0)
+      let W := world size.toNat! (cs.length + 1) ((num a).getD ⟨0⟩) ((num b).getD ⟨0⟩)
       match probes.run fm W.select [.val me, .val q.enc, .val (.list cs), .val (ctorV "Stage")] [] with
       | .ok (.struct _ [(_, .list l), (_, .list r)]) _ =>
         " ".intercalate (l.map showPost) ++ "|" ++ " ".intercalate (r.map showPost)
@@ -866,9 +1019,9 @@ def one (line : String) (size : Nat) : String :=
     | _ => "bad case"
 def main : IO Unit := do
   let lines := (← (← IO.getStdin).readToEnd).splitOn "\n"
-  for (l, i) in lines.zipIdx do
-    if l != "" then IO.println (one l (if i % 2 == 0 then 1024 else 8))
-"""
+  for l in lines do
+    if l != "" then IO.println (one l)
+""".replace("LADDER", ", ".join(map(str, LADDER)))
 
 
 def imports(path):
@@ -908,6 +1061,23 @@ def edited(up):
     return "\n".join(lines) + "\n", spans
 
 
+def lean_rows(items, want):
+    """[(row for `encode`, what the runner must print)]. Each of the two sizes of a post takes another branch of `sort`."""
+    rows = []
+    for k, ((q, posts), answer) in enumerate(zip(items, want)):
+        for signs, good in answer.items():
+            size = [1024, 8][(k + signs.count(NANS[1])) % 2]
+            rows.append(((q, posts, size, dict(zip(unsigned(q, posts), signs))), good.rsplit("|", 1)[0]))
+    # The runner finds out itself which scores are NaN. It takes no bits for another score, and none that are a number.
+    for (q, posts), answer in zip(items, want):
+        if places := unsigned(q, posts):
+            nans = dict.fromkeys(places, NANS[0])
+            ranked = next(r[0] for r in split(q, posts)[1] if eligible(q, r[1]) and r[0] not in nans)
+            for bad in [{i: nans[i] for i in places[1:]}, {**nans, ranked: NANS[0]}, {**nans, places[0]: bits(INF)}]:
+                rows.append(((q, posts, 1024, bad), "stuck comparator"))
+    return rows
+
+
 def check_lean(up, tmp, items, want):
     build = tmp / "build"
     env = {"LEAN_NUM_THREADS": "2", "LEAN_PATH": str(build)}
@@ -931,13 +1101,15 @@ def check_lean(up, tmp, items, want):
         if done.returncode:
             fail(f"{module} does not compile\n{done.stdout}")
     (tmp / "Runner.lean").write_text(RUNNER)
-    done = run(["lean", "--run", tmp / "Runner.lean"], tmp, stdin=encode(items), **env)
+    rows = lean_rows(items, want)
+    done = run(["lean", "--run", tmp / "Runner.lean"], tmp, stdin=encode([row for row, _ in rows]), timeout=900, **env)
     got = done.stdout.split("\n")[:-1]
-    if done.returncode or len(got) != len(items):
+    if done.returncode or len(got) != len(rows):
         fail(f"the parsed run does not run\n{done.stdout[:3000]}")
-    for (q, posts), line, good in zip(items, got, want):
-        if line != good.rsplit("|", 1)[0]:
-            fail(f"the parsed run differs from the theorems\n{q}\n{len(posts)} posts\ngot  {line}\nwant {good}")
+    for ((q, posts, _, nans), good), line in zip(rows, got):
+        if line != good:
+            fail(f"the parsed run differs from the theorems\n{q}\n{len(posts)} posts, NaN scores {nans}\ngot  {line}\nwant {good}")
+    choices = [len(answer) for answer in want if len(answer) > 1]
     text, spans = edited(up)
     (tmp / "Edited.lean").write_text(text)
     done = compile(tmp / "Edited.lean", build / "Edited.olean", tmp)
@@ -951,7 +1123,8 @@ def check_lean(up, tmp, items, want):
     if any(not spans[0][2] <= n < spans[-1][4] for n in errors):
         fail("an error outside the edited proofs")
     return [f"ok    {len(order)} modules compile and the parser refuses what it must",
-            f"ok    the parsed run, run by Lean on f64, gives the same results on {len(items)} requests",
+            f"ok    the parsed run, run by Lean on the bits of f64, gives the same results on {len(items)} requests",
+            f"ok    {len(choices)} of them rank NaN carousel scores, and it gives the right answer for all {sum(choices)} choices of signs",
             f"ok    each of {len(EDITS)} edits breaks its proof, and {len(PROOFS)} unedited copies compile"]
 
 
@@ -961,11 +1134,11 @@ def main():
     up = Path(sys.argv[1]).resolve()
     if problems := compare(up, ROOT):
         fail("; ".join(problems))
-    items = cases()
-    want = []
-    for q, posts in items:
-        a, b = pick(q, posts)
-        want.append(show([a, b]) + "|" + ",".join(calls(len(posts), len(a), len(b))))
+    if [total(b) for b in LADDER] != sorted({total(b) for b in LADDER}):
+        fail("the key does not have the order of total_cmp")
+    items = cases() + carousel_cases()
+    want = [answers(q, posts) for q, posts in items]
+    print(f"ok    the comparison refuses {check_wrong(items, want)} altered lines about NaN carousel scores")
     with TemporaryDirectory() as folder:
         tmp = Path(folder).resolve()
         (tmp / "drift").mkdir()
