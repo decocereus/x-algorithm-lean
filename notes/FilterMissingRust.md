@@ -1,0 +1,65 @@
+# Missing data in the compiled filters
+
+[checks/FilterMissingRust.py](../checks/FilterMissingRust.py). The theorems are described in [FilterMissing.md](FilterMissing.md).
+
+**Status: draft.** When this was written, the check had never been run, and neither its Rust nor its Lean had been compiled. Everything below says what it compares, not what it found.
+
+It runs X's published Rust and Lean on the same posts. It is a comparison on samples. It proves nothing, supports no claim in the inventory, and discharges no target.
+
+## A failed visibility lookup
+
+A post enters `VFCandidateHydrator` (For You) or `VFFollowingCandidateHydrator` (Following) with an old action and an old flag. `VFFilter` and `AncillaryVFFilter` run after it.
+
+| Input | Posts |
+| --- | --- |
+| Every combination of the values below | 5,184 single posts |
+| Random pages, with a scripted client | 900 pages of 1 to 8 posts |
+| Random pages, with X's `XaiVfClient` and RPCs that fail | 1,500 pages of 1 to 8 posts |
+
+The combinations are: both feeds, nine answers (**failed**, **no entry**, seven actions), eight old actions (none, `NotEvaluated`, `Allow`, `Drop`, `Interstitial`, `Downrank`, `Tombstone`, `Avoid`), three old flags (none, false, true), three values of `in_network`, and four states of a quoted post (none, failed, allowed, dropped).
+
+Failed and no entry are different inputs. After a failure the old values must stay and decide. Without an entry the action must be empty, and the flag must come from the attached posts.
+
+What must agree with the compiled Rust:
+
+1. For single posts, an expectation written in Python from reading the Rust.
+2. The parsed text of the hydrators and the filters. This uses nothing from `FilterMissingProof`.
+3. What the theorems of `Lookup.lean` speak about: `forYouSlot`, `following`, `newAct`, `newDrop` and `stays`.
+
+2 and 3 compare which lookups failed, all nine fields of each post, and what both filters keep and remove, in order.
+
+## Six more filters
+
+Posts with and without the fields that the filter reads. The compiled filter, its parsed text, and the condition in its theorem must agree.
+
+| Filter | Missing field |
+| --- | --- |
+| `PreviouslySeenPostsFilter` | repost ID, parent ID, `in_network` |
+| `FavHoldoutFilter` | like count |
+| `InventoryHoldoutFilter` | repost ID, parent ID |
+| `FollowingRetweetDeduplicationFilter` | repost ID |
+| `ViewerMutedKeywordFilter` | text (empty, since the field is a `String`) |
+| `FollowingViewerMutedKeywordFilter` | text, quoted text, ancestor texts |
+
+## Controls
+
+Fourteen edits of the Rust are compiled too. The check fails if an edit changes nothing, or changes a post that it is not about.
+
+- Visibility, eight edits. In each feed, a failure counts as no entry, and no entry counts as a failure. The others: the flag is not written, `VFFilter` drops a post without an action, `VFFilter` keeps `NotEvaluated`, and `AncillaryVFFilter` drops a post without a flag. For each one the check knows exactly which of the 5,184 posts must change, and some must be kept or removed differently.
+- Six filters, one edit each. For example, a missing like count counts as 5,000.
+
+## Stand-ins and assumptions
+
+- **Not published, replaced:** the RPC wrapper and the generated types, `anyhow`, `futures`, the feature switches, the Bloom filter, the tokenizer and the keyword matcher. They come from `checks/VisibilityFlow.py` and `checks/Filters.py`. The prefilter of the matcher rejects texts that match, on purpose.
+- **The framework:** only the text of `update_all` runs. `run`, `checked_len`, the stages and the other hydrators do not. For Following, `fetch` and `apply` are called one after the other.
+- **From hydrator to filter:** the two Lean evaluators have different values. `toBridge` in the check turns one into the other. The theorems assume this as `Same`. The check does not prove it.
+- **No entry:** `XaiVfClient` has an entry for every post that it was asked for, also after a failed RPC. The check asserts this on its pages. So "no entry" comes only from the scripted client here. Whether the Strato client can leave out a post depends on code that is not published.
+- **Old values:** the check puts them in. It does not show that a post in production has any.
+- `holdout_bucket` in Lean is the one of `Filters.lean`. It is compared through the decisions only.
+
+## Not covered
+
+- The switch to the Strato client. `checks/TimelineRules.py` covers it.
+- `TopicIdsFilter`, `InvalidConversationModuleFilter`, and the `filter` methods of `NewUserMinEngagementFilter` and `ZeroFavCodivertFilter`. No theorem about missing data exists for these.
+- The filters in `Engagement.lean` and `Defaults.lean`.
+- Which hydrator leaves which field empty, except for visibility.
