@@ -327,7 +327,7 @@ The selector includes at most nine ads under these conditions. Looking only at p
 
 This count applies at the selector. In a [paired example](notes/AdLoadPath.md#pages-run-by-the-kernel) with 35 posts and 12 ad candidates, the selector keeps 26 posts and nine ads. With 13 prompts the list fits exactly in 48 places. With 14 prompts the last post falls outside the cut, leaving 25 posts, nine ads and 14 prompts. The extra prompt accounts for the tenth missing post. The example uses chosen inputs. It does not measure which ads viewers see or how often the service supplies 14 prompts.
 
-At the declared defaults, the ad-placement function returns the same settings for Premium and other viewers. The ad service can still supply different ads, and X's live switch values are unknown.
+At the December 18 defaults, the ad-placement function returns the same settings for Premium and other viewers. The [December 23 comparison](ReleaseComparison/Ads/README.md) shows how that changed for some For You requests. The ad service can still supply different ads, and X's live switch values are unknown.
 
 ### Does a For You response stop at 48 items?
 

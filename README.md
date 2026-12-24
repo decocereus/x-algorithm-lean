@@ -4,6 +4,17 @@ This project uses [Lean](https://lean-lang.org/doc/reference/latest/) to check c
 
 **The whole algorithm is not verified.** The theorems cover parts of the published code. Most are about Lean models written by hand, and some are about the exact source text. None shows what X runs in production, predicts how a post will do or proves that a tactic grows an account.
 
+## What changed on December 23?
+
+This branch compares two parts of the [December 23 release](https://github.com/xai-org/x-algorithm/tree/7e15606a396122627075f34345461fa9090c8ac2) with December 18. The rest of the project still uses the earlier release.
+
+- The [ad placement function](ReleaseComparison/Ads/README.md) now receives three different defaults. Some For You requests get different spacing, first-slot or retention settings based on the viewer’s activity. Premium and Premium+ requests take the default path. These settings alone cannot tell us how many ads appeared.
+- The [six new scoring weights](ReleaseComparison/Score/README.md) default to zero. With identical shared inputs the modeled fused scores agree at those defaults. Changing a weight can reverse two posts’ order in a synthetic example.
+
+The two comparisons have their own tests. Use the instructions in each folder to reproduce them.
+
+## December 18 proofs
+
 - **New here?** Start with [your first proof](#your-first-proof), or [download the interactive guide](https://github.com/decocereus/x-algorithm-lean/raw/refs/heads/main/x-proofs.html) with the original 37 lessons and open it in a browser.
 - **Looking for results?** [COVERAGE.md](COVERAGE.md) lists every module, its findings and its limits.
 - **Which claims failed?** The [counterexample review](notes/Counterexamples.md) examines 20 proposed guarantees. It distinguishes contradictions from cases where the guarantee needs a clearer definition or an extra assumption.

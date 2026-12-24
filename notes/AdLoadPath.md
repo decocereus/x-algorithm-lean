@@ -1,5 +1,7 @@
 # What ads cost your posts in one whole request
 
+**This analysis uses the December 18 defaults.** The [December 23 release](../ReleaseComparison/Ads/README.md) changes three settings by viewer state. The ad counts below describe the older examples.
+
 [AdLoadPath.lean](../AdLoadPath.lean), [LoadProof/](../LoadProof), [checks/AdLoadPath.py](../checks/AdLoadPath.py)
 
 [SlotSpread](SlotSpread.md) counts the posts that ads push out of the selector's list. Two things were left to assume there: how many ads the code lets through for a viewer, and which page the selector gets. This note closes both from X's text, and follows the posts on to the response.
