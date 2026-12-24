@@ -1,0 +1,56 @@
+[
+ {
+  "id": "topic-filter-missing-labels",
+  "level": "differential",
+  "check": "checks/TopicFilter.py",
+  "theorems": [
+   "TopicFilter.enable_result",
+   "TopicFilter.filter_result",
+   "TopicFilter.standard_request",
+   "TopicFilter.ordinary_request",
+   "TopicFilter.bulk_request",
+   "TopicFilter.excluded_request",
+   "TopicFilter.missing_labels",
+   "TopicFilter.absent_is_empty",
+   "TopicFilter.seventh_topic",
+   "TopicFilter.removed_out_of_order",
+   "TopicFilter.parsed_texts"
+  ],
+  "sources": {
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdsFilter",
+    "enable",
+    "filter"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_topic_request",
+    "is_bulk_topic_request",
+    "has_excluded_topics"
+   ]
+  },
+  "says": "What TopicIdsFilter does, from the parsed text of enable and filter, for every request and every list of posts. filter returns the kept and the removed posts in a stated order: kept in the order given, removed first by the topics of the request and then by the excluded topics. A post whose filtered_topic_ids is absent or empty is kept exactly if nothing is excluded and the request has no topics or more than six. With one to six topics it is removed even if an unfiltered label matches. For posts with filtered labels each case has a condition on the labels. enable holds if the request has topics or excluded topics. One example shows removed posts in another order than they came in.",
+  "gaps": "Discharges nothing. In Actions run 51513593356, on commit d5cfb22718820b67069825fb895e4e5642c81eae (x86-64 Linux, Lean 4.37.1, rustc 1.97.1), all 146 modules of the import closure compiled and passed the axiom audit and the kernel replay, with the theorems named here. That job reads no upstream source and is not a run of the whole repository. In the same run checks/TopicFilter.py passed on 17 named and 292 random requests and 11 edits. For compiled Rust there are only these samples. No person has reviewed this. The four functions of TopicIdExpansion that filter calls (expand, all_production_topic_ids, category_ids, expand_supertopic) are arbitrary, so nothing is said about which topics the published tables join. Bridge.eval is an evaluator written by hand. HashSet, HashMap::get, difference, extend, as_deref, slice::from_ref, to_string and the statistics receiver are written by hand as well: a set is a list of its members, and the metric is assumed to return and to change nothing in the filter. The reader shows Bridge.accepts Vec in place of HashMap for one let and then allows only get on that name. The other fields of a post and of the request are arbitrary, and are passed on unchanged. The Rust samples use stand-ins for crates that are not published. The one for the statistics receiver always gives none, so compiled Rust never runs the metric. The number of topics is the length of topic_ids, with repeats. The pipeline that skips a filter that is off is not run. That a failed or empty topic lookup leaves the field absent is not proved here: FilteredTopicsHydrator, its cache and its client are not run."
+ },
+ {
+  "id": "topic-filter-hand-model",
+  "level": "differential",
+  "check": "checks/TopicFilter.py",
+  "theorems": [
+   "TopicFilter.published_model"
+  ],
+  "sources": {
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdsFilter",
+    "enable",
+    "filter"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_topic_request",
+    "is_bulk_topic_request",
+    "has_excluded_topics"
+   ]
+  },
+  "says": "With the topic tables of Filters.lean, the parsed text of enable and filter gives the same answer and the same two lists in the same order as topicIdsFilter there, for every request and every list of posts of that model.",
+  "gaps": "Discharges nothing. In Actions run 51513593356, on commit d5cfb22718820b67069825fb895e4e5642c81eae (x86-64 Linux, Lean 4.37.1, rustc 1.97.1), all 146 modules of the import closure compiled and passed the axiom audit and the kernel replay, with the theorems named here. That job reads no upstream source and is not a run of the whole repository. In the same run checks/TopicFilter.py passed on 17 named and 292 random requests and 11 edits. For compiled Rust there are only these samples. No person has reviewed this. The tables in Filters.lean are written by hand. They are compared with compiled Rust on samples and not proved from their text. Only the two label lists of a post and the two topic lists of a request are carried over from the model. The evaluator and the linked functions are those of the claim topic-filter-missing-labels, with the same limits."
+ }
+]

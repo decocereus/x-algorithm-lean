@@ -54,6 +54,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Where a notification item in the feed comes from | [PushOrigin](PushOrigin.lean), [PushProof/](PushProof) | Parsed selector with assumptions about external helpers and the server's calls | [Notification lookup and selection](notes/PushOrigin.md) |
 | Order of calls, cutoff, finalization and dispatch | [StageRunner](StageRunner.lean), [StageProof/](StageProof) | Parsed, tested | [Runner contracts and limits](notes/StageRunner.md) |
 | Adding data to candidates, including missing and misordered answers | [Hydration](Hydration.lean), [HydrationProof/](HydrationProof) | Parsed, tested | [Length, identity and order](notes/Hydration.md) |
+| How the topic filter treats missing labels | [TopicFilter](TopicFilter.lean), [TopicFilterProof/](TopicFilterProof) | [12 theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51513593356). The Lean model and compiled Rust agreed on 309 synthetic requests and 11 changes to the filter. | [The topic cutoff and exclusions](notes/TopicFilter.md#the-answer) |
 | Running all four hydration stages inside the pipeline | [RunnerComposition](RunnerComposition.lean), [RunnerProof/](RunnerProof) | Parsed, tested | [Stage order, partial failures and cancellations](notes/RunnerComposition.md) |
 | Which components run at published defaults | [Activation](Activation.lean) | Parsed, tested | [Verification](VERIFICATION.md#what-runs-in-order) |
 | How six pipelines assemble and order their 222 component entries | [PipelineWiring](PipelineWiring.lean), [WiringProof/](WiringProof) | Parsed and tested with component behavior supplied as an input | [Construction, conditions and limits](notes/PipelineWiring.md) |
@@ -146,6 +147,12 @@ Lean and compiled Rust agree on which post leads in [11 reversals](LocalValue.le
 This rule checks the **viewer**. It changes how the ranker scores posts from accounts the viewer does not follow. The [published rule](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/value_model.rs#L146-L169) requires a viewer younger than the configured account age limit who also follows at least five accounts. The [default age limit](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/params.rs#L295-L300) is zero seconds, so no account qualifies.
 
 Even if the age limit increases, [Home Mixer's direct request](notes/RankRequestPath.md#the-new-user-weight) omits the number of accounts the viewer follows. If that missing field reads as zero, the request still fails the five-account check. The message schema is unpublished. This rule gives creators no reason to expect a reach boost from following five accounts.
+
+### Can a seventh requested topic let an unlabeled post through?
+
+Yes. Take a post with no filtered topic labels. With six topics in the feed request and no exclusions, the [topic filter](notes/TopicFilter.md#the-answer) removes it. Add a seventh entry and the filter keeps it. Exclude even one topic and the filter removes it again. When both lists are empty, the filter is off.
+
+The [proof](TopicFilter.lean#L90-L118) counts entries in the request, including duplicates. It says nothing about how many hashtags to put in a post. A post that passes this filter can still be removed later.
 
 ### Can two reposts both disappear before scoring?
 
