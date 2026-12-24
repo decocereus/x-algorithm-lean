@@ -77,6 +77,7 @@ The Apache License applies to the upstream material below. This file does not gr
 | [ReplyPathProof/Source.lean](ReplyPathProof/Source.lean) | Ranking, server settings, response construction and scoring stages from `vm-ranker/{ranking_config,ranker_service}.rs` and `vm-ranker/scoring/{mod,negativity_demotion,content_dedup,critic}.rs` |
 | [ReplyPathProof/Edited.lean](ReplyPathProof/Edited.lean) | Modified excerpts of the ranker and service code used to test whether the proofs detect changes in behavior |
 | [RankOrderProof/Edited.lean](RankOrderProof/Edited.lean) | Fragments of `vm-ranker/scoring/mod.rs` used to exchange the order of content deduplication and the critic in two modified copies of `rank` |
+| [RankSitesProof/Edited.lean](RankSitesProof/Edited.lean) | Modified excerpt of `vm-ranker/scoring/mod.rs` that repeats the value model call and discards its result |
 | [ReplyPathProof/Closing.lean](ReplyPathProof/Closing.lean) | The final expression of `rank_with_memo` from `vm-ranker/scoring/dpp_model.rs`. This project supplies the surrounding function signature. |
 | [RoundTripProof/Edited.lean](RoundTripProof/Edited.lean) | Modified excerpts of `candidate` from `home-mixer/scorers/vm_ranker_request.rs` and `ranked_candidates` from `vm-ranker/scoring/mod.rs` for testing request and reply changes |
 | [LocalValueProof/Source.lean](LocalValueProof/Source.lean) | Local weights, predictions, video eligibility and request fields from `home-mixer/scorers/value_model.rs`, `home-mixer/util/candidates_util.rs` and `home-mixer/scorers/vm_ranker_request.rs` |

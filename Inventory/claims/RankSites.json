@@ -1,0 +1,66 @@
+[
+ {
+  "id": "rank-sites-text",
+  "level": "source",
+  "theorems": [
+   "RankSites.text_calls"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank"
+   ]
+  },
+  "says": "This is the list of all calls by name in the parsed text of rank, in the order in which they are written to be evaluated, with the branches, closures and the blocking task around each. The text calls a stage at nine places. In the closure of spawn_blocking on the path with DPP these are the value model, negativity demotion, content dedup, the critic and rank_with_memo. After the branch they are the first four in the same order. The four calls that prepare DPP are no stages. The names of the stages are used only to call them.",
+  "gaps": "This is about the text and not about a run. A call in the list may never happen. The list is made by a function on syntax trees that is written by hand. Methods and constructors are not in it. A function that is reached through a method, such as RankingConfig::author_rules in map, is not listed as a call. Names are strings: that value_model::compute is the function in value_model.rs, and not one behind another import, is not proved here. What the stages call inside is not in the list. ranker-1 is not discharged."
+ },
+ {
+  "id": "rank-sites-run",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankSites.plain_calls",
+   "RankSites.dpp_calls",
+   "RankSites.plain_without_dpp",
+   "RankSites.stages_by_path"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank"
+   ]
+  },
+  "says": "In the evaluator a run of the parsed rank without DPP calls the value model, negativity demotion, content dedup and the critic, in this order and outside any branch, each with the scores that the one before gave. It never calls rank_with_memo, so nothing behind that name can change the result. A run with DPP makes these four calls and then rank_with_memo in the blocking task, after some of the four calls that prepare DPP. If rank returns rows, all of these calls were made, each once. A panic ends the list early.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The log of calls is one more definition that follows it, and every_text says how the two hang together. checks/RankReplyPath.py compares results and not calls, so no run of rustc stands behind the log itself. The links between functions are by name. The conditions are those of rank-order. Which of the calls that prepare DPP run, and with what, is not said, and they are total functions here. Calls in a closure of a method are not logged. A log macro runs without effect in the evaluator and is not logged. If the runtime drops the blocking task, its calls are left out, because the model does not say how far it came. ranker-1 is not discharged: which reading of its sentence is meant is not decided."
+ },
+ {
+  "id": "rank-sites-method",
+  "level": "model",
+  "theorems": [
+   "RankSites.every_text"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank"
+   ]
+  },
+  "says": "For every text, context and argument list, the logged calls of a run are calls of the text in its order, each place at most once. The result depends on the linked functions only through the answers to these calls, if the functions named in loose stay the same. A panic in a logged call outside a blocking task makes the function panic.",
+  "gaps": "This is about the evaluator and the two functions sites and log, all written by hand. It says nothing about Rust by itself. An additional call whose answer is no panic and does not matter could be in the log without a contradiction to the last two statements. The first statement still puts it into the text."
+ },
+ {
+  "id": "rank-sites-examples",
+  "level": "model",
+  "theorems": [
+   "RankSites.not_all_on_both",
+   "RankSites.still_called",
+   "RankSites.cut_short",
+   "RankSites.swap_is_seen",
+   "RankSites.extra_call_is_seen"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank"
+   ]
+  },
+  "says": "That every run of rank with rows calls all five stages is false: a request to a server without DPP gets its rows after four. Stages that are switched off are called all the same. If content dedup panics, the critic is not called. If content dedup and the critic change places in the text on one path, the list changes on that path only. If the path without DPP calls the value model a second time and throws the value away, the results stay the same for every request, and the list of the text and of the run show the tenth call.",
+  "gaps": "The requests and the answers of the stages are made up. The edited texts are made in Lean from the published one. checks/RankReplyPath.py makes the two swaps with rustc and compares the results. It does not make the edit with the extra call, and that text was not given to rustc. That the results stay the same rests on the value model being a function here: in Rust a second call takes time and can write its metrics again."
+ }
+]
