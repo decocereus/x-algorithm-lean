@@ -57,6 +57,7 @@ The Apache License applies to the upstream material below. This file does not gr
 | [PartitionFilterProof/Source.lean](PartitionFilterProof/Source.lean) | 19 unmodified `impl Filter` blocks from `home-mixer/filters/*.rs`. Each block names its source file. |
 | [FilterMissingProof/](FilterMissingProof/) | The five Source files contain 17 excerpts from home-mixer/filters in the pinned X source. Each excerpt names its Rust file. |
 | [TopicFilterProof/Source.lean](TopicFilterProof/Source.lean) | Five Rust methods from `home-mixer/filters/topic_ids_filter.rs` and `home-mixer/models/query.rs` |
+| [TopicHydrationProof/Source.lean](TopicHydrationProof/Source.lean) | Six Rust items from `home-mixer/candidate_hydrators/filtered_topics_hydrator.rs`, `home-mixer/models/candidate_features.rs` and `home-mixer/filters/topic_ids_filter.rs` |
 | [CarouselSelectionProof/Source.lean](CarouselSelectionProof/Source.lean) | Carousel selection from `home-mixer/util/video_carousel.rs`, helpers from `home-mixer/models/candidate.rs` and two limits from `home-mixer/params/config.rs` |
 | [StageProof/Source.lean](StageProof/Source.lean) | Pipeline execution methods from `candidate-pipeline/candidate_pipeline.rs` |
 | [RouteProof/Wiring.lean](RouteProof/Wiring.lean) | Source construction in `home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs` and cached-post methods in `home-mixer/sources/cached_posts_source.rs` and `home-mixer/query_hydrators/cached_posts_query_hydrator.rs` |
