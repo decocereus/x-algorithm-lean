@@ -75,6 +75,8 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
 | Which of the five Phoenix scorers run and how their results reach the top-50 selector | [FiveScorers](FiveScorers.lean), [FiveProof/](FiveProof) | Parsed scoring loop, enable checks and selector with supplied predictions, ranking replies and switches. The selection guarantee excludes NaN scores. | [Scoring through selection](notes/FiveScorers.md) |
 | From the first 50 places to the 35-post limit | [LateSelection](LateSelection.lean), [LateSelectionProof/](LateSelectionProof) | Lean and compiled Rust matched on 131 requests using the published code. Checks on 25 deliberate edits also passed. | [Late filters and unfilled places](notes/LateSelection.md) |
+| From hydrated posts to the Phoenix response in one request | [PhoenixSelection](PhoenixSelection.lean), [PhoenixSelectionProof/](PhoenixSelectionProof) | [Lean verified the connection](https://github.com/decocereus/x-algorithm-lean/actions/runs/51482257809/job/159097470782) through the enabled filters, scorers, selection and final cut. The first two examples start with supplied scores. | [One request and its assumptions](notes/PhoenixSelection.md) |
+| How a request changes when two scorers run | [ActivePhoenix](ActivePhoenix.lean), [ActivePhoenixProof/](ActivePhoenixProof) | Lean verified an example with PhoenixScorer and VMRanker enabled. [Six cases and six deliberate edits passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51482257809/job/159097470349) using three Rust programs joined by Python. | [The six cases and their limits](notes/ActivePhoenix.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
 | Home and recommendation rules on the same facts | [TimelineRules](TimelineRules.lean), [TimelineProof/](TimelineProof) | Parsed rules, modeled engine, tested | [Visibility levels and their limits](notes/TimelineRules.md) |
@@ -225,6 +227,21 @@ Yes. In [one example](PageProof/Cut.lean), 51 posts each score 1. The decoder pi
 Even [a single tie at the cutoff](notes/PageRerank.md#who-is-selected) can change which posts advance. In the exploration example, post 51 is drawn for place 50. Post 50 has the same score and comes earlier in the input, so it takes that place. Lean and compiled Rust agree on all three 51-post examples.
 
 Among posts competing for the main list, if no scores tie across the cutoff, the same top 50 advance. Both optional rerankers are off at the published defaults. Input order says nothing about who posted first. Five more filters, a limit of 35 posts and the For You mixer still stand between selection and the feed.
+
+### Can a reply take the place of the post it answers?
+
+Yes. In [one synthetic Phoenix request](notes/ActivePhoenix.md#the-request), seven candidates arrive without scores. The early filters remove three, including a duplicate and a second repost of the same original. PhoenixScorer and VMRanker process the four survivors. Here is what happens after scoring.
+
+| Candidate | Score | Outcome |
+| --- | ---: | --- |
+| Reply | 0.875 | Kept first |
+| Unrelated post | 0.75 | Removed by the visibility filter |
+| Repost | 0.5 | Kept second |
+| Parent of the reply | 0.25 | Removed because the higher-scoring reply represents the same conversation |
+
+Change only the reply’s score to 0.125 and the repost comes first, followed by the parent. The reply drops out. In this example, raising the reply’s score changes which post represents the conversation.
+
+The [test supplies the predictions, ranker replies and visibility decision](notes/ActivePhoenix.md#what-is-given-and-what-is-computed). It also uses a simplified local score, disables cold start and deliberately omits the parent’s ranker row to exercise fallback. The published ranker normally returns a row for every post it receives. The result concerns the Phoenix response, before the outer For You pipeline mixes in other items.
 
 ### Can post 51 move up if 19 selected posts are removed?
 

@@ -1,0 +1,424 @@
+[
+ {
+  "id": "active-scorers-in-one-run",
+  "level": "model",
+  "check": "checks/ActivePhoenix.py",
+  "theorems": [
+   "ActivePhoenix.seven_unscored_posts",
+   "ActivePhoenix.scored_in_one_run",
+   "ActivePhoenix.one_input_changed",
+   "ActivePhoenix.changed_inside",
+   "ActivePhoenix.off_is_not_called"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "run",
+    "FilterResult",
+    "partition",
+    "enable"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "select",
+    "run_filters",
+    "filter_post_selection",
+    "score"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size",
+    "filters",
+    "PhoenixCandidatePipeline",
+    "scorers",
+    "selector"
+   ],
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "DropDuplicatesFilter",
+    "filter",
+    "deduplicate"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "RetweetDeduplicationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "OONRetweetReplyFilter",
+    "filter"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "is_phoenix_home_retrieval"
+   ],
+   "home-mixer/filters/zero_fav_codivert_filter.rs": [
+    "ZeroFavCodivertFilter",
+    "filter"
+   ],
+   "home-mixer/filters/core_data_hydration_filter.rs": [
+    "CoreDataHydrationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "NewUserSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "NonNsfwConsumerSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "AgeFilter",
+    "filter"
+   ],
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "SelfTweetFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "OONNsfwSimclustersFilter",
+    "filter"
+   ],
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "IneligibleSubscriptionFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_filter.rs": [
+    "PreviouslySeenPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "PreviouslySeenPostsBackupFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "PreviouslyServedPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/viewer_muted_keyword_filter.rs": [
+    "ViewerMutedKeywordFilter",
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "AuthorSocialgraphFilter",
+    "filter"
+   ],
+   "home-mixer/filters/video_filter.rs": [
+    "VideoFilter",
+    "filter"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_min_engagement_filter.rs": [
+    "NewUserMinEngagementFilter",
+    "filter"
+   ],
+   "home-mixer/filters/inventory_holdout_filter.rs": [
+    "InventoryHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fav_holdout_filter.rs": [
+    "FavHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "FairShareRankingFilter",
+    "filter"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "TOP_K_CANDIDATES_TO_SELECT"
+   ]
+  },
+  "says": "Seven made-up posts without a score go through the whole parsed execute_stages. The early filters remove a copy, a second repost and a repost from outside the network. In the history of that one run PhoenixScorer and VMRanker are each called with the four posts that are left, the second gets the predictions that the first wrote, and the selector gets the scores that the second wrote. The visibility filter and the conversation filter each remove one more, and the response is posts 3 and 2. Another prediction, another row of the ranker, a ranker that does not answer, EnableRanking off or both scorers off each give a response with other posts or another order.",
+  "gaps": "Run 51482257809 compiled, audited and replayed the module ActivePhoenix and its imports on Linux, at commit 8ee01dff, and the whole check passed there with Rust. It was not a run of the whole repository and did not read upstream in the kernel job. Agents have reviewed the statements, and no person has. Supplied and made up: the posts, the predictions, the rows of the ranker, which are the final scores of posts 3, 4 and 2, a value model that returns the predicted video_open_score, the verdict of the visibility service, which decides that post 4 is removed, with a model of its hydrator, and that all 22 early filters are on, with the answers of 19 of them, which remove nothing. That the ranker's reply has no row for post 1 is artificial: the published ranker gives a row for each post that it gets. EnableViewerColdStart is off, and its published value is on. The immersive scorer, page decoding and the exploration are off. The history has the calls of the runner and not those that a scorer makes to a service. The unchanged request alone does not test the direction of the sort: with the lowest score first it gives the same response and removes the same posts. Nor do its ids show that the predictions matter. The changed requests show both. In compiled Rust there is no whole request: the check runs the early filters, the five scorers with the selector, and the late filters as three programs that Python joins, with four of the 22 early filters. Nothing is said about what a real service answers or whether a request on X looks like this. The Rust meaning in Bridge and the folders above it is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand."
+ },
+ {
+  "id": "active-scorers-enabled-and-asking",
+  "level": "model",
+  "check": "checks/ActivePhoenix.py",
+  "theorems": [
+   "ActivePhoenix.scorers_are_on",
+   "ActivePhoenix.services_asked"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "score"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "scorers"
+   ]
+  },
+  "says": "For this query the parsed enable of PhoenixScorer and of VMRanker is true, and that of the other three scorers is false. The parsed scorer stage on the four posts that are left asks Phoenix once and then the ranker once, and gives the posts that the selector got in the whole run. With EnableRanking off only Phoenix is asked, and with both off nobody is.",
+  "gaps": "Run 51482257809 compiled, audited and replayed the module ActivePhoenix and its imports on Linux, at commit 8ee01dff, and the whole check passed there with Rust. It was not a run of the whole repository and did not read upstream in the kernel job. Agents have reviewed the statements, and no person has. The services are asked in other evaluations of the scorer stage alone, one for each of the three requests, on four posts picked by written places, because the history of the whole run does not keep these calls. Only which services are asked is said, and not with what arguments. Supplied and made up: the posts, the predictions, the rows of the ranker, which are the final scores of posts 3, 4 and 2, a value model that returns the predicted video_open_score, the verdict of the visibility service, which decides that post 4 is removed, with a model of its hydrator, and that all 22 early filters are on, with the answers of 19 of them, which remove nothing. That the ranker's reply has no row for post 1 is artificial: the published ranker gives a row for each post that it gets. EnableViewerColdStart is off, and its published value is on. The Rust meaning in Bridge and the folders above it is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand."
+ },
+ {
+  "id": "active-scorers-meet-the-conditions",
+  "level": "model",
+  "check": "checks/ActivePhoenix.py",
+  "theorems": [
+   "ActivePhoenix.conditions_hold",
+   "ActivePhoenix.this_request"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "run",
+    "FilterResult",
+    "partition",
+    "enable"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "select",
+    "run_filters",
+    "filter_post_selection",
+    "score"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size",
+    "filters",
+    "PhoenixCandidatePipeline",
+    "scorers",
+    "selector"
+   ],
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "DropDuplicatesFilter",
+    "filter",
+    "deduplicate"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "RetweetDeduplicationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "OONRetweetReplyFilter",
+    "filter"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "is_phoenix_home_retrieval"
+   ],
+   "home-mixer/filters/zero_fav_codivert_filter.rs": [
+    "ZeroFavCodivertFilter",
+    "filter"
+   ],
+   "home-mixer/filters/core_data_hydration_filter.rs": [
+    "CoreDataHydrationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "NewUserSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "NonNsfwConsumerSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "AgeFilter",
+    "filter"
+   ],
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "SelfTweetFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "OONNsfwSimclustersFilter",
+    "filter"
+   ],
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "IneligibleSubscriptionFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_filter.rs": [
+    "PreviouslySeenPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "PreviouslySeenPostsBackupFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "PreviouslyServedPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/viewer_muted_keyword_filter.rs": [
+    "ViewerMutedKeywordFilter",
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "AuthorSocialgraphFilter",
+    "filter"
+   ],
+   "home-mixer/filters/video_filter.rs": [
+    "VideoFilter",
+    "filter"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_min_engagement_filter.rs": [
+    "NewUserMinEngagementFilter",
+    "filter"
+   ],
+   "home-mixer/filters/inventory_holdout_filter.rs": [
+    "InventoryHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fav_holdout_filter.rs": [
+    "FavHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "FairShareRankingFilter",
+    "filter"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "TOP_K_CANDIDATES_TO_SELECT"
+   ]
+  },
+  "says": "The conditions of PhoenixSelection.request_to_response hold for made-up requests of this form with scorers on, if the run finishes and there are fewer than 999 posts. Its conclusion is then about the run that is shown: the posts of the described response are those that the run returned, with their predictions and scores. For the request with both scorers on that is one run whose history has the calls to both, and whose response is posts 3 and 2.",
+  "gaps": "Run 51482257809 compiled, audited and replayed the module ActivePhoenix and its imports on Linux, at commit 8ee01dff, and the whole check passed there with Rust. It was not a run of the whole repository and did not read upstream in the kernel job. Agents have reviewed the statements, and no person has. Supplied and made up: the posts, the predictions, the rows of the ranker, which are the final scores of posts 3, 4 and 2, a value model that returns the predicted video_open_score, the verdict of the visibility service, which decides that post 4 is removed, with a model of its hydrator, and that all 22 early filters are on, with the answers of 19 of them, which remove nothing. That the ranker's reply has no row for post 1 is artificial: the published ranker gives a row for each post that it gets. EnableViewerColdStart is off, and its published value is on. That the run finishes is assumed for a request in general, and shown for the six that the kernel runs. The theorems state what follows from the conditions and do not list them: that each holds is in the proof. This shows that the conditions can hold with Phoenix and VMRanker on, and nothing about how common that is. What request_to_response leaves open stays open. The Rust meaning in Bridge and the folders above it is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand."
+ }
+]
