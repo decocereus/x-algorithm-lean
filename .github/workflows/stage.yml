@@ -1,0 +1,153 @@
+name: Cold-start age checks and recorded rank
+on:
+  push:
+    branches: [ci/cold-start-closure-v2]
+    paths: ['.github/workflows/stage.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.task }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [ColdStartClosure]
+    env:
+      LEAN_NUM_THREADS: '2'
+      PYTHON_CPU_COUNT: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: c244c0dd0505fbb6271130dc8197dfbef7f00487
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = b2df74bc6131e46bdb6d59450a25f4d77f13e1e2
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1159
+          echo "93d0ef96ec61df6d670fccae62a38d3ac6302e1eeb62d848bf120b35adcb3f1d  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          git rev-parse HEAD
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/lean-4.37.1-linux/bin:$PATH"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch X source and verify its Git tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          tmp = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+          root = v.download(tmp)
+          v.require_tree(root)
+          print(v.inventory.COMMIT, v.inventory.TREE)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print(f'UPSTREAM={root}', file=f)
+          PY
+
+      - name: Replay cold-start proofs and check two Rust comparisons and source claims
+        run: |
+          python3 -B - <<'PY'
+          """Check a named module, its imports, and the source evidence for its claims."""
+          import json, os, shutil, sys, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          root = Path.cwd()
+          upstream = Path(os.environ["UPSTREAM"])
+          v.require_tree(upstream)
+          target = "ColdStartClosure"
+          scripts = {"checks/ColdStartSelection.py", "checks/RankerOutcome.py"}
+          mods = v.lean_modules(root)
+          wanted = {target}
+          todo = [target]
+          while todo:
+              for dep in v.imports(mods[todo.pop()].read_text()):
+                  if dep in mods and dep not in wanted:
+                      wanted.add(dep)
+                      todo.append(dep)
+          assert len(wanted) == 90 and "RankerOutcome" in wanted
+          claims = v.read_claims(root)
+          entries = claims[target]
+          assert {c['check'] for c in entries} == scripts
+          assert len(entries) == 4 and not any(c.get('discharges') for c in entries)
+          areas = json.loads((root / "Inventory/areas.json").read_text())
+          obligations = {o for a in areas for o in a["obligations"]}
+          with tempfile.TemporaryDirectory() as d:
+              tmp = Path(d)
+              snap, build, hook = [tmp / x for x in ("snap", "build", "hook")]
+              for p in (snap, build, hook):
+                  p.mkdir()
+              for m in wanted:
+                  dst = snap / mods[m].relative_to(root)
+                  dst.parent.mkdir(exist_ok=True, parents=True)
+                  shutil.copy2(mods[m], dst)
+              shutil.copytree(root / "Inventory", snap / "Inventory")
+              assert set(v.lean_modules(snap)) == wanted
+              print("Compiling, auditing and replaying",len(wanted),"modules")
+              lean = v.check_lean(snap, build, 3600, 2)
+              subset = {m: claims[m] for m in wanted if m in claims}
+              v.print_lean(lean, subset)
+              _, errors, _, _ = v.check_claims(subset, lean, {}, None, obligations)
+              for m,r in lean.items():
+                  if r['errors']:
+                      print("Failure",m,*r['errors'],sep=chr(10))
+                      errors.append(m)
+              assert len(lean) == len(wanted)
+
+              (hook / "sitecustomize.py").write_text(v.TRACE)
+              checks = {}
+              for script in sorted(scripts):
+                  print("Comparing with compiled Rust", script, flush=True)
+                  log = tmp / (Path(script).stem + ".trace")
+                  ok, output = v.run([sys.executable, "-B", root / script, upstream], root, 7200,
+                                     PYTHONPATH=hook, VERIFY_TRACE=log, VERIFY_SOURCE=upstream.resolve())
+                  print(output)
+                  opened = sorted(set(log.read_text().splitlines())) if log.is_file() else []
+                  checks[script] = dict(ok=ok and bool(opened), opened=opened)
+                  v.require_tree(upstream)
+              src = v.inventory.Source(upstream, areas)
+              scoped = {m: claims[m] for m in (target, "RankerOutcome")}
+              evidence, bad, notes, discharged = v.check_claims(scoped, lean, checks, src, obligations)
+              print("Targeted source audit", target, evidence, "problems", errors+bad, "notes", notes, "closed within this subset", discharged)
+              assert all(rec["ok"] for rec in checks.values()), [k for k,r in checks.items() if not r["ok"]]
+              assert not (bad or errors or notes), (bad, errors, notes)
+              assert discharged == {"home-scoring-3"}
+              assert all(evidence[p,i] == "source" for c in entries for p,items in c["sources"].items() for i in items)
+              assert set(lean[target]["theorems"]) >= {t for c in entries for t in c["theorems"]}
+              print("Targeted audit passed. The new target home-scoring-2 remains open.")
+          PY
