@@ -1,0 +1,234 @@
+name: Integrated verification in parts
+on:
+  push:
+    branches: [ci/integrated-split-v3]
+    paths: ['.github/workflows/verify.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  LEAN_NUM_THREADS: '2'
+  PYTHON_CPU_COUNT: '2'
+  PYTHONDONTWRITEBYTECODE: '1'
+  PYTHONUNBUFFERED: '1'
+  RUSTUP_TOOLCHAIN: '1.97.1'
+  SHARDS: '8'
+  LIMIT: '7200'
+
+jobs:
+  # Each numbered part runs its share of the source comparisons, one at a time and with no Lean build beside it.
+  parts:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.part == 'Evidence' && 'Evidence' || format('Comparisons {0}', matrix.part) }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [Evidence, 1, 2, 3, 4, 5, 6, 7, 8]
+    # Every part sets only its own name. GitHub does not let an empty value replace another part's.
+    outputs:
+      shard_1: ${{ steps.run.outputs.shard_1 }}
+      shard_2: ${{ steps.run.outputs.shard_2 }}
+      shard_3: ${{ steps.run.outputs.shard_3 }}
+      shard_4: ${{ steps.run.outputs.shard_4 }}
+      shard_5: ${{ steps.run.outputs.shard_5 }}
+      shard_6: ${{ steps.run.outputs.shard_6 }}
+      shard_7: ${{ steps.run.outputs.shard_7 }}
+      shard_8: ${{ steps.run.outputs.shard_8 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 5cfe14c759737137a678e34fb5263efec3af3530
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 5cfe14c759737137a678e34fb5263efec3af3530
+          test "$(git rev-parse 'HEAD^{tree}')" = e75d22677484da9046f2c65a0825a45b82992d4c
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1266
+          echo "c97c3d871d69ec360b1dbd6b6f220dffe3484ebc70046e9052fe4a0021b5e75d  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/split"
+          git fetch --quiet --depth 1 origin "$GITHUB_SHA"
+          git show "$GITHUB_SHA:.github/split_verify.py" > "$RUNNER_TEMP/split/split_verify.py"
+          echo "8b9942b76faed71acfe8d0173047f17798d01cfea5f5a358be9bc9e9fd1eb00f  $RUNNER_TEMP/split/split_verify.py" | sha256sum -c -
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Check claim rules
+        if: matrix.part == 'Evidence'
+        run: python3 -B Inventory/test_source_evidence.py
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/lean-4.37.1-linux/bin:$PATH"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch X source and verify its Git tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          tmp = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+          root = v.download(tmp)
+          v.require_tree(root)
+          print(v.inventory.COMMIT, v.inventory.TREE)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print(f'UPSTREAM={root}', file=f)
+          PY
+      - name: Evidence fixtures and worker limits
+        if: matrix.part == 'Evidence'
+        run: |
+          python3 -B Inventory/test_worker_count.py "$UPSTREAM"
+          python3 -B Inventory/test_source_evidence.py --lean --source "$UPSTREAM"
+      - name: Source comparisons of this part
+        id: run
+        if: matrix.part != 'Evidence'
+        env:
+          PART: ${{ matrix.part }}
+        run: /usr/bin/time -v python3 -B "$RUNNER_TEMP/split/split_verify.py" shard "$PART" "$SHARDS" --source "$UPSTREAM" --timeout "$LIMIT"
+
+  # The whole VerifyAll run. Only the comparisons' records come from the parts, after they are checked against this job.
+  integrated:
+    needs: parts
+    # Also after a failed comparison, so that one report lists every problem. Missing records stop it before Lean.
+    if: ${{ !cancelled() && needs.parts.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    name: Integrated
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 5cfe14c759737137a678e34fb5263efec3af3530
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 5cfe14c759737137a678e34fb5263efec3af3530
+          test "$(git rev-parse 'HEAD^{tree}')" = e75d22677484da9046f2c65a0825a45b82992d4c
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1266
+          echo "c97c3d871d69ec360b1dbd6b6f220dffe3484ebc70046e9052fe4a0021b5e75d  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/split"
+          git fetch --quiet --depth 1 origin "$GITHUB_SHA"
+          git show "$GITHUB_SHA:.github/split_verify.py" > "$RUNNER_TEMP/split/split_verify.py"
+          echo "8b9942b76faed71acfe8d0173047f17798d01cfea5f5a358be9bc9e9fd1eb00f  $RUNNER_TEMP/split/split_verify.py" | sha256sum -c -
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/lean-4.37.1-linux/bin:$PATH"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch X source and verify its Git tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          tmp = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+          root = v.download(tmp)
+          v.require_tree(root)
+          print(v.inventory.COMMIT, v.inventory.TREE)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print(f'UPSTREAM={root}', file=f)
+          PY
+      - name: Add swap
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 16G /lean.swap
+          sudo chmod 600 /lean.swap
+          sudo mkswap /lean.swap
+          sudo swapon /lean.swap
+          free -h
+      - name: Lean build, kernel replay, axiom and claims audit with the parts' comparisons
+        env:
+          SHARD_1: ${{ needs.parts.outputs.shard_1 }}
+          SHARD_2: ${{ needs.parts.outputs.shard_2 }}
+          SHARD_3: ${{ needs.parts.outputs.shard_3 }}
+          SHARD_4: ${{ needs.parts.outputs.shard_4 }}
+          SHARD_5: ${{ needs.parts.outputs.shard_5 }}
+          SHARD_6: ${{ needs.parts.outputs.shard_6 }}
+          SHARD_7: ${{ needs.parts.outputs.shard_7 }}
+          SHARD_8: ${{ needs.parts.outputs.shard_8 }}
+        run: /usr/bin/time -v python3 -B "$RUNNER_TEMP/split/split_verify.py" final "$SHARDS" --source "$UPSTREAM" --timeout "$LIMIT" --jobs 2 --json "$RUNNER_TEMP/report.json"
+      - name: Report verification scope
+        if: always()
+        shell: bash
+        env:
+          PARTS: ${{ needs.parts.result }}
+        run: |
+          python3 -B - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          p = Path(os.environ['RUNNER_TEMP']) / 'report.json'
+          if not p.is_file():
+              raise SystemExit('No integrated report. Check preceding steps.')
+          r = json.loads(p.read_bytes())
+          parts = r.get('comparison_jobs', {}).get('shards')
+          if not parts:
+              raise SystemExit('The report was not finished. Check preceding steps.')
+          lines = [
+              '### Frozen snapshot 5cfe14c',
+              f"- {len(r['lean'])} Lean modules, {sum(v.get('stated', {}).get('written', 0) for v in r['lean'].values())} written theorems",
+              f"- {len(r['checks'])} comparisons, {len(r['problems'])} problems",
+              f"- Comparisons ran in {len(parts)} other jobs of this run, attempts {sorted({s['attempt'] for s in parts})}. Lean and all audits ran here",
+              f"- {len(r['closed_obligations'])} closed and {len(r['open_obligations'])} open targets",
+              f"- Report SHA-256: `{hashlib.sha256(p.read_bytes()).hexdigest()}`",
+              'Passing these checks does not establish full verification of the algorithm.'
+          ]
+          print(*lines, sep='\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as f:
+              print(*lines, sep='\n', file=f)
+          for name, item in r['checks'].items():
+              if not item['ok']:
+                  print(name, item['output'][-3000:])
+          if r['problems'] or r['stale_modules'] or r['changed_during_run']:
+              raise SystemExit(1)
+          if os.environ['PARTS'] != 'success':
+              raise SystemExit(f"Evidence or a comparison job ended as {os.environ['PARTS']}, so this run does not pass.")
+          PY
