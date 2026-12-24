@@ -70,6 +70,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | DPP, dedup, debias and cold start | [Reranking](Reranking.lean) | Model, tested | [Reranking](notes/Reranking.md) |
 | Which posts lose their score when content overlaps | [RankContentDedup](RankContentDedup.lean), [ContentProof/](ContentProof) | Tested against compiled Rust on 362 synthetic requests. Covers the scores immediately after this step. | [Duplicate-content examples and limits](notes/RankContentDedup.md) |
 | What the ranker returns after checking for duplicates | [ContentReply](ContentReply.lean), [ContentReplyProof/](ContentReplyProof) | Lean and Rust agreed on the IDs, scores and heads in all 196 synthetic messages. The main theorem applies to 160 of them. | [Returned scores and assumptions](notes/ContentReply.md) |
+| How duplicate scores reach Home Mixer | [ContentRoundTrip](ContentRoundTrip.lean), [ContentRoundTripProof/](ContentRoundTripProof) | [Lean verified the round trip](https://github.com/decocereus/x-algorithm-lean/actions/runs/51468401863/job/159051083249) under the stated assumptions. All 173 synthetic comparisons matched. The [final-score check](https://github.com/decocereus/x-algorithm-lean/actions/runs/51474469098) passed in all 97 qualifying runs. | [Quote IDs, media and final scores](notes/ContentRoundTrip.md) |
 | Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
 | Which of the five Phoenix scorers run and how their results reach the top-50 selector | [FiveScorers](FiveScorers.lean), [FiveProof/](FiveProof) | Parsed scoring loop, enable checks and selector with supplied predictions, ranking replies and switches. The selection guarantee excludes NaN scores. | [Scoring through selection](notes/FiveScorers.md) |
 | From the first 50 places to the 35-post limit | [LateSelection](LateSelection.lean), [LateSelectionProof/](LateSelectionProof) | Lean and compiled Rust matched on 131 requests using the published code. Checks on 25 deliberate edits also passed. | [Late filters and unfilled places](notes/LateSelection.md) |
@@ -179,6 +180,14 @@ Config sync is off under the published startup defaults. The [comparison with Ru
 Yes. In [a test with two posts quoting the same original](notes/ContentReply.md#small-messages), the first post has a weighted score of 3.5 and the second has 3.3. The first comes from outside the viewer’s network. The value model reduces its score to 2.625, so the second post wins the comparison. With duplicate checking active, the ranker returns final scores of 0 and 3.3. Both posts keep their weighted scores and their places in the reply.
 
 This example uses a configured ranker with DPP and negativity demotion off and an idle critic. The [comparison with Rust](https://github.com/decocereus/x-algorithm-lean/actions/runs/51457117351) uses synthetic messages, including some that omit fields Home Mixer would supply. It cannot tell us whether these posts would reach a viewer together.
+
+The [round-trip proof](notes/ContentRoundTrip.md#two-quotes-of-one-post) follows the zero back to Home Mixer. In this example, turning off the client’s duplicate inputs leaves the first post at 2.625, still behind the second at 3.3. The example starts with two cached scores. It leaves open how the request reached that state after the [cache check](notes/RetrievalRoutes.md#when-the-cache-is-used), which requires at least 500 usable posts before filtering.
+
+### Can the ranker still recognize a shared quote when the client turns off duplicate inputs?
+
+Yes. Home Mixer also [sends the quoted post’s ID with debias inputs](notes/ContentRoundTrip.md#what-the-switch-does). If that second route is active, the configured ranker can still spot two quotes of the same post. A shared media ID alone does not travel by that route.
+
+In the 97 synthetic runs that met the theorem’s conditions, 30 included a score cleared by duplicate checking. Six of those had the client’s duplicate-input switch off. These counts describe the test cases. They give no estimate of how often this happens on X.
 
 ### Does a missing score turn into zero?
 
