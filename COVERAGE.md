@@ -73,9 +73,13 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Which posts lose their score when content overlaps | [RankContentDedup](RankContentDedup.lean), [ContentProof/](ContentProof) | Tested against compiled Rust on 362 synthetic requests. Covers the scores immediately after this step. | [Duplicate-content examples and limits](notes/RankContentDedup.md) |
 | What the ranker returns after checking for duplicates | [ContentReply](ContentReply.lean), [ContentReplyProof/](ContentReplyProof) | Lean and Rust agreed on the IDs, scores and heads in all 196 synthetic messages. The main theorem applies to 160 of them. | [Returned scores and assumptions](notes/ContentReply.md) |
 | How duplicate scores reach Home Mixer | [ContentRoundTrip](ContentRoundTrip.lean), [ContentRoundTripProof/](ContentRoundTripProof) | [Lean verified the round trip](https://github.com/decocereus/x-algorithm-lean/actions/runs/51468401863/job/159051083249) under the stated assumptions. All 173 synthetic comparisons matched. The [final-score check](https://github.com/decocereus/x-algorithm-lean/actions/runs/51474469098) passed in all 97 qualifying runs. | [Quote IDs, media and final scores](notes/ContentRoundTrip.md) |
+| Two quotes scored from fresh predictions | [FreshQuotes](FreshQuotes.lean), [FreshQuotesProof/](FreshQuotesProof) | [Lean and Rust matched bit for bit](https://github.com/decocereus/x-algorithm-lean/actions/runs/51479239392) across four client settings with a configured ranker. Retrieval, filtering and scoring are separate examples. | [Fresh scores and assumptions](notes/FreshQuotes.md) |
 | Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
 | Which of the five Phoenix scorers run and how their results reach the top-50 selector | [FiveScorers](FiveScorers.lean), [FiveProof/](FiveProof) | Parsed scoring loop, enable checks and selector with supplied predictions, ranking replies and switches. The selection guarantee excludes NaN scores. | [Scoring through selection](notes/FiveScorers.md) |
 | From the first 50 places to the 35-post limit | [LateSelection](LateSelection.lean), [LateSelectionProof/](LateSelectionProof) | Lean and compiled Rust matched on 131 requests using the published code. Checks on 25 deliberate edits also passed. | [Late filters and unfilled places](notes/LateSelection.md) |
+| Which videos make the carousel? | [CarouselSelection](CarouselSelection.lean), [CarouselSelectionProof/](CarouselSelectionProof) | [Lean and Rust picked the same videos in 1,561 test pools](https://github.com/decocereus/x-algorithm-lean/actions/runs/51495700790/job/159141971767) using supplied scores. [Lean checked all 21 theorems](https://github.com/decocereus/x-algorithm-lean/actions/runs/51495700790/job/159141972293). | [Carousel rules and limits](notes/CarouselSelection.md) |
+| From hydrated posts to the Phoenix response in one request | [PhoenixSelection](PhoenixSelection.lean), [PhoenixSelectionProof/](PhoenixSelectionProof) | [Lean verified the connection](https://github.com/decocereus/x-algorithm-lean/actions/runs/51482257809/job/159097470782) through the enabled filters, scorers, selection and final cut. The first two examples start with supplied scores. | [One request and its assumptions](notes/PhoenixSelection.md) |
+| How a request changes when two scorers run | [ActivePhoenix](ActivePhoenix.lean), [ActivePhoenixProof/](ActivePhoenixProof) | Lean verified an example with PhoenixScorer and VMRanker enabled. [Six cases and six deliberate edits passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51482257809/job/159097470349) using three Rust programs joined by Python. | [The six cases and their limits](notes/ActivePhoenix.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
 | Home and recommendation rules on the same facts | [TimelineRules](TimelineRules.lean), [TimelineProof/](TimelineProof) | Parsed rules, modeled engine, tested | [Visibility levels and their limits](notes/TimelineRules.md) |
@@ -191,6 +195,14 @@ Yes. Home Mixer also [sends the quoted post’s ID with debias inputs](notes/Con
 
 In the 97 synthetic runs that met the theorem’s conditions, 30 included a score cleared by duplicate checking. Six of those had the client’s duplicate-input switch off. These counts describe the test cases. They give no estimate of how often this happens on X.
 
+### Can the post with a higher predicted chance of a like still score lower?
+
+Yes. In [a fresh request with two quotes](notes/FreshQuotes.md#the-result), the model predicts a 45% chance of a like for a post from a followed account and 50% for a post from an account the viewer does not follow. The second post starts ahead, 0.355 to 0.3196. Applying the out-of-network multiplier of 0.75 takes it down to 0.26625.
+
+Both posts quote the same original. When Home Mixer sends the quoted ID, duplicate checking clears the second post’s score to zero. With both ways of sending the ID turned off, its score stays at 0.26625. **The second post ranks lower either way.** The network multiplier changed their relative scores before duplicate checking ran.
+
+This example uses synthetic predictions and a ranker configuration that requires enabling config sync. The published startup default leaves it off. The example ends at scoring, so it cannot establish which post a viewer would see.
+
 ### Does a missing score turn into zero?
 
 It depends on where the score is missing. With config sync and DPP off, the [ranker](notes/RankReplyPath.md#the-answer) returns one row per input post, in input order. It copies each supplied score. If a post arrives without a score, its row gets zero. The [ordinary Home Mixer request](notes/RankRequestPath.md#what-a-row-holds) already supplies a local score for each candidate.
@@ -219,6 +231,21 @@ Even [a single tie at the cutoff](notes/PageRerank.md#who-is-selected) can chang
 
 Among posts competing for the main list, if no scores tie across the cutoff, the same top 50 advance. Both optional rerankers are off at the published defaults. Input order says nothing about who posted first. Five more filters, a limit of 35 posts and the For You mixer still stand between selection and the feed.
 
+### Can a reply take the place of the post it answers?
+
+Yes. In [one synthetic Phoenix request](notes/ActivePhoenix.md#the-request), seven candidates arrive without scores. The early filters remove three, including a duplicate and a second repost of the same original. PhoenixScorer and VMRanker process the four survivors. Here is what happens after scoring.
+
+| Candidate | Score | Outcome |
+| --- | ---: | --- |
+| Reply | 0.875 | Kept first |
+| Unrelated post | 0.75 | Removed by the visibility filter |
+| Repost | 0.5 | Kept second |
+| Parent of the reply | 0.25 | Removed because the higher-scoring reply represents the same conversation |
+
+Change only the reply’s score to 0.125 and the repost comes first, followed by the parent. The reply drops out. In this example, raising the reply’s score changes which post represents the conversation.
+
+The [test supplies the predictions, ranker replies and visibility decision](notes/ActivePhoenix.md#what-is-given-and-what-is-computed). It also uses a simplified local score, disables cold start and deliberately omits the parent’s ranker row to exercise fallback. The published ranker normally returns a row for every post it receives. The result concerns the Phoenix response, before the outer For You pipeline mixes in other items.
+
 ### Can post 51 move up if 19 selected posts are removed?
 
 Once the selector has chosen 50 posts, Phoenix returns up to 35 of the survivors. It does not go back to position 51 if later filters leave fewer than 35. This guarantee assumes distinct post IDs and applies to a single request.
@@ -228,6 +255,14 @@ In the [original example](notes/LateSelection.md#two-tests-of-the-late-stage-onl
 The [second example](notes/LateSelection.md#nothing-fills-an-empty-place) uses 51 distinct originals with different scores. Both early duplicate filters keep all 51. The selector takes the top 50, and supplied visibility decisions remove 19. Lean and compiled Rust both return 31 posts, leaving post 51 out. The example starts at selection and tests the two earlier duplicate filters separately. It cannot tell us which posts reach a live feed.
 
 What happens if we change only the selection cutoff? With 51 places, the same 19 posts drop out, leaving 32. Post 51 now gets through. The [Lean proof](https://github.com/decocereus/x-algorithm-lean/actions/runs/51450333632/job/158989886516) and the [corrected Rust comparison](https://github.com/decocereus/x-algorithm-lean/actions/runs/51458009505) agree. The published selector uses 50 places.
+
+### Can adding a higher-scoring video leave the carousel empty?
+
+Yes, in [a test with author deduplication enabled](notes/CarouselSelection.md#a-duplicate-can-empty-the-carousel). Start with three eligible videos from three authors. The picker keeps all three. Now add a fourth video that scores highest. It shares an author with one of the original videos and a media ID with another.
+
+The [published picker](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/util/video_carousel.rs#L176-L258) takes the new video first. It skips both overlapping videos and keeps the one remaining original. Only two survive, below the minimum of three, so the picker returns an empty list. It never goes back to try the original combination.
+
+The test supplies the scores. The published defaults turn on the author check and leave the carousel itself off. X’s live settings and how often this happens are unknown.
 
 ### Can two scores tie after ranking?
 
