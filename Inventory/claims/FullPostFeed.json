@@ -1,0 +1,72 @@
+[
+ {
+  "id": "full-posts-to-for-you-feed",
+  "level": "model",
+  "check": "checks/FullPostFeed.py",
+  "theorems": [
+   "FullPostFeed.request_to_run",
+   "FullPostFeed.request_to_case",
+   "FullPostFeed.conditions_hold"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline",
+    "candidates_to_scored_posts"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "source"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build",
+    "result_size"
+   ]
+  },
+  "says": "If one of the four For You methods comes back, it refused the request, or it shows a feed that has no ordinary post or whose ordinary posts are from one finished run of the parsed execute_stages on full posts. The join of that same request got the selected posts of that run as its first answer, all of them and in their order, and the feed has no post more often than the run selected it. There is one run, and no premise says that a run finished or that two runs or lists agree. If the run is a case of PhoenixSelection, its theorem applies to it, and no id is an ordinary post of the feed twice. A made-up server meets every premise for any such Phoenix.",
+  "gaps": "Draft: no Lean file of FullPostFeed has been compiled, so nothing is accepted yet. Discharges nothing. Only the author, an agent, has read the statements. Turning a full post into a candidate of the server is no text of X, where both have one type. Links, Sound and FromTexts are premises: For You has X's texts, its sorts sort and join_all keeps the order. request_to_case is about the made-up services of a case with fewer than 999 posts. The query and the posts of its run do not depend on the request. Only ordinary posts are covered, and not pushed posts, carousels, ads, quotes and ancestors. Nothing is said about the order in the feed in general, about which posts For You drops, or about requests that panic or never end. The Rust meaning is written by hand. No request is compared with compiled Rust by this check."
+ },
+ {
+  "id": "full-posts-in-two-for-you-requests",
+  "level": "model",
+  "check": "checks/FullPostFeed.py",
+  "theorems": [
+   "FullPostFeed.two_posts_shown",
+   "FullPostFeed.scored_posts_shown",
+   "FullPostFeed.pushed_away",
+   "FullPostFeed.follows_full_posts",
+   "FullPostFeed.follows_scores",
+   "FullPostFeed.other_list"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline",
+    "candidates_to_scored_posts"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "source"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build",
+    "result_size"
+   ],
+   "home-mixer/filters/push_to_home_dedup_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Two made-up requests to get_for_you_feed that come back with ordinary posts, each computed by the kernel with Phoenix on full posts inside. From seven posts with copies the feed has 1 and 2, and the run behind it selected these and removed 1, 5, 30, 6 and 4. From seven posts without a score PhoenixScorer and VMRanker score four in the run behind the feed, and the feed has 3 and then 2. The feed is another one if a post or the original of a repost was pushed, if nobody is muted, if the visibility service drops nothing, if Phoenix predicts more for a post, if the ranker gives one less, or if the server reads the removed posts.",
+  "gaps": "Draft: no Lean file of FullPostFeed has been compiled, so nothing is accepted yet. Discharges nothing. Only the author, an agent, has read the statements. The posts, the clients, the predictions, the rows of the ranker, the visibility answers and the answers of 19 early filters are written down. Only five of the 27 filters remove a post. The query and the posts of the run do not depend on the viewer or the message. The candidate of the server has the id, the author and the reposted id of the full post and a fixed brand safety verdict, and its other fields keep their defaults. There is no carousel, no ad and no item for the pushed post. Nothing is said about how often a request is like this. The Rust meaning is written by hand. No request is compared with compiled Rust by this check."
+ }
+]
