@@ -4,7 +4,7 @@
 
 [`VerifyAll.py`](VerifyAll.py) prints the current counts. [VERIFICATION.md](VERIFICATION.md) defines the evidence levels. The files in [Inventory/claims/](Inventory/claims) give the exact functions, theorems and gaps for each claim. A module with no file there adds no registered coverage.
 
-The [integrated Linux run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51449753784) for [`0332a925`](https://github.com/decocereus/x-algorithm-lean/commit/0332a92536166d55951810a63a3c1538e5dc6664) passed all 796 Lean modules and 71 comparison scripts. Lean checked 11,658 written public theorems. Of 84 verification targets, 8 were closed and 76 remained open. The theorem count includes examples and supporting lemmas, so it does not measure the fraction of X’s code verified.
+The [integrated Linux run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51481821409) for [`2be94101`](https://github.com/decocereus/x-algorithm-lean/commit/2be94101c7388802818f4b156d309ed038c23bda) passed all 845 Lean modules and 76 comparisons. Lean checked 12,221 written public theorems, including examples and supporting lemmas. Of 84 verification targets, 8 were closed and 76 remained open. Of 2,166 code files in the pinned X release, 1,751 had no registered evidence.
 
 ## Independently reviewed guarantees
 
