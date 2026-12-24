@@ -1,0 +1,73 @@
+[
+ {
+  "id": "visibility-posts-converted",
+  "level": "model",
+  "check": "checks/VisibilityTransfer.py",
+  "theorems": [
+   "VisibilityTransfer.Results.conversion_exact",
+   "VisibilityTransfer.Results.conversion_refuses",
+   "VisibilityTransfer.Results.conversion_preserves",
+   "VisibilityTransfer.Results.conversion_same",
+   "VisibilityTransfer.Results.checker_agrees",
+   "VisibilityTransfer.Results.refuses_malformed",
+   "VisibilityTransfer.Results.filters_after_conversion",
+   "VisibilityTransfer.Results.list_refused"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "A function converts a post of the evaluator that runs the visibility hydrators into a post of the one that runs the filters. It accepts a value exactly if it is a PostCandidate that holds one of the seven published actions or none, some reason, and a flag or none. It copies the action and the flag, so the relation Same of FilterMissing holds for its result and is not assumed. Every other value is refused, and one refused post stops the whole list. For every list of posts that hold an action and a flag, the parsed VFFilter and then the parsed AncillaryVFFilter leave and remove exactly the posts that the theorem lists, in that order.",
+  "gaps": "Run 51511376657 passed on commit bd003072: 41 modules and 10 claim files without upstream source, and the check with compiled Rust on 5184 single posts and 2400 pages. It was not a run of the whole repository and gives no coverage result. An agent has reviewed this, and no person has. Discharges nothing. The conversion and both evaluators are written by hand. X's program has no such step, because the same Rust value goes on, so this is about the model and is no proof that the model fits the program. Only the action and the flag are carried. The other fields come from an arbitrary function. The conversion of checks/FilterMissingRust.py is another function, which looks up printed values. checker_agrees makes it equal to this one on readable posts, with two premises on its readers that Lean cannot prove, because the printer is a partial function. The check evaluates all eleven cases, eight actions with none and three flags with none, and they held in the run. That trusts Lean's compiler. On values that are no such post, the two may differ. The comparison with Rust is a test on samples, with stand-ins for what X does not publish."
+ },
+ {
+  "id": "visibility-lookup-to-filters",
+  "level": "model",
+  "check": "checks/VisibilityTransfer.py",
+  "theorems": [
+   "VisibilityTransfer.Results.for_you_to_filters",
+   "VisibilityTransfer.Results.following_to_filters",
+   "VisibilityTransfer.Results.for_you_looks",
+   "VisibilityTransfer.Results.following_looks",
+   "VisibilityTransfer.Results.for_you_post",
+   "VisibilityTransfer.Results.for_you_failed",
+   "VisibilityTransfer.Results.following_post",
+   "VisibilityTransfer.Results.stage_post",
+   "VisibilityTransfer.Results.after_failure",
+   "VisibilityTransfer.Results.after_no_entry",
+   "VisibilityTransfer.Results.after_answer",
+   "VisibilityTransfer.Results.earlier_values_possible",
+   "VisibilityTransfer.Results.three_answers"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate",
+    "fetch_vf_results",
+    "update",
+    "should_drop_ancillary",
+    "visibility_fields"
+   ],
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "fetch",
+    "apply"
+   ],
+   "candidate-pipeline/hydrator.rs": [
+    "update_all"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "From the parsed visibility lookup of For You and that of Following, through the conversion, to what the two parsed filters leave and remove, for whole lists, any client, any posts and any earlier action and flag of each post. The conversion accepts whatever these two hydrators leave. After an error for a post its earlier values decide. Without an entry the action is cleared, and an answer replaces it. In both cases the attached posts set the flag. The earlier values can be any pair, and all three kinds of reply occur in the model.",
+  "gaps": "Run 51511376657 passed on commit bd003072: 41 modules and 10 claim files without upstream source, and the check with compiled Rust on 5184 single posts and 2400 pages. It was not a run of the whole repository and gives no coverage result. An agent has reviewed this, and no person has. Discharges nothing. Only the visibility hydrator runs between the earlier values and the filters. That the posts hold an action and a flag before it is a premise. Which earlier values occur in a real request is not known here. The theorems call fetch and apply of the hydrator one after the other. They run no stage and do not ask enable. stage_post runs no stage either: that the two fields are as before the stage and that the post can be converted are its premises. failed_through_stage of FilterMissing gives the first one only for a For You post whose lookup failed, if the other hydrators leave the two fields alone. Following is not taken through its stage. Other hydrators, filters and scorers in between are not covered, such as AuthorSocialgraphFilter, which runs before VFFilter in Following. The check compares the parsed hydrators and filters with Rust on samples, and not the lists that the theorems name. The clients are arbitrary functions, and three_answers uses made-up ones. The evaluators are written by hand. Nothing here is about X's running service."
+ }
+]

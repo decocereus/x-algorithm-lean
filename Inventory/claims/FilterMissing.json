@@ -1,0 +1,232 @@
+[
+ {
+  "id": "visibility-lookup-failed",
+  "level": "model",
+  "theorems": [
+   "FilterMissing.Results.visibility_filters",
+   "FilterMissing.Results.for_you_slot",
+   "FilterMissing.Results.for_you_failed_lookup",
+   "FilterMissing.Results.for_you_failed_and_empty_kept",
+   "FilterMissing.Results.for_you_no_entry",
+   "FilterMissing.Results.following_slot",
+   "FilterMissing.Results.following_failed_lookup",
+   "FilterMissing.Results.decision_table",
+   "FilterMissing.Results.old_values_decide",
+   "FilterMissing.Results.failed_through_stage",
+   "FilterMissing.Results.stage_decision",
+   "FilterMissing.Results.only_visibility_writes",
+   "FilterMissing.Results.lookups_can_fail"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate",
+    "fetch_vf_results",
+    "update",
+    "should_drop_ancillary",
+    "visibility_fields"
+   ],
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "fetch",
+    "apply"
+   ],
+   "candidate-pipeline/hydrator.rs": [
+    "update_all"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "hydrate_post_selection"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "If the visibility lookup for a post fails, its hydrator writes nothing to it, so VFFilter and AncillaryVFFilter decide by the action and the flag that the post had before the lookup. This holds for the parsed hydrator of For You and that of Following, for all replies of the client. With both fields empty before, the post is kept. With an old Drop, Tombstone or NotEvaluated, or an old flag Some(true), it is removed. A reply that has no entry for a post is not a failure: it clears the action, and only the attached posts decide. For the hydrator of For You the same is stated through the whole parsed hydrate_post_selection, if every other hydrator of the stage leaves the two fields alone. Of the published hydrators, only the two visibility hydrators have a text that may write either field.",
+  "gaps": "Discharges nothing. Not accepted: in run 51503701094 at commit 042d8643 the Kernel job failed in Holdout, Muted, Seen and Retweets, and skipped Table.lean and FilterMissing.lean, which has the theorems named here. The four were repaired after it and not compiled again. An agent has read the statements, and no person has. The theorems behind these names are in Lookup.lean, which compiled and was replayed. That the fields are empty before the lookup is a condition and not derived: the fields are serialized, and whether a post can reach the lookup with earlier values is not shown. The hydrators are run by TimelineProof and the filters by Bridge, two evaluators written by hand. Same assumes that the post that the filters get has the two values that the hydrator left. It compares neither the ID nor the place, so that it is the same post is not checked. That the other hydrators leave the fields alone is a condition of failed_through_stage. only_visibility_writes supports it from their texts, but is not joined to it. If a hydrator that ran panics, so does the stage, and the theorem allows for that. Following is stated for its one hydrator and not through its stage: following_failed_lookup is about apply for any reply, and following_fetch, which joins it to the parsed fetch, is in Lookup.lean and not among the theorems here. That no filter or scorer between changes the fields is not stated. The clients, and what makes a lookup fail, are arbitrary."
+ },
+ {
+  "id": "six-more-filters-from-text",
+  "level": "model",
+  "theorems": [
+   "FilterMissing.Results.previously_seen",
+   "FilterMissing.Results.no_network_no_exemption",
+   "FilterMissing.Results.seen_by_own_id",
+   "FilterMissing.Results.fav_holdout",
+   "FilterMissing.Results.no_favs_kept",
+   "FilterMissing.Results.inventory_holdout",
+   "FilterMissing.Results.no_ids_original",
+   "FilterMissing.Results.following_reposts",
+   "FilterMissing.Results.no_repost_id_kept",
+   "FilterMissing.Results.viewer_muted",
+   "FilterMissing.Results.viewer_muted_none",
+   "FilterMissing.Results.empty_text_may_go",
+   "FilterMissing.Results.following_muted",
+   "FilterMissing.Results.following_muted_none",
+   "FilterMissing.Results.no_text_kept",
+   "FilterMissing.Results.missing_texts_ignored"
+  ],
+  "sources": {
+   "home-mixer/filters/previously_seen_posts_filter.rs": [
+    "filter",
+    "bloom_filters",
+    "exempt_from_cross_account"
+   ],
+   "home-mixer/filters/fav_holdout_filter.rs": [
+    "filter",
+    "holdout_percent",
+    "STEPS"
+   ],
+   "home-mixer/filters/inventory_holdout_filter.rs": [
+    "filter",
+    "of",
+    "is_held_out"
+   ],
+   "home-mixer/filters/following_retweet_deduplication_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/viewer_muted_keyword_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/following_viewer_muted_keyword_filter.rs": [
+    "filter",
+    "candidate_matches"
+   ]
+  },
+  "says": "Which posts six filters keep, from the text of filter, for all posts, and what follows if a field is missing. FavHoldoutFilter keeps a post without a like count. InventoryHoldoutFilter takes a post without a repost ID and an answered ID for an original. FollowingRetweetDeduplicationFilter keeps a post without a repost ID. PreviouslySeenPostsFilter gives no exemption to a post whose network is missing, and looks up only its own ID if it has no other. Both filters for muted words keep all posts if there are no keywords. Following does not look at missing or empty texts. Phoenix gives an empty text to the matcher, so it can remove such a post.",
+  "gaps": "Discharges nothing. Not accepted: in run 51503701094 at commit 042d8643 the Kernel job failed in Holdout, Muted, Seen and Retweets, and skipped Table.lean and FilterMissing.lean, which has the theorems named here. The four were repaired after it and not compiled again. An agent has read the statements, and no person has. Of the theorems behind these names none is in a file that compiled. Bridge.eval gives Rust its meaning by hand. Five texts are read by FilterMissingProof/Reader.lean, which adds no syntax but turns the variants of three enums without data into strings, and shows Bridge.accepts a changed copy for constants and for methods on an Arc. The Bloom filter, the tokenizer and matcher for muted words, and holdout_bucket are arbitrary functions that write nothing. block_in_place runs its closure in place. The posts, the query and the settings have the fields that the theorems name. ancestor_texts is a HashMap, and is given in the order in which it is walked. Metrics are not covered. When each filter is on is in Activation."
+ },
+ {
+  "id": "engagement-and-zero-fav-helpers",
+  "level": "model",
+  "theorems": [
+   "FilterMissing.Results.missing_count_passes",
+   "FilterMissing.Results.missing_views_pass",
+   "FilterMissing.Results.zero_views_fail",
+   "FilterMissing.Results.missing_favs_pass",
+   "FilterMissing.Results.no_favs_fail",
+   "FilterMissing.Results.raw_missing",
+   "FilterMissing.Results.zero_fav_only",
+   "FilterMissing.Results.no_served_type"
+  ],
+  "sources": {
+   "home-mixer/filters/new_user_min_engagement_filter.rs": [
+    "satisfies_condition",
+    "raw_metric_value",
+    "engagement_sum"
+   ],
+   "home-mixer/filters/zero_fav_codivert_filter.rs": [
+    "is_zero_fav_only"
+   ]
+  },
+  "says": "Helpers of NewUserMinEngagementFilter and ZeroFavCodivertFilter. A condition on engagement holds if its own count is missing, or the view or like count that it divides by. It fails if it divides by zero views or by zero or fewer likes. A post without a served type is not zero-fav only.",
+  "gaps": "Discharges nothing. Not accepted: in run 51503701094 at commit 042d8643 the Kernel job failed in Holdout, Muted, Seen and Retweets, and skipped Table.lean and FilterMissing.lean, which has the theorems named here. The four were repaired after it and not compiled again. An agent has read the statements, and no person has. The theorems behind these names are in Engagement.lean, which compiled and was replayed. Bridge.eval gives Rust its meaning by hand. The filter methods of both are open: that the first keeps a post if all conditions hold or its network is not Some(false), and that the second keeps a post that is not zero-fav only, are read and not proven. raw_metric_value is any function in the theorems about conditions, and raw_missing is about its text. The comparison is any function."
+ },
+ {
+  "id": "missing-fields-in-bridge-filters",
+  "level": "model",
+  "theorems": [
+   "FilterMissing.Results.core_data",
+   "FilterMissing.Results.self_tweet",
+   "FilterMissing.Results.age",
+   "FilterMissing.Results.soft_nsfw",
+   "FilterMissing.Results.oon_nsfw",
+   "FilterMissing.Results.socialgraph",
+   "FilterMissing.Results.subscription",
+   "FilterMissing.Results.video",
+   "FilterMissing.Results.ancestor_video",
+   "FilterMissing.Results.oon_retweet_reply",
+   "FilterMissing.Results.served_and_seen_backup",
+   "FilterMissing.Results.retweet_dedup",
+   "FilterMissing.Results.self_reply_chain",
+   "FilterMissing.Results.dedup_conversation",
+   "FilterMissing.Results.fair_share"
+  ],
+  "sources": {
+   "home-mixer/filters/core_data_hydration_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/video_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/self_reply_chain_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "What 17 filters that Bridge runs from their text do if a field is missing. Three remove the post: CoreDataHydrationFilter for the author 0, AgeFilter without a creation time, and OONRetweetReplyFilter for an answer without ancestors. The filters for sensitive posts, blocks, subscriptions, videos and chains of answers do not remove a post because of the missing field. The filters that compare IDs use the ID of the post if the others are missing. DedupConversationFilter takes a post without ancestors and repost ID for a conversation of its own, and a missing score for 0.",
+  "gaps": "Discharges nothing. Not accepted: in run 51503701094 at commit 042d8643 the Kernel job failed in Holdout, Muted, Seen and Retweets, and skipped Table.lean and FilterMissing.lean, which has the theorems named here. The four were repaired after it and not compiled again. An agent has read the statements, and no person has. The theorems behind these names are in Defaults.lean, which compiled and was replayed. Bridge.eval gives Rust its meaning by hand. Each is a corollary of a theorem of Bridge and has its conditions. For filters that compare IDs, conversations or scores the theorems say what is compared, and the comparison can still remove the post. A field that a failed hydrator left empty and one that has no value look the same. That a failed hydrator leaves the field as it was is in Hydration and is not joined to these filters. fair_share is about the group of a post and not about who is kept, so its file is not among the sources."
+ },
+ {
+  "id": "every-wired-filter-listed",
+  "level": "model",
+  "theorems": [
+   "FilterMissing.Results.wired_entries",
+   "FilterMissing.Results.every_filter_has_one_line",
+   "FilterMissing.Results.lines_name_theorems",
+   "FilterMissing.Results.counts",
+   "FilterMissing.Results.still_open"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "ForYouCandidatePipeline"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "PhoenixCandidatePipeline"
+   ],
+   "home-mixer/candidate_pipeline/ranked_following_candidate_pipeline.rs": [
+    "RankedFollowingCandidatePipeline"
+   ],
+   "home-mixer/candidate_pipeline/following_candidate_pipeline.rs": [
+    "FollowingCandidatePipeline"
+   ],
+   "home-mixer/candidate_pipeline/reverse_chron_posts_pipeline.rs": [
+    "ReverseChronPostsPipeline"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_scores_pipeline.rs": [
+    "PhoenixScoresPipeline"
+   ]
+  },
+  "says": "The six pipelines have filters in 42 places, of 35 types, by their parsed constructors. Each type has exactly one line in the table of FilterMissingProof/Table.lean, and each line is about a wired filter. By the status that the lines give, a theorem says what missing data do for 26 types in 33 places. Two types read no field that can be missing. The texts of three are run without saying this apart. NewUserMinEngagementFilter and ZeroFavCodivertFilter have helpers only, and TopicIdsFilter and InvalidConversationModuleFilter have nothing.",
+  "gaps": "Discharges nothing. Not accepted: in run 51503701094 at commit 042d8643 the Kernel job failed in Holdout, Muted, Seen and Retweets, and skipped Table.lean and FilterMissing.lean, which has the theorems named here. The four were repaired after it and not compiled again. An agent has read the statements, and no person has. The theorems behind these names are in Table.lean, which has never been compiled. Lean checks that the named theorems exist, and not that they say what the line says or that the status is right. The status was given by hand. So this accounts for every filter and does not show that every filter is covered. Filters that are not wired are left out."
+ }
+]
