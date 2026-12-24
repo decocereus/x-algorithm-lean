@@ -1,0 +1,169 @@
+name: Ranking order with and without DPP
+on:
+  push:
+    branches: [ci/rank-order-v2]
+    paths: ['.github/workflows/stage.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.task }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [RankOrder]
+    env:
+      LEAN_NUM_THREADS: '2'
+      PYTHON_CPU_COUNT: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 43d0bad00f313660289b68a0b044bd647d10c79f
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = e478b3629092a2ffcba1159e940cc5e3295f63a2
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1158
+          echo "1e257da32ddf92fd83deab6eabd621dc779ac8aadac54bc3896deb0f534d93f6  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          git rev-parse HEAD
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/lean-4.37.1-linux/bin:$PATH"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch X source and verify its Git tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          tmp = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+          root = v.download(tmp)
+          v.require_tree(root)
+          print(v.inventory.COMMIT, v.inventory.TREE)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print(f'UPSTREAM={root}', file=f)
+          PY
+
+      - name: Replay the proofs, compare both swaps with Rust and audit source claims
+        run: |
+          python3 -B - <<'PY'
+          """Check a named module, its imports, and the source evidence for its claims."""
+          import json, os, shutil, sys, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          root = Path.cwd()
+          upstream = Path(os.environ["UPSTREAM"])
+          v.require_tree(upstream)
+          target = "RankOrder"
+          checker = "checks/RankReplyPath.py"
+          mods = v.lean_modules(root)
+          wanted = {target}
+          todo = [target]
+          while todo:
+              for dep in v.imports(mods[todo.pop()].read_text()):
+                  if dep in mods and dep not in wanted:
+                      wanted.add(dep)
+                      todo.append(dep)
+          assert len(wanted) == 135 and "RankReplyPath" in wanted
+          claims = v.read_claims(root)
+          entries = claims[target]
+          assert {c['check'] for c in entries} == {checker}
+          assert len(entries) == 4 and not any(c.get('discharges') for c in entries)
+          areas = json.loads((root / "Inventory/areas.json").read_text())
+          obligations = {o for a in areas for o in a["obligations"]}
+          with tempfile.TemporaryDirectory() as d:
+              tmp = Path(d)
+              snap, build, hook = [tmp / x for x in ("snap", "build", "hook")]
+              for p in (snap, build, hook):
+                  p.mkdir()
+              for m in wanted:
+                  dst = snap / mods[m].relative_to(root)
+                  dst.parent.mkdir(exist_ok=True, parents=True)
+                  shutil.copy2(mods[m], dst)
+              shutil.copytree(root / "Inventory", snap / "Inventory")
+              assert set(v.lean_modules(snap)) == wanted
+              print("Compiling, auditing and replaying",len(wanted),"modules")
+              lean = v.check_lean(snap, build, 3600, 2)
+              subset = {m: claims[m] for m in wanted if m in claims}
+              v.print_lean(lean, subset)
+              _, errors, _, _ = v.check_claims(subset, lean, {}, None, obligations)
+              for m,r in lean.items():
+                  if r['errors']:
+                      print("Failure",m,*r['errors'],sep=chr(10))
+                      errors.append(m)
+              assert len(lean) == len(wanted)
+              log = tmp / "open.trace"
+              (hook / "sitecustomize.py").write_text(v.TRACE)
+              # Keep every original test. Append the DPP-branch edit from the Lean proof.
+              driver = r"""
+          import re, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path.cwd() / 'checks'))
+          import RankReplyPath as check
+          edits = re.findall(r'edited_rank (\w+) of ReplyPathProof.Src.rank, "([^"]+)" => "([^"]+)"', Path("RankOrderProof/Edited.lean").read_text())
+          assert [e[0] for e in edits] == ['plainSwapped','dppSwapped']
+          assert ('rank', *edits[0][1:]) in check.EDITS
+          extra = ('rank', *edits[1][1:])
+          assert extra not in check.EDITS and len(check.EDITS) == 21
+          check.EDITS.append(extra)
+          # The DPP stand-in returns 11 settings before the scores, so only a list longer than that shows one. These requests come after the original
+          # ones and leave them as they are. Enable both stages and DPP and disable injected DPP panics and task drops.
+          original = check.Gen.cases
+          both = {"DppEnabled": True, "TopicDppEnabled": True, "ContentDedupEnabled": True, "CriticWeight": 0.5, "CriticPoolTopK": 10}
+          check.Gen.cases = lambda self: original(self) + [self.case(n, True, True, fails=0.0, force=both) for n in (14, 32) for _ in range(16)]
+          print('Both swaps included. Testing', len(check.EDITS), 'edits.', flush=True)
+          check.main()
+          """
+              cmd = [sys.executable, "-B", "-c", driver, upstream]
+              if not lean["RankReplyPath"]["errors"]:
+                  cmd.append(build)
+              ok, output = v.run(cmd, root, 7200, PYTHONPATH=hook, VERIFY_TRACE=log, VERIFY_SOURCE=upstream.resolve())
+              print(output)
+              opened = sorted(set(log.read_text().splitlines())) if log.is_file() else []
+              assert ok and opened, "RankReplyPath comparison failed"
+              v.require_tree(upstream)
+              checks = {checker: dict(ok=ok, opened=opened)}
+              src = v.inventory.Source(upstream, areas)
+              evidence, bad, notes, discharged = v.check_claims({target: entries}, lean, checks, src, obligations)
+              print("Targeted source audit", target, evidence, "problems", errors+bad, "notes", notes)
+              assert not (bad or errors or notes or discharged), (bad, errors, notes, discharged)
+              assert all(evidence[p,i] == 'source' for c in entries if c['level']=='source' for p,items in c['sources'].items() for i in items)
+              assert set(lean[target]['theorems']) >= {t for c in entries for t in c['theorems']}
+              print("Passed targeted source check. No full-repository or live service conclusion.")
+          PY
