@@ -1,0 +1,73 @@
+name: Check compiled ranking stage calls and counterfactuals
+on:
+  push:
+    branches: [ci/rank-sites-rust-v1]
+    paths: ['.github/workflows/stage.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    name: RustStages
+    timeout-minutes: 60
+    env:
+      LEAN_NUM_THREADS: '2'
+      PYTHON_CPU_COUNT: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 553345a782f750ecc045f91bc02b6c6558142c45
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = dc6749a0500e3c53fa55d016e4526fc83d31630c
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1286
+          echo "a433b23bc3e40a29380af4b5bdcf077cb3dc697edca6893c0748a6b3df45d775  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          git rev-parse HEAD
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Install pinned Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch X source and verify its Git tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          tmp = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+          root = v.download(tmp)
+          v.require_tree(root)
+          print(v.inventory.COMMIT, v.inventory.TREE)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print(f'UPSTREAM={root}', file=f)
+          PY
+
+      - name: Test Rust stages and controls without Lean
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v python3 -B checks/RankSites.py --rust-only "$UPSTREAM"
