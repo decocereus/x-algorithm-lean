@@ -4,6 +4,8 @@
 
 [`VerifyAll.py`](VerifyAll.py) prints the current counts. [VERIFICATION.md](VERIFICATION.md) defines the evidence levels. The files in [Inventory/claims/](Inventory/claims) give the exact functions, theorems and gaps for each claim. A module with no file there adds no registered coverage.
 
+The [integrated Linux run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51449753784) for [`0332a925`](https://github.com/decocereus/x-algorithm-lean/commit/0332a92536166d55951810a63a3c1538e5dc6664) passed all 796 Lean modules and 71 comparison scripts. Lean checked 11,658 written public theorems. Of 84 verification targets, 8 were closed and 76 remained open. The theorem count includes examples and supporting lemmas, so it does not measure the fraction of X’s code verified.
+
 ## Independently reviewed guarantees
 
 These are individual claims about the pinned release under the assumptions in each review. The checker reports them separately from the number of Lean theorems.
@@ -152,7 +154,7 @@ In [two examples with all five enabled](notes/FiveScorers.md#requests-that-the-k
 
 The [Linux comparison](notes/FiveScorers.md#what-the-check-compares) ran the same 1,171 synthetic requests on x86-64 and ARM64. On each machine Rust ran all five scorers in 58 requests. That counts how often the test exercised all five, regardless of the outcome.
 
-On each machine Lean matched Rust on 1,102 requests. For carousel scores that were NaN, Lean used the sign Rust recorded. In two requests that sign changed the order of extra videos. In the remaining 69 requests an inconsistent sort comparison prevented an exact check, so they are excluded from the match count. These tests end at selection, before the later filters and feed limits.
+On each machine Lean matched Rust on 1,102 requests. For carousel scores that were NaN, Lean used the sign Rust recorded. In two requests the list of extra videos depended on that sign. In the remaining 69 requests an inconsistent sort comparison prevented an exact check, so they are excluded from the match count. These tests end at selection, before the later filters and feed limits.
 
 ### Can two quotes compete when the original is absent?
 

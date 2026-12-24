@@ -12,7 +12,7 @@ The check needs Lean 4.37.1, `rustc` and the Python standard library. On GitHub'
 
 **The kernel job passes too**, in [a run of its own](https://github.com/decocereus/x-algorithm-lean/actions/runs/51442212798) of the same commit on Linux x86-64. Lean compiled `FiveScorers.lean` and the 185 modules that it imports, `leanchecker` replayed each of them, and the audit found only Lean's three standard axioms. The 33 claim files of these modules name theorems that exist. In the run of the comparison the kernel job had failed, only because it also read 49 claim files of modules that it had left out.
 
-**What that job does not show.** It does not read X's source, so it did not test whether the claims below reach the text that they cite. That was tested before, on a Mac with the same Lean files, see [The review](#the-review). It is no run of the whole repository: a full `VerifyAll.py` with the source has not run on GitHub for this part. The `gaps` of the three claims were reworded after both runs, and nothing else in them.
+The separate kernel job skipped the source audit. The [integrated Linux run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51449753784) for commit `0332a925` subsequently checked all three claims against the pinned X source. This checks that the statements reference the cited source items. The correctness of the handwritten Rust interpreter remains an assumption.
 
 ## What was missing
 
