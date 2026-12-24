@@ -55,6 +55,7 @@ The Apache License applies to the upstream material below. This file does not gr
 | [WiringProof/Source.lean](WiringProof/Source.lean) | Constructors and trait implementations from `home-mixer/candidate_pipeline/*.rs`, default methods from `candidate-pipeline/candidate_pipeline.rs` and limits from `home-mixer/params/config.rs` |
 | [Bridge/SourceFilters.lean](Bridge/SourceFilters.lean) | Filters and helpers from `home-mixer/` and `candidate-pipeline/` |
 | [PartitionFilterProof/Source.lean](PartitionFilterProof/Source.lean) | 19 unmodified `impl Filter` blocks from `home-mixer/filters/*.rs`. Each block names its source file. |
+| [FilterMissingProof/](FilterMissingProof/) | The five Source files contain 17 excerpts from home-mixer/filters in the pinned X source. Each excerpt names its Rust file. |
 | [TopicFilterProof/Source.lean](TopicFilterProof/Source.lean) | Five Rust methods from `home-mixer/filters/topic_ids_filter.rs` and `home-mixer/models/query.rs` |
 | [CarouselSelectionProof/Source.lean](CarouselSelectionProof/Source.lean) | Carousel selection from `home-mixer/util/video_carousel.rs`, helpers from `home-mixer/models/candidate.rs` and two limits from `home-mixer/params/config.rs` |
 | [StageProof/Source.lean](StageProof/Source.lean) | Pipeline execution methods from `candidate-pipeline/candidate_pipeline.rs` |

@@ -54,6 +54,9 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Where a notification item in the feed comes from | [PushOrigin](PushOrigin.lean), [PushProof/](PushProof) | Parsed selector with assumptions about external helpers and the server's calls | [Notification lookup and selection](notes/PushOrigin.md) |
 | Order of calls, cutoff, finalization and dispatch | [StageRunner](StageRunner.lean), [StageProof/](StageProof) | Parsed, tested | [Runner contracts and limits](notes/StageRunner.md) |
 | Adding data to candidates, including missing and misordered answers | [Hydration](Hydration.lean), [HydrationProof/](HydrationProof) | Parsed, tested | [Length, identity and order](notes/Hydration.md) |
+| How missing data affects filters | [FilterMissing](FilterMissing.lean), [FilterMissingProof/](FilterMissingProof) | [Lean and Rust agreed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51512890207) on 545 lists containing 5,019 posts across six filters. | [Missing fields and assumptions](notes/FilterMissing.md) |
+| From a visibility lookup to two filters | [VisibilityTransfer](VisibilityTransfer.lean), [VisibilityTransferProof/](VisibilityTransferProof) | The conversion preserves the visibility action and the flag for attached posts. | [Proof](notes/VisibilityTransfer.md) and [comparison with Rust](notes/FilterMissingRust.md) |
+| For You visibility after selection | [VisibilityStage](VisibilityStage.lean), [VisibilityStageProof/](VisibilityStageProof) | [22 model theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51519017238). Seven components still have assumptions about which fields they change. | [Stage and limits](notes/VisibilityStage.md) |
 | How the topic filter treats missing labels | [TopicFilter](TopicFilter.lean), [TopicFilterProof/](TopicFilterProof) | [12 theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51513593356). The Lean model and compiled Rust agreed on 309 synthetic requests and 11 changes to the filter. | [The topic cutoff and exclusions](notes/TopicFilter.md#the-answer) |
 | Running all four hydration stages inside the pipeline | [RunnerComposition](RunnerComposition.lean), [RunnerProof/](RunnerProof) | Parsed, tested | [Stage order, partial failures and cancellations](notes/RunnerComposition.md) |
 | Which components run at published defaults | [Activation](Activation.lean) | Parsed, tested | [Verification](VERIFICATION.md#what-runs-in-order) |
@@ -346,6 +349,12 @@ At the published defaults, a successful [history lookup](notes/ServedHistory.md)
 If a post's ID is in the list, the filter removes that post, its reposts and direct replies to it. Quoting the post alone does not trigger this check.
 
 A repost normally contributes two IDs in sequence, its own and the original's. In the [cutoff example](ServedHistory.lean), 99 IDs precede them. The repost takes slot 100. The original falls outside the list, so it can pass this filter along with its other reposts and direct replies, provided no other listed ID matches them.
+
+### Does a failed visibility lookup let a post through?
+
+It depends on the values already present. In [one modeled For You processing stage](notes/VisibilityStage.md#what-is-proven), two lookups fail. The first post has no earlier restriction and passes both visibility filters. The second already carries a `Drop` action and is removed. A third starts with `Drop`, gets a new `Allow` answer and passes.
+
+A successful lookup with no entry for a post behaves differently. It clears the old action and recomputes the flag for attached posts. These examples supply the earlier values. They cannot tell us which values occur in a live request or whether the post reaches the screen.
 
 ### What a failed data lookup means
 

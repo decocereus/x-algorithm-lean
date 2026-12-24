@@ -1,0 +1,110 @@
+[
+ {
+  "id": "visibility-conversion-needs",
+  "level": "model",
+  "theorems": [
+   "VisibilityStage.Results.conversion_needs",
+   "VisibilityStage.Results.reason_needed",
+   "VisibilityStage.Results.two_fields_not_enough"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "hydrate_post_selection",
+    "run_hydrators"
+   ]
+  },
+  "says": "The conversion accepts a value exactly if it is a PostCandidate, has a reason, and holds an action and a flag that can be read. The action and the flag alone are not enough. In a stage of the parsed visibility hydrator with a failed lookup and a second hydrator that leaves both fields alone, the parsed stage returns a post with the old action and flag that the conversion refuses.",
+  "gaps": "Run 51519017238 passed on commit 2578dd74: 68 modules and 13 claim files without upstream source, and the check of the 12 texts. It was not a run of the whole repository and gives no coverage result. An agent has reviewed this, and no person has. Discharges nothing. The second hydrator is made up and returns a value of another type. Rust's types exclude it, and the type of values in the model does not. So this is about what a theorem on the model must assume, and not about a fault in X's program."
+ },
+ {
+  "id": "visibility-stage-to-filters",
+  "level": "model",
+  "check": "checks/VisibilityStage.py",
+  "theorems": [
+   "VisibilityStage.Results.hydrators_wired",
+   "VisibilityStage.Results.filters_wired",
+   "VisibilityStage.Results.outer_has_none",
+   "VisibilityStage.Results.others_write_no_visibility",
+   "VisibilityStage.Results.visibility_writes",
+   "VisibilityStage.Results.others_keep",
+   "VisibilityStage.Results.four_copy",
+   "VisibilityStage.Results.plain_follows_text",
+   "VisibilityStage.Results.stage_in_order",
+   "VisibilityStage.Results.stage_panics_iff",
+   "VisibilityStage.Results.visibility_returns",
+   "VisibilityStage.Results.stage_returns",
+   "VisibilityStage.Results.stage_panics",
+   "VisibilityStage.Results.failed_lookup",
+   "VisibilityStage.Results.others_possible",
+   "VisibilityStage.Results.lookups_differ",
+   "VisibilityStage.Results.kept_and_removed",
+   "VisibilityStage.Results.one_panics",
+   "VisibilityStage.Results.video_written"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate",
+    "fetch_vf_results",
+    "update",
+    "should_drop_ancillary",
+    "visibility_fields"
+   ],
+   "home-mixer/candidate_hydrators/ads_brand_safety_vf_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/tweet_type_metrics_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/ancestor_video_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/mutual_follow_jaccard_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/topic_feedback_context_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/ai_trend_feedback_context_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/video_media_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/video_embedding_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/immersive_author_engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/immersive_post_engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "hydrate_post_selection",
+    "run_hydrators"
+   ],
+   "candidate-pipeline/hydrator.rs": [
+    "update_all"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "For You, from the parsed stage after the selection through the conversion to what the parsed VFFilter and AncillaryVFFilter leave and remove. The stage has the parsed VFCandidateHydrator and eleven hydrators with the texts of the types that Phoenix's constructor lists. None of these texts may write the action, the reason or the flag. If none of the eleven that are on panics, the stage returns a list, the conversion accepts all of it, and the result of both filters is given for whole lists, any client and any earlier values. After a failed lookup a post holds what it held before, and both filters keep it exactly if that lets it stay. If one of the eleven panics, the stage gives no list. An example has two failed lookups in one stage, with one post kept and one removed.",
+  "gaps": "Run 51519017238 passed on commit 2578dd74: 68 modules and 13 claim files without upstream source, and the check of the 12 texts. It was not a run of the whole repository and gives no coverage result. An agent has reviewed this, and no person has. Discharges nothing. Each of the eleven must give a PostCandidate for a PostCandidate and do no more than its text may do, as HydrationProof.Fields reads it. This is proven for the four plain ones, for their text as the evaluator runs it, and is a premise for the seven with two phases. That a type has the text next to it in the table is by hand, and the check compares it with upstream. Each post must hold an action, a reason and a flag before the stage. Rust's types guarantee that, and which values occur in a real request is not known here. The evaluators and the conversion are written by hand, and X's program has no conversion step. That the filters get the output of the stage is how the way is defined here, and run_stages is not run. A panic is modelled only while a hydrator gets its data, and not in enable, update or apply. The theorems give the action and the flag at each place of the list, and not the ID or other fields of the post there. The conversion takes those from an arbitrary function. A failed lookup is an error for the post's own ID. A missing answer is none, and clears the action. The check compares text, and nothing was compared with compiled Rust. The three later filters, Following, Ranked Following, the rest of the feed and what follows a panic are not covered. The clients and the answers of the example are made up. Nothing here is about X's running service."
+ }
+]
