@@ -127,7 +127,7 @@ The twelve hydrators in between are arbitrary, but may write only the fields tha
 
 - **The list after the first filters** is in the encoding of `FiveProof.Whole`, and the query has the switches. No theorem says that the published stages leave such a list. All other assumptions of [FiveScorers](FiveScorers.md#limits) hold here too.
 - **The late posts have the declared fields** (`Late`), and an action is one of upstream's enum.
-- **`excluded_safety_labels`, `CarouselScoring::from_query` and `select_videos`** are parameters. `select_videos` returns posts and has no side effect (`Picks`). Which posts is open, so nothing is said about what the carousel shows.
+- **`excluded_safety_labels`, `CarouselScoring::from_query` and `select_videos`** are parameters. `select_videos` returns posts and has no side effect (`Picks`). This proof leaves the choice open. [CarouselSelection](CarouselSelection.md#how-it-joins-the-late-stage) separately proves which videos the picker returns given their scores and the required fields.
 - **Every other component is arbitrary.** What the visibility service answers is not part of this.
 - **`Filter::run`** may panic in its statistics. Its two macros are not modelled.
 
@@ -160,7 +160,7 @@ Lean only copies the picks and the arguments into its answer, so that these two 
 - The result is that of the Phoenix pipeline. The server and the For You mixer come after it, and may drop or add items. **In the result does not mean shown.**
 - A run that panics or never ends.
 - How often a result is shorter than 35, or a conversation is lost. All posts here are made up.
-- What `select_videos` picks, and the module that shows it.
+- How the client displays the selected videos.
 
 ## Files
 
