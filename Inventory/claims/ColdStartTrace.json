@@ -1,0 +1,104 @@
+[
+ {
+  "id": "lift-traced",
+  "level": "source",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": [
+   "ColdStartTrace.cold_start_trace",
+   "ColdStartTrace.readings",
+   "ColdStartTrace.one_reading_one_post",
+   "ColdStartTrace.first_draw"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "decide",
+    "apply_cold_start",
+    "cold_start_target",
+    "pick_by_score",
+    "pick_thompson",
+    "sample_reward",
+    "lift_to_rank",
+    "cold_start_base_eligible",
+    "cold_start_corpus_eligible",
+    "author_corpus",
+    "viewer_arm",
+    "readable_by_viewer",
+    "viewer_languages",
+    "positions_among_nonzero"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_topic_request"
+   ]
+  },
+  "says": "Running the parsed apply_with_decisions from tick t returns. It lifts at most one post, and lift_to_rank answers with a number for at most one index. That number is what random_range gave at tick t, for all switch values that leave a range. The lifted post passed every gate, with the age from the clock reading that was made for its own place in the list. That reading is at tick t + 1 plus the number of earlier posts that came as far as the age gate. The parsed code reads the clock at a tick for an ID exactly if a post with that ID has its turn at that tick, and two readings at one tick are the same place in the list, also if an ID occurs twice. If it looked and lifted nothing, every post fails a gate at the age of its own turn.",
+  "gaps": "Relies on the Rust meaning in ColdProof/Semantics.lean, which is compared with rustc on samples and not proved against it. The text is read by ScoringInputs.readItem, which has the grammar of Bridge.parseItem without its last filter. ColdProof/Semantics.lean refuses what it cannot run instead. The links between functions are written by hand in ColdProof/Model.lean. A tick counts clock readings and draws in that evaluator. It orders them and is not a time: the clock may give any age at any tick, and nothing says that an age is right or that ages grow. That the code makes a reading is stated by putting a panic in place of that one answer of the clock, in ColdStartTraceProof/Alarm.lean. The functions are linked a second time there, with the clock as an argument, and with the model's clock this is ColdProof.coldStartFn by definition. A post has a turn only if it passes the gates before the age, in a call that looks for a post. The check compares results and the number of readings and draws with rustc, and not which tick belongs to which post. The recorded rank is the drawn target and not the place where the post ends. That \"the stated lift rank\" of home-scoring-2 means this number is a judgement, and the target is closed in that sense only. The other reading, the final place, is false: see rank-is-not-a-place. At most one lift means one call and one recorded post, whose score may stay the same. Needs candidates and scores of equal length, follower counts in i32, the switch types of Table, a total order for total_cmp, an as usize that fits in 64 bits, and random_range inside its range. duration_since_creation_opt, Beta::new and the feature-switch client are not in the release and are stand-ins. For the draws of pick_thompson no tick is stated, and nothing is said about the distribution of any draw. Metrics, their labels and the count of tracked ids are treated as having no effect. Switch values are inputs here, not X's deployed values.",
+  "discharges": [
+   "home-scoring-2"
+  ]
+ },
+ {
+  "id": "own-reading-and-first-draw",
+  "level": "source",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": [
+   "ColdStartTrace.own_reading_decides",
+   "ColdStartTrace.first_tick_decides"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "decide",
+    "apply_cold_start",
+    "cold_start_target"
+   ]
+  },
+  "says": "Examples in which a weaker statement would allow another answer. One post stands at two places in the list, and the clock gives a young age at one tick only. The parsed code lifts the place whose turn that tick is. In the second run the other place passes at some tick of the call, and still it is not lifted, because it fails at its own reading. With a range of two target places, the recorded rank is 0 or 1 as the first tick draws it.",
+  "gaps": "Relies on the Rust meaning in ColdProof/Semantics.lean, which is compared with rustc on samples and not proved against it. The text is read by ScoringInputs.readItem, which has the grammar of Bridge.parseItem without its last filter. ColdProof/Semantics.lean refuses what it cannot run instead. The links between functions are written by hand in ColdProof/Model.lean. These are four runs on f64 with chosen clocks and draws, and not requests that were seen. The clock that gives a young age only once is possible in the model and is not said to happen. The switch values of the second pair are not the declared defaults. The check runs other samples with the same kind of moving clock and draw. It does not run these four."
+ },
+ {
+  "id": "returned-trace",
+  "level": "source",
+  "check": "checks/RankerOutcome.py",
+  "theorems": [
+   "ColdStartTrace.returned_trace"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score",
+    "local_scores",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "decide",
+    "apply_cold_start",
+    "cold_start_target"
+   ]
+  },
+  "says": "Running the parsed Scorer::run, VMRanker::score, update_all and update. If the stage returns, at most one post has a cold_start_lift_to_rank. It is the post that was at that place before. The number is what random_range gave at the tick at which the stage started, and the post passed every gate with the age from the clock reading for its own place. This holds whatever the ranker answers and if it fails.",
+  "gaps": "The Rust meaning in OutcomeProof/Semantics.lean and ColdProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in OutcomeProof/Model.lean and ColdProof/Model.lean. The stage may panic or never return, and then nothing is said about posts. The theorem is about returned posts that have a rank. That a recorded lift always arrives is ColdStartClosure.returned_rank and is not repeated here. The rank that arrives is a target in the local scores. The score that comes back with it can be the ranker's, so nothing is said about the final score or place. Needs what RankerOutcome.Setting lists: a total order for total_cmp, an as usize that fits in 64 bits, random_range inside its range, the switch types, and follower counts in i32. A tick orders clock readings and draws in the evaluator and is not a time. The stage begins with VMRanker and does not ask whether that scorer is switched on. Other scorers, the pipeline around them, and the rank that is sent to the ranker are not run here."
+ },
+ {
+  "id": "rank-is-not-a-place",
+  "level": "source",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": [
+   "ColdStartTrace.rank_is_not_a_place"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "apply_cold_start",
+    "cold_start_target",
+    "positions_among_nonzero"
+   ]
+  },
+  "says": "The recorded rank is not the place where the post ends. At the declared defaults the parsed code can record a rank for a post that ends before that place, and for one that ends after it. This is ColdStartClosure.rank_is_not_a_place, kept beside the statements about the recorded number.",
+  "gaps": "Relies on the Rust meaning in ColdProof/Semantics.lean, which is compared with rustc on samples and not proved against it. The text is read by ScoringInputs.readItem, which has the grammar of Bridge.parseItem without its last filter. ColdProof/Semantics.lean refuses what it cannot run instead. The links between functions are written by hand in ColdProof/Model.lean. These are two examples on f64 with a fixed clock and the mean in place of a Beta sample, and the places are those among the scores of this step. A ranker that answers replaces these scores. How often this happens is not known. Declared defaults are not deployed values."
+ }
+]

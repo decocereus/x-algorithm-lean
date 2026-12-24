@@ -94,6 +94,18 @@
   },
   "note": "The statement is the target, for one request with one set of failed lookups. If a policy cannot be built, both sides say nothing. The claim also names served_recommendations_drop_home_drops and both_levels_run, which show that this does not happen with X's own checks. Nobody but their author has reviewed those two, so they are not required here. See notes/VisibilityGuards.md, The second review."
  },
+ "home-scoring-2": {
+  "target": "Author cold start selects at most one candidate, only one meeting every gate, and assigns the stated lift rank.",
+  "module": "ColdStartTrace",
+  "claim": "lift-traced",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": ["ColdStartTrace.cold_start_trace", "ColdStartTrace.readings", "ColdStartTrace.one_reading_one_post", "ColdStartTrace.first_draw"],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": ["apply_with_decisions", "decide", "apply_cold_start", "cold_start_target", "pick_by_score", "pick_thompson", "sample_reward", "lift_to_rank", "cold_start_base_eligible", "cold_start_corpus_eligible", "author_corpus", "viewer_arm", "readable_by_viewer", "viewer_languages", "positions_among_nonzero"],
+   "home-mixer/models/query.rs": ["is_topic_request"]
+  },
+  "note": "cold_start_trace has every part of the target for one call: at most one lift, every gate for the lifted post with the age read for its own place in the list, and lift_to_rank giving the number that cold_start_target drew. readings and one_reading_one_post show that the code makes that reading and that it belongs to no other place, also if an ID occurs twice. first_draw says what the drawn number is. A judgement: \"the stated lift rank\" is the recorded number, cold_start_lift_to_rank, which apply_cold_start_decisions in xai-value-model uses as an index into the sorted scores. It is not the place where the post ends. ColdStartTrace.rank_is_not_a_place refutes that reading both ways. A recorded lift may leave the score as it was. Assumes Laws, Table, Counts and as many scores as posts. See notes/ColdStartTrace.md, The review."
+ },
  "home-scoring-3": {
   "target": "VMRanker::score handles success, missing candidates, RPC failure, cached scores and the cached critic without losing a candidate.",
   "module": "RankerOutcome",

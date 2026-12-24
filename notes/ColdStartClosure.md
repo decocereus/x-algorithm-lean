@@ -2,7 +2,7 @@
 
 `ColdStartSelection.lean` proves that `apply_with_decisions` lifts at most one post, and only one that passes every gate. It says that the age came from the clock at *some* moment. `ColdStartClosure.lean` proves that this moment is inside the call, and follows the recorded rank to the posts that `VMRanker` returns. Both run the text of xai-org/x-algorithm `706805eb64838b32149655d53aad106794f71122`.
 
-**Status: the seven theorems are checked, and `home-scoring-2` stays open.** In the [third run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51507695482), `ColdStartClosure.lean` and the 89 modules it needs passed the build, the axiom audit and the kernel replay, and both checks against rustc passed. The four claims reach every function they name on their own, without the claim that closes `home-scoring-3`. An independent reader then compared the statements with the target and did not close it. See [The review](#the-review).
+**Status: the seven theorems are checked. They do not close `home-scoring-2`, and [ColdStartTrace](ColdStartTrace.md#the-review) does, for the recorded rank.** In the [third run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51507695482), `ColdStartClosure.lean` and the 89 modules it needs passed the build, the axiom audit and the kernel replay, and both checks against rustc passed. The four claims reach every function they name on their own, without the claim that closes `home-scoring-3`. An independent reader then compared these statements with the target and did not close it with them. See [The review](#the-review).
 
 ```sh
 python3 -B checks/ColdStartSelection.py /path/to/x-algorithm
@@ -35,10 +35,10 @@ The older contract allows an age from any tick, also one from before the call. I
 
 | "Assigns the stated lift rank" as | Result |
 | --- | --- |
-| the number that the code records for the lifted post | Proved. It is in the drawn range, the score at that place was the target, and it comes back in `cold_start_lift_to_rank`. Not stated: that it equals the number that `random_range` gave. At the published defaults the range holds only 15, so there the two are equal. |
+| the number that the code records for the lifted post | Proved. It is in the drawn range, the score at that place was the target, and it comes back in `cold_start_lift_to_rank`. Not stated here: that it equals the number that `random_range` gave. `ColdStartTrace.cold_start_trace` states it. At the published defaults the range holds only 15, so there the two are equal. |
 | the place where the post ends | False. `rank_is_not_a_place` has a post that records rank 15 and ends first, and a raised one that ends at index 16. |
 
-The field is called `cold_start_lift_to_rank`, which fits the first reading. That is an argument and not a proof. What does hold of the order is `ColdStartSelection.order_after`: after a lift with rank `r`, at most `r` scores are higher. It needs finite scores and the order laws of `Numbers`, which the theorems here do not.
+The field is called `cold_start_lift_to_rank`, which fits the first reading. That is an argument and not a proof. [The review of ColdStartTrace](ColdStartTrace.md#the-review) adds how X uses the field, and closes the target for the first reading only. What does hold of the order is `ColdStartSelection.order_after`: after a lift with rank `r`, at most `r` scores are higher. It needs finite scores and the order laws of `Numbers`, which the theorems here do not.
 
 ## Assumptions
 
@@ -64,7 +64,7 @@ The target is: "Author cold start selects at most one candidate, only one meetin
 | only one meeting every gate | Holds for every gate but age as the code checks it. For age it holds with what the clock gives at some tick of the call. That this is the age that the code read for this post is not stated. If the age of a post does not change during the call, there is no difference. |
 | assigns the stated lift rank | Holds for the recorded number: `lift_to_rank` and the returned post both have it. That it is the number that was drawn is stated only as far as the range goes. It is false for the final place. |
 
-So the target stays open, with its wording as it is. Two stronger statements are missing: the age is the one at the tick of this post's own reading, and the rank is what `random_range` gave at the first tick. The steps in `Ticks.lean` and `Run.lean` have both values and drop them from their results. After that, someone still has to decide that "the stated lift rank" means the recorded number.
+So these theorems do not close the target. Two stronger statements are missing here: the age is the one at the tick of this post's own reading, and the rank is what `random_range` gave at the first tick. The steps in `Ticks.lean` and `Run.lean` have both values and drop them from their results. [ColdStartTrace](ColdStartTrace.md) proves both. [Its review](ColdStartTrace.md#the-review) decided that "the stated lift rank" means the recorded number and closed the target, with its wording as it was. The final place stays refuted.
 
 ## Limits
 

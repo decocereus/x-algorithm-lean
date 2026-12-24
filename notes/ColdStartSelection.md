@@ -8,7 +8,7 @@ python3 -B checks/ColdStartSelection.py /path/to/x-algorithm
 
 The check needs Lean 4.37.1, `rustc` and the Python standard library. It takes one to two minutes on a busy 12-core machine. The proofs use no `sorry` and no `native_decide`, only Lean's three standard axioms.
 
-**Status: `home-scoring-2` stays open.** Two of its three parts hold, under the assumptions below: at most one post, and only one that meets every gate. The third part, "assigns the stated lift rank", can mean two things. It is true of the recorded number and false of the place where the post ends, so nothing here closes it. A second reviewer checked the statements, the parser and the comparison with Rust. The claims about functions are at `source` level, the one about defaults is `differential`, and `ranker_repeats` is `model`.
+**Status: nothing here closes `home-scoring-2`. [ColdStartTrace](ColdStartTrace.md#the-review) does, for the recorded rank.** Two of its three parts hold here, under the assumptions below: at most one post, and only one that meets every gate, at an age from some clock tick. The third part, "assigns the stated lift rank", can mean two things. It is true of the recorded number, and the target is closed in that sense. **It is false of the place where the post ends**, see [The rank is a target](#the-rank-is-a-target). A second reviewer checked the statements, the parser and the comparison with Rust. The claims about functions are at `source` level, the one about defaults is `differential`, and `ranker_repeats` is `model`.
 
 ## What it means for a creator
 
@@ -108,7 +108,7 @@ This was a review by hand and by test. The parser is not proved to follow Rust's
 - **Numbers.** `order_after` and `small_pool` need finite scores. Lean has one NaN, so NaNs with a sign or payload are not covered. [Rust's `f64::max`](https://doc.rust-lang.org/std/primitive.f64.html#method.max) can return either input when comparing positive and negative zero. The standalone arithmetic sample omits these pairs. All requests using the published code still require bit-for-bit agreement.
 - **Not in the release:** `duration_since_creation_opt`, the feature-switch client, the author rules and the metrics receiver are stand-ins. So are `rand` and `rand_distr`, whose real code was not run.
 - **Treated as having no effect:** metrics, their labels and the count of tracked ids.
-- **Age** in this proof comes from some clock tick. [ColdStartClosure](ColdStartClosure.md#the-review) places it within the call. The exact tick for this post remains open. A post that fails an earlier gate gets no age check.
+- **Age** in this proof comes from some clock tick. [ColdStartClosure](ColdStartClosure.md#the-review) places it within the call, and [ColdStartTrace](ColdStartTrace.md#which-reading-belongs-to-which-post) proves that it is the reading made for this post. A post that fails an earlier gate gets no age check.
 
 ## What the check does
 

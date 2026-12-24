@@ -311,7 +311,7 @@ class Reviews(unittest.TestCase):
 
     def test_released_targets(self):
         self.assertEqual(set(self.reviewed), {"entry-1", "pipeline-wiring-1", "framework-1", "framework-3", "sources-2",
-                                              "candidate-hydration-2", "visibility-rules-2", "home-scoring-3"})
+                                              "candidate-hydration-2", "visibility-rules-2", "home-scoring-2", "home-scoring-3"})
         # No reviewed claim closes more than its target, and no other claim closes anything.
         found = {(m, c["id"]): c["discharges"] for m, cs in self.claims.items() for c in cs if c.get("discharges")}
         self.assertEqual(found, {(r["module"], r["claim"]): [t] for t, r in self.reviewed.items()})
@@ -423,6 +423,44 @@ class Reviews(unittest.TestCase):
                     self.stays_open(target, "no theorem statement reaches")
                     self.lean[review["module"]]["embedded"][path] = path
         self.assertEqual(self.judge(source=None), ([], set()))
+
+    def test_cold_start_needs_reading_and_draw(self):
+        """home-scoring-2 needs the post's own clock reading and the number that was drawn. Weaker statements and the
+        final place do not close it. See notes/ColdStartTrace.md, The review."""
+        target, module = "home-scoring-2", "ColdStartTrace"
+        review, claim, facts = self.reviewed[target], self.claim(target), self.lean[module]["theorems"]
+        # What each required theorem could be confused with: an age from any tick of the call, two examples,
+        # a rank that is only in the range, and a statement about returned posts that have a rank.
+        weaker = {"ColdStartTrace.readings": "ColdStartClosure.in_call",
+                  "ColdStartTrace.one_reading_one_post": "ColdStartTrace.own_reading_decides",
+                  "ColdStartTrace.first_draw": "ColdStartClosure.recorded_rank",
+                  "ColdStartTrace.cold_start_trace": "ColdStartTrace.returned_trace"}
+        # The other tests take the review as it is, so a shorter one has to fail here.
+        self.assertEqual(set(review["theorems"]), set(weaker))
+        self.assertLessEqual({"apply_cold_start", "cold_start_target", "pick_by_score", "pick_thompson", "lift_to_rank"},
+                             set(review["sources"]["home-mixer/scorers/author_cold_start.rs"]))
+        names = claim["theorems"]
+        for theorem, other in weaker.items():
+            with self.subTest(theorem, instead=other):
+                facts.setdefault(other, {"sources": self.source.paths, "runs": []})  # A real theorem, so only the review objects.
+                claim["theorems"] = [other if t == theorem else t for t in names]
+                self.stays_open(target, f"cannot close {target}: the review relies on {theorem}")
+        claim["theorems"] = names
+        self.assertEqual(self.judge(), ([], set(self.reviewed)))
+
+        # The refuted reading stays registered and named, and no other cold-start claim can close the target.
+        refuted = "ColdStartTrace.rank_is_not_a_place"
+        self.assertIn(refuted, review["note"])
+        self.assertEqual([c["level"] for c in self.claims[module] if refuted in c["theorems"]], ["source"])
+        del claim["discharges"]
+        for name in ("ColdStartSelection", "ColdStartClosure", module):
+            for other in (c for c in self.claims[name] if c is not claim):
+                with self.subTest(name, claim=other["id"]):
+                    other["discharges"] = [target]
+                    problems, done = self.judge({r["module"] for r in self.reviewed.values()} | {name})
+                    self.assertEqual(done, self.reviewed.keys() - {target})
+                    self.assertIn(f"cannot close {target}: the review is of {module}.json lift-traced", " ".join(problems))
+                    del other["discharges"]
 
     def test_level_and_module(self):
         for target, review in self.reviewed.items():
