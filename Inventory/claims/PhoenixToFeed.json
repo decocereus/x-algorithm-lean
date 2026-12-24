@@ -1,0 +1,58 @@
+[
+ {
+  "id": "phoenix-behind-for-you-feed",
+  "level": "model",
+  "check": "checks/PhoenixToFeed.py",
+  "theorems": [
+   "PhoenixToFeed.two_runs",
+   "PhoenixToFeed.request_to_feed",
+   "PhoenixToFeed.shown_once",
+   "PhoenixToFeed.bound_needed"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline",
+    "candidates_to_scored_posts"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "source"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build",
+    "result_size"
+   ],
+   "home-mixer/util/urt/post_marshaller.rs": [
+    "make_tweet_helper"
+   ]
+  },
+  "says": "A conditional statement about one For You request that came back. It was refused, or its feed has no ordinary post, or the following holds. If each component of the live Phoenix, call by call, is matched by its counterpart on full posts, which for filters, scorers and the selector is X's text (Behind), then behind the run of Phoenix that this request waited for there is one finished run of X's texts for 27 filters, five scorers and the selector, with the same selected ids in the same order. If the posts of that run have the encodings that PhoenixSelection asks for, no ordinary post id is in the feed twice, each is from the response of that run, had one of the first 50 places and was hydrated, and nothing is refilled. That the second run finishes and that the ids agree is derived from single calls and not assumed. Ids below 2^64 stay different when the timeline casts them to i64.",
+  "gaps": "Run 51504589305 compiled, audited and replayed the module PhoenixToFeed and its imports on Linux, 395 modules at commit 9c7689c5. It was not a run of the whole repository and did not read upstream in the kernel job. Discharges nothing. Agents have read the statements, and no person has. Behind is not proved for the release, and it is not shown that a request with posts can meet it with X's texts. Whoever proves it picks what stands for what, so much of the work is in this premise. Only ids are carried from the full posts to the feed: nothing says that the author, text, scores or visibility of a live post are those of the full post with its id. Entry.Candidate lacks fields that filters read, so the full posts are no function of the live ones. The assumptions of OuterComposition.request_to_response and of PhoenixSelection stay: Live.Sound, FromTexts, InPhoenix, Quiet, Full.Sound, Arrived and After. Only ordinary posts are covered. Pushed posts, carousels, ads, quotes and ancestors can carry the same id. For 19 of the 22 early filters X's text is a reading of the flow of posts with the other answers given, and a filter that is off is skipped. That nothing is refilled is about the number of ordinary posts and their ids. Nothing is said about their order in the feed, about which posts For You drops, or about requests that panic or never end. The bound 2^64 is a premise, because ids are natural numbers in the model. The Rust meaning is written by hand. No request is compared with compiled Rust by this check, and none was observed on X."
+ },
+ {
+  "id": "phoenix-behind-for-you-example",
+  "level": "model",
+  "check": "checks/PhoenixToFeed.py",
+  "theorems": [
+   "PhoenixToFeed.finished_behind",
+   "PhoenixToFeed.not_for_free",
+   "PhoenixToFeed.other_items"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients"
+   ]
+  },
+  "says": "One made-up For You request that finishes with the ordinary posts 1, 2, 3, 4, 5 and 7. A second pipeline, on posts with a field that the live ones do not have, stands behind its Phoenix call by call, so it has a finished run with the same ids. If only its filters are changed to read that field in another way, it selects nothing while the live one selects seven posts. In another made-up feed post 1 is an ordinary post and the first video of a carousel.",
+  "gaps": "Run 51504589305 compiled, audited and replayed the module PhoenixToFeed and its imports on Linux, 395 modules at commit 9c7689c5. It was not a run of the whole repository and did not read upstream in the kernel job. Discharges nothing. Agents have read the statements, and no person has. The second pipeline is made up and does not have X's texts for filters, scorers and the selector. In the finished request no filter of either pipeline removes a post, both selectors keep the list as it is, there are no copies, and nothing reaches the cut to 35. So this is an example for two_runs. It is none for request_to_feed, and does not show that Behind can be met. The server, its clients and its posts are made up. Nothing is said about how often a feed is like this."
+ }
+]
