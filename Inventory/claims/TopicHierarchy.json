@@ -1,0 +1,70 @@
+[
+ {
+  "id": "topic-hierarchy-tables",
+  "level": "differential",
+  "check": "checks/TopicHierarchy.py",
+  "theorems": [
+   "TopicHierarchy.lookups_result",
+   "TopicHierarchy.expand_result",
+   "TopicHierarchy.production_result",
+   "TopicHierarchy.linked_functions",
+   "TopicHierarchy.table_sizes",
+   "TopicHierarchy.published_topics",
+   "TopicHierarchy.unknown_number",
+   "TopicHierarchy.topic_facts",
+   "TopicHierarchy.parsed_texts"
+  ],
+  "sources": {
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdExpansion",
+    "category_ids",
+    "expand",
+    "all_production_topic_ids",
+    "resolve_first",
+    "supertopic",
+    "expand_supertopic"
+   ]
+  },
+  "says": "What the six functions of TopicIdExpansion give, from the parsed text of the whole impl block with its 119 constants. For every number category_ids, supertopic, expand_supertopic and resolve_first give what the tables in Filters.lean give. For every set, every order of the loop and any repetition expand gives a set with the same members as there, and so does all_production_topic_ids. The published topics are the constants without the four groups SCIENCE_TECHNOLOGY, ENTERTAINMENT, BUSINESS_FINANCE and SPORTS. A number that is no constant has no category, is its own supertopic, expands to itself and is not published.",
+  "gaps": "Discharges nothing. A draft: Lean has not compiled it, checks/TopicHierarchy.py has not run, and no person has reviewed it. Bridge.eval is an evaluator written by hand. The reader TopicHierarchyProof/Reader.lean rewrites three things before the run: an arm with constants becomes a comparison with them, a for over a borrowed HashSet becomes a call of visited', and a constant of the block gets its name Self::A. visited' and into of an array are written by hand. A set is a list of its members, and a loop visits them in an arbitrary order that leaves none out and adds none. For compiled Rust the check gives samples: all constants, some other numbers and some sets."
+ },
+ {
+  "id": "topic-hierarchy-in-filter",
+  "level": "differential",
+  "check": "checks/TopicHierarchy.py",
+  "theorems": [
+   "TopicHierarchy.filter_same",
+   "TopicHierarchy.model_same",
+   "TopicHierarchy.chain_same",
+   "TopicHierarchy.one_post",
+   "TopicHierarchy.repeated_exclusion",
+   "TopicHierarchy.unknown_request",
+   "TopicHierarchy.unpublished_label",
+   "TopicHierarchy.ai_over_technology",
+   "TopicHierarchy.nba_over_basketball",
+   "TopicHierarchy.excluded_sports_both_ways",
+   "TopicHierarchy.excluded_soccer",
+   "TopicHierarchy.group_as_label"
+  ],
+  "sources": {
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdExpansion",
+    "category_ids",
+    "expand",
+    "all_production_topic_ids",
+    "resolve_first",
+    "supertopic",
+    "expand_supertopic",
+    "TopicIdsFilter",
+    "filter"
+   ],
+   "home-mixer/candidate_hydrators/filtered_topics_hydrator.rs": [
+    "FilteredTopicsHydrator",
+    "apply",
+    "experiment"
+   ]
+  },
+  "says": "TopicIdsFilter does the same with the topic functions of the published text as with the tables of Filters.lean, for every request and all posts, in the same order. The same holds for the filter after FilteredTopicsHydrator::apply, for all lookups and overrides. An excluded topic named again changes nothing there. With more than six topics and none excluded, a post is kept if an unfiltered label is no published topic. Examples with X's topic numbers: AI over its supertopic technology but not over software development, WNBA for NBA, an excluded group that is on no list of the post and yet removes it or brings it back, and soccer excluded without the Premier League.",
+  "gaps": "Discharges nothing. A draft: Lean has not compiled it, checks/TopicHierarchy.py has not run, and no person has reviewed it. Bridge.eval is an evaluator written by hand. The reader TopicHierarchyProof/Reader.lean rewrites three things before the run: an arm with constants becomes a comparison with them, a for over a borrowed HashSet becomes a call of visited', and a constant of the block gets its name Self::A. visited' and into of an array are written by hand. A set is a list of its members, and a loop visits them in an arbitrary order that leaves none out and adds none. The theorems about the filter take the topic functions as values. That these do what the texts do is proved for a number and for a set, which are the arguments that Rust's types allow. The labels in the examples are made up. Nothing is said about how posts get labels, which requests occur, or whether a kept post is shown. The claims topic-filter-missing-labels and topic-hydration-to-filter have the limits of the filter and of the hydrator. The pipeline that calls the two is not run."
+ }
+]

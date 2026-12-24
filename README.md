@@ -1,5 +1,11 @@
 # Lean proofs about X's public For You code
 
+> **Paused checkpoint, December 24, 2026.** This branch includes unfinished drafts and can fail to build. [Main](https://github.com/decocereus/x-algorithm-lean/tree/main) retains the last integrated release. This summary supersedes earlier status text in the drafts.
+>
+> - [Reply selection](notes/ReplyFeed.md) passed [11 Lean proofs](https://github.com/decocereus/x-algorithm-lean/actions/runs/51522556714) and [separate Rust examples](https://github.com/decocereus/x-algorithm-lean/actions/runs/51524996342). The [direct comparison](https://github.com/decocereus/x-algorithm-lean/actions/runs/51525813143) was cancelled. These are synthetic requests.
+> - [Ranking traces](notes/RankSitesRust.md) passed [Rust-only tests](https://github.com/decocereus/x-algorithm-lean/actions/runs/51532269573). The [Lean run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51529682095) failed. [Phoenix replay](notes/PhoenixWitness.md) and [topic hierarchy](notes/TopicHierarchy.md) are unverified.
+> - The [full run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51525362429) was cancelled. The separate [December release comparison](https://github.com/decocereus/x-algorithm-lean/tree/023aa102e6bbbfee7328759870a100fb2b08048b/ReleaseComparison/Slots) also has a pending proof check.
+
 This project uses [Lean](https://lean-lang.org/doc/reference/latest/) to check claims about [the code X published on December 18, 2026][repo], commit `706805e`.
 
 **The whole algorithm is not verified.** The theorems cover parts of the published code. Most are about Lean models written by hand, and some are about the exact source text. None shows what X runs in production, predicts how a post will do or proves that a tactic grows an account.

@@ -58,6 +58,7 @@ The Apache License applies to the upstream material below. This file does not gr
 | [FilterMissingProof/](FilterMissingProof/) | The five Source files contain 17 excerpts from home-mixer/filters in the pinned X source. Each excerpt names its Rust file. |
 | [TopicFilterProof/Source.lean](TopicFilterProof/Source.lean) | Five Rust methods from `home-mixer/filters/topic_ids_filter.rs` and `home-mixer/models/query.rs` |
 | [TopicHydrationProof/Source.lean](TopicHydrationProof/Source.lean) | Six Rust items from `home-mixer/candidate_hydrators/filtered_topics_hydrator.rs`, `home-mixer/models/candidate_features.rs` and `home-mixer/filters/topic_ids_filter.rs` |
+| [TopicHierarchyProof/Source.lean](TopicHierarchyProof/Source.lean) | TopicIdExpansion constants and functions from `home-mixer/filters/topic_ids_filter.rs` |
 | [CarouselSelectionProof/Source.lean](CarouselSelectionProof/Source.lean) | Carousel selection from `home-mixer/util/video_carousel.rs`, helpers from `home-mixer/models/candidate.rs` and two limits from `home-mixer/params/config.rs` |
 | [StageProof/Source.lean](StageProof/Source.lean) | Pipeline execution methods from `candidate-pipeline/candidate_pipeline.rs` |
 | [RouteProof/Wiring.lean](RouteProof/Wiring.lean) | Source construction in `home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs` and cached-post methods in `home-mixer/sources/cached_posts_source.rs` and `home-mixer/query_hydrators/cached_posts_query_hydrator.rs` |
@@ -77,6 +78,7 @@ The Apache License applies to the upstream material below. This file does not gr
 | [ReplyPathProof/Source.lean](ReplyPathProof/Source.lean) | Ranking, server settings, response construction and scoring stages from `vm-ranker/{ranking_config,ranker_service}.rs` and `vm-ranker/scoring/{mod,negativity_demotion,content_dedup,critic}.rs` |
 | [ReplyPathProof/Edited.lean](ReplyPathProof/Edited.lean) | Modified excerpts of the ranker and service code used to test whether the proofs detect changes in behavior |
 | [RankOrderProof/Edited.lean](RankOrderProof/Edited.lean) | Fragments of `vm-ranker/scoring/mod.rs` used to exchange the order of content deduplication and the critic in two modified copies of `rank` |
+| [RankSitesProof/Edited.lean](RankSitesProof/Edited.lean) | Modified excerpt of `vm-ranker/scoring/mod.rs` for a test that discards a second value model result |
 | [ReplyPathProof/Closing.lean](ReplyPathProof/Closing.lean) | The final expression of `rank_with_memo` from `vm-ranker/scoring/dpp_model.rs`. This project supplies the surrounding function signature. |
 | [RoundTripProof/Edited.lean](RoundTripProof/Edited.lean) | Modified excerpts of `candidate` from `home-mixer/scorers/vm_ranker_request.rs` and `ranked_candidates` from `vm-ranker/scoring/mod.rs` for testing request and reply changes |
 | [LocalValueProof/Source.lean](LocalValueProof/Source.lean) | Local weights, predictions, video eligibility and request fields from `home-mixer/scorers/value_model.rs`, `home-mixer/util/candidates_util.rs` and `home-mixer/scorers/vm_ranker_request.rs` |

@@ -1,0 +1,118 @@
+[
+ {
+  "id": "one-query-decides-every-phoenix-component",
+  "level": "model",
+  "theorems": [
+   "ReplyFeed.one_field_decides_both",
+   "ReplyFeed.video_filters_agree",
+   "ReplyFeed.switches_from_one_query",
+   "ReplyFeed.defaults_kept"
+  ],
+  "sources": {
+   "home-mixer/filters/video_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "enable"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable"
+   ],
+   "home-mixer/params/param.rs": [
+    "EnableRanking",
+    "EnableServedFilterAllRequests",
+    "EnableSimclustersSource",
+    "EnableFairShareRanking",
+    "EnableViewerColdStart"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients"
+   ]
+  },
+  "says": "VideoFilter and AncestorVideoFilter read one field, so on one query the published enable of both gives its value, whatever else the query holds. On the query of one made-up request, the modeled enable conditions say that 14 of the 22 early filters, PhoenixScorer, VMRanker and three of the five late filters are on. For the scorers and the late filters a second evaluator of the text gives the same. The Boolean switches read by the filter and scorer enable conditions match the published defaults. Only EnableViewerColdStart differs across the wider list of components checked. That list excludes side effects.",
+  "gaps": "Run 51522556714 compiled, audited and replayed the module ReplyFeed and its imports on Linux, 477 modules at snapshot a8556a6b. It was not a run of the whole repository, did not read upstream in the kernel job and compared nothing with compiled Rust. Discharges nothing. Agents have read the statements, and no person has. What enable reads beside fields and switches is answered with false: whether an Option is None, deciders, the age of an account, the request context. A field that the query of the example lacks is also read as false. For that query the scoring sequence is there and no decider is set, which fits. These answers are not derived from the query. The lists are for the query of the first request, and that of the two controls with other likes is the same by definition. Only Boolean switches are compared with their defaults: any other is read as its published default, whatever the query holds. The side effects are not in the list of components, and none runs. The published defaults are not the switches that X runs with."
+ },
+ {
+  "id": "reply-or-parent-in-one-phoenix-run",
+  "level": "model",
+  "theorems": [
+   "ReplyFeed.a_row_for_every_post",
+   "ReplyFeed.no_config_no_scores",
+   "ReplyFeed.one_like_decides",
+   "ReplyFeed.one_number_changed",
+   "ReplyFeed.scores_of_the_runs"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "build",
+    "candidate"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "filter"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ]
+  },
+  "says": "Three runs of the parsed execute_stages on the same seven made-up posts, among them a post and a reply to it. The parsed ranker, without a config or a DPP client, answers the parsed request of VMRanker with one row for each of the four posts that are left, in order, with the score that was sent, and no fallback is recorded. The local score is that of the published value model at its default weights. The parent survives in the first case. Raising only the predicted like probability of the reply, or lowering only that of the parent, makes the reply survive instead.",
+  "gaps": "Run 51522556714 compiled, audited and replayed the module ReplyFeed and its imports on Linux, 477 modules at snapshot a8556a6b. It was not a run of the whole repository, did not read upstream in the kernel job and compared nothing with compiled Rust. Discharges nothing. Agents have read the statements, and no person has. The posts, the source that gives each of them, one like for each post as its only prediction, the verdict of the visibility service and a model of the hydrator that writes it, and the answers of the early filters that are read as partitions are written down. Those answers keep every post, also that of VideoFilter in the run that excludes videos. Hydrators, query hydrators and side effects do nothing. The ranker has no config and no DPP client. Both are off by default in the release, and whether X runs with either is not known. With a config the ranker may compute the scores from the predictions, with factors for the author and the network, and with a DPP client it may rescore them even without a config, so the outcome may differ. The cold start is off, and its published value is on. With four posts it would lift none at the published values, but no theorem here says that of this request. The rows are read from a second evaluation of the parsed run of VMRanker on the query and the posts that the history of the run has, because the history does not keep calls to services. Labels and topics of the ranker request are empty. No theorem here says that the conditions of PhoenixSelection.request_to_response hold for these runs."
+ },
+ {
+  "id": "reply-or-parent-in-a-for-you-feed",
+  "level": "model",
+  "theorems": [
+   "ReplyFeed.other_posts_in_the_feed",
+   "ReplyFeed.feeds_from_these_runs"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline",
+    "candidates_to_scored_posts"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "source"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build",
+    "result_size"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "With each of the three runs as the Phoenix of a made-up For You server, get_for_you_feed comes back with the ordinary posts 1 and 2, then 3 and 2, then 2 and 3. 3 is a reply to 1. The posts of each feed are from the run of the case, with the posts, the response and the removed posts that the claim before this one has. So the prediction for a reply or for its parent decides which of the two is an ordinary post of this feed.",
+  "gaps": "Run 51522556714 compiled, audited and replayed the module ReplyFeed and its imports on Linux, 477 modules at snapshot a8556a6b. It was not a run of the whole repository, did not read upstream in the kernel job and compared nothing with compiled Rust. Discharges nothing. Agents have read the statements, and no person has. The posts, the source that gives each of them, one like for each post as its only prediction, the verdict of the visibility service and a model of the hydrator that writes it, and the answers of the early filters that are read as partitions are written down. Those answers keep every post. Hydrators, query hydrators and side effects do nothing. The clients of For You are made up, and there is no ad and no carousel. The query and the posts of the run do not depend on the viewer or the message of the request. The server reads the id, the author and the reposted id of a post and a fixed brand safety verdict. It does not get the ancestors, which upstream hands on and may show as a thread, so a parent that is not an ordinary post may still be visible above its reply. The example does not say how often a request looks like this, or anything about reach."
+ }
+]
