@@ -49,6 +49,7 @@ def parsers : List (Name × Name × String) :=
    (`StageProof.parseItem, `StageProof.Syntax, "rust"),
    (`TopKProof.parseItem, `TopKProof.Syntax, "rust"),
    (`LateSelectionProof.parseItem, `LateSelectionProof.Syntax, "rust"),
+   (`CarouselSelectionProof.parseItem, `CarouselSelectionProof.Syntax, "rust"),
    (`TimelineProof.parseItem, `TimelineProof.Syntax, "rust"),
    (`HydrationProof.parseItem, `HydrationProof.Syntax, "rust"),
    (`DecisionProof.parseItem, `DecisionProof.Syntax, "rust"),
