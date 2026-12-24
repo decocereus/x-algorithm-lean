@@ -108,7 +108,7 @@ This was a review by hand and by test. The parser is not proved to follow Rust's
 - **Numbers.** `order_after` and `small_pool` need finite scores. Lean has one NaN, so NaNs with a sign or payload are not covered. [Rust's `f64::max`](https://doc.rust-lang.org/std/primitive.f64.html#method.max) can return either input when comparing positive and negative zero. The standalone arithmetic sample omits these pairs. All requests using the published code still require bit-for-bit agreement.
 - **Not in the release:** `duration_since_creation_opt`, the feature-switch client, the author rules and the metrics receiver are stand-ins. So are `rand` and `rand_distr`, whose real code was not run.
 - **Treated as having no effect:** metrics, their labels and the count of tracked ids.
-- **Age** is what the clock gives at some tick. The theorems do not state that this tick lies within the call. For a post that failed an earlier gate the real code reads no clock.
+- **Age** in this proof comes from some clock tick. [ColdStartClosure](ColdStartClosure.md#the-review) places it within the call. The exact tick for this post remains open. A post that fails an earlier gate gets no age check.
 
 ## What the check does
 

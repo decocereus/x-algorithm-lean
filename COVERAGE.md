@@ -81,6 +81,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | From hydrated posts to the Phoenix response in one request | [PhoenixSelection](PhoenixSelection.lean), [PhoenixSelectionProof/](PhoenixSelectionProof) | [Lean verified the connection](https://github.com/decocereus/x-algorithm-lean/actions/runs/51482257809/job/159097470782) through the enabled filters, scorers, selection and final cut. The first two examples start with supplied scores. | [One request and its assumptions](notes/PhoenixSelection.md) |
 | How a request changes when two scorers run | [ActivePhoenix](ActivePhoenix.lean), [ActivePhoenixProof/](ActivePhoenixProof) | Lean verified an example with PhoenixScorer and VMRanker enabled. [Six cases and six deliberate edits passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51482257809/job/159097470349) using three Rust programs joined by Python. | [The six cases and their limits](notes/ActivePhoenix.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
+| What the cold-start rank records | [ColdStartClosure](ColdStartClosure.lean), [ColdStartClosureProof/](ColdStartClosureProof) | [Seven theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51507695482), including the distinction between the recorded target and finishing position. | [Clock, rank and assumptions](notes/ColdStartClosure.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
 | Home and recommendation rules on the same facts | [TimelineRules](TimelineRules.lean), [TimelineProof/](TimelineProof) | Parsed rules, modeled engine, tested | [Visibility levels and their limits](notes/TimelineRules.md) |
 | How the visibility engine combines drop and blur rules | [DecisionEngine](DecisionEngine.lean), [DecisionProof/](DecisionProof) | Parsed, conditional on guard and predicate behavior | [Decision engine assumptions](notes/DecisionEngine.md) |
@@ -222,6 +223,8 @@ The [round-trip comparison](notes/RankRoundTrip.md#the-check) matched Rust on 23
 Yes. In a [Lean example](ColdStartSelection.lean) with 18 posts, the 17th post scores 84 and the 16th scores 85. The cold-start step raises 84 to 85. The posts now tie. If the other post came first in the input, a stable sort leaves the boosted post in 17th place. Reversing their input order puts it in 16th.
 
 The [published defaults](notes/ColdStartSelection.md#the-gates) let this step select at most one eligible post per scoring call. The recorded rank identifies the target score. Later ranking and filtering can still change what the viewer sees. X's live settings are unknown.
+
+The [rank recorded during scoring](notes/ColdStartClosure.md#two-readings-of-the-rank) can survive even when another scorer replaces the score. A post already above the target can also receive the one available lift without moving at all. The proof covers one scoring call. It does not predict how many people will see the post.
 
 ### Can the decoder's first pick miss the top 50?
 
