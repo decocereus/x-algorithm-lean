@@ -1,0 +1,389 @@
+[
+ {
+  "id": "phoenix-filter-names-apart",
+  "level": "model",
+  "check": "checks/PhoenixSelection.py",
+  "theorems": [
+   "PhoenixSelection.filters_apart",
+   "PhoenixSelection.one_set_of_components"
+  ],
+  "sources": {
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients"
+   ]
+  },
+  "says": "The parsed constructor lists 22 filters before the scorers and five after the selection, and no two of the 27 have one name. So the three tables that answer for these filters by type name can be put on top of each other in either order, and the components are the same.",
+  "gaps": "Draft: the module PhoenixSelection has not been compiled. In run 51476517819, at commit 015bd385, its imports were compiled, audited and replayed, except PhoenixSelectionProof.Met. So the theorem about one run in PhoenixSelectionProof.Request and the kernel's two runs in Copies and Fifty are accepted. Met did not compile, because a step in picks was left over after the goal was closed. The step was removed and not compiled since, and the module PhoenixSelection was skipped. Agents have reviewed the statements, and no person has. That a name in the constructor means the filter whose text the tables have is compared by the checks of the two halves, and is not a theorem. The Rust meaning in Bridge and the folders above it is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand."
+ },
+ {
+  "id": "hydrated-posts-to-phoenix-result",
+  "level": "model",
+  "check": "checks/PhoenixSelection.py",
+  "theorems": [
+   "PhoenixSelection.request_to_response"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "run",
+    "FilterResult",
+    "partition",
+    "enable"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "select",
+    "run_filters",
+    "filter_post_selection",
+    "score"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size",
+    "filters",
+    "PhoenixCandidatePipeline",
+    "scorers",
+    "selector"
+   ],
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "DropDuplicatesFilter",
+    "filter",
+    "deduplicate"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "RetweetDeduplicationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "OONRetweetReplyFilter",
+    "filter"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "is_phoenix_home_retrieval"
+   ],
+   "home-mixer/filters/zero_fav_codivert_filter.rs": [
+    "ZeroFavCodivertFilter",
+    "filter"
+   ],
+   "home-mixer/filters/core_data_hydration_filter.rs": [
+    "CoreDataHydrationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "NewUserSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "NonNsfwConsumerSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "AgeFilter",
+    "filter"
+   ],
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "SelfTweetFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "OONNsfwSimclustersFilter",
+    "filter"
+   ],
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "IneligibleSubscriptionFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_filter.rs": [
+    "PreviouslySeenPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "PreviouslySeenPostsBackupFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "PreviouslyServedPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/viewer_muted_keyword_filter.rs": [
+    "ViewerMutedKeywordFilter",
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "AuthorSocialgraphFilter",
+    "filter"
+   ],
+   "home-mixer/filters/video_filter.rs": [
+    "VideoFilter",
+    "filter"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_min_engagement_filter.rs": [
+    "NewUserMinEngagementFilter",
+    "filter"
+   ],
+   "home-mixer/filters/inventory_holdout_filter.rs": [
+    "InventoryHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fav_holdout_filter.rs": [
+    "FavHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "FairShareRankingFilter",
+    "filter"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "TOP_K_CANDIDATES_TO_SELECT"
+   ]
+  },
+  "says": "About one finished run of the parsed execute_stages, with one set of components and one query. If the hydrators left well-formed posts, copies allowed, then those of the 22 early filters that are on kept some of them with no id and no original twice, those of the five scorers that are on scored these posts, select ordered them and took the first 50 places, and the late hydrators, the five late filters and the cut to 35 made the response of the selected posts. The response has 35 posts or all selected posts that the late filters did not remove. No id, original or conversation is in it twice. Each post has one of the first 50 places and comes from a hydrated post by way of a kept one. A post with a later place does not come back, and neither does another repost of its original. An id or an original of which the early filters kept no post is not in it. That of a removed copy can be, by the copy that was kept.",
+  "gaps": "Draft: the module PhoenixSelection has not been compiled. In run 51476517819, at commit 015bd385, its imports were compiled, audited and replayed, except PhoenixSelectionProof.Met. So the theorem about one run in PhoenixSelectionProof.Request and the kernel's two runs in Copies and Fifty are accepted. Met did not compile, because a step in picks was left over after the goal was closed. The step was removed and not compiled since, and the module PhoenixSelection was skipped. Agents have reviewed the statements, and no person has. The late filters read the posts only if these have the declared fields and types after the late hydrators, which is assumed here as it is in LateSelection. So are these: the hydrated posts are well-formed and have no attached ranking; the switches are in the feature table with their types; the laws of the numbers and of the sorts in Fits and RankSetting; each enable gives one answer in a request, and that of the selector is true; the late hydrators write only the fields that their texts write; select_videos returns posts without a side effect. An early filter or a scorer whose enable says no is skipped. Fits also asks for fewer hydrated posts than the loops of the model have room for, and fewer than 2^64. That the assumptions can hold together is shown only for requests with all five scorers off. 19 early filters are answered by the reading of PartitionFilterProof with arbitrary answers, so nothing is said about which posts they keep, and their calls are not in the history. Filter::run is modelled around the 22 early filters and parsed around the late ones. The fields retrieved_candidates and filtered_candidates of the response are not described, and non_selected is not a field of it. A run that panics, never ends or gets stuck in the interpreter is not covered. The kept posts equal hydrated ones except in retrieval_sources, which the two filters for copies merge. That select orders by score needs that no rival has a NaN score. Steps ties the stages by their lists, and does not state that their parts of the call history follow each other. Nothing is said about sources, about what a service answers, about how often a post is removed, about whether a request on X reaches such a state, or about what happens to the response later. No whole request was compared with compiled Rust. The check reads the statement as text, and does not prove anything. The Rust meaning in Bridge and the folders above it is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand."
+ },
+ {
+  "id": "phoenix-selection-examples",
+  "level": "model",
+  "check": "checks/PhoenixSelection.py",
+  "theorems": [
+   "PhoenixSelection.conditions_hold",
+   "PhoenixSelection.fifty_one_posts",
+   "PhoenixSelection.copies_stay_out",
+   "PhoenixSelection.both_requests"
+  ],
+  "sources": {
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ancestor_video_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "home-mixer/filters/dedup_conversation_filter.rs": [
+    "filter",
+    "get_conversation_id"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "enable",
+    "filter"
+   ],
+   "candidate-pipeline/filter.rs": [
+    "run",
+    "FilterResult",
+    "partition",
+    "enable"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "select",
+    "run_filters",
+    "filter_post_selection",
+    "score"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size",
+    "filters",
+    "PhoenixCandidatePipeline",
+    "scorers",
+    "selector"
+   ],
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "DropDuplicatesFilter",
+    "filter",
+    "deduplicate"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "RetweetDeduplicationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "OONRetweetReplyFilter",
+    "filter"
+   ],
+   "home-mixer/candidate_hydrators/phoenix_reply_ancestors_hydrator.rs": [
+    "is_phoenix_home_retrieval"
+   ],
+   "home-mixer/filters/zero_fav_codivert_filter.rs": [
+    "ZeroFavCodivertFilter",
+    "filter"
+   ],
+   "home-mixer/filters/core_data_hydration_filter.rs": [
+    "CoreDataHydrationFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_soft_nsfw_filter.rs": [
+    "NewUserSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/non_nsfw_consumer_soft_nsfw_filter.rs": [
+    "NonNsfwConsumerSoftNsfwFilter",
+    "filter"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "AgeFilter",
+    "filter"
+   ],
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "SelfTweetFilter",
+    "filter"
+   ],
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "OONNsfwSimclustersFilter",
+    "filter"
+   ],
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "IneligibleSubscriptionFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_filter.rs": [
+    "PreviouslySeenPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "PreviouslySeenPostsBackupFilter",
+    "filter"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "PreviouslyServedPostsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/viewer_muted_keyword_filter.rs": [
+    "ViewerMutedKeywordFilter",
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "AuthorSocialgraphFilter",
+    "filter"
+   ],
+   "home-mixer/filters/video_filter.rs": [
+    "VideoFilter",
+    "filter"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicIdsFilter",
+    "filter"
+   ],
+   "home-mixer/filters/new_user_min_engagement_filter.rs": [
+    "NewUserMinEngagementFilter",
+    "filter"
+   ],
+   "home-mixer/filters/inventory_holdout_filter.rs": [
+    "InventoryHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fav_holdout_filter.rs": [
+    "FavHoldoutFilter",
+    "filter"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "FairShareRankingFilter",
+    "filter"
+   ],
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/vm_ranker.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "enable",
+    "score",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run"
+   ],
+   "home-mixer/params/config.rs": [
+    "RESULT_SIZE",
+    "TOP_K_CANDIDATES_TO_SELECT"
+   ]
+  },
+  "says": "All conditions of request_to_response hold for two made-up requests, which the kernel runs through the whole parsed pipeline. In one, 51 posts with 51 ids and 51 originals pass the 22 early filters, 50 get a place, the visibility filter removes 19 and the response has 31. Post 51 is not in it. In the other, two of seven posts repost one post. The later one has the best score of all, the early filter removes it, and it does not come back though 33 places stay empty.",
+  "gaps": "Draft: the module PhoenixSelection has not been compiled. In run 51476517819, at commit 015bd385, its imports were compiled, audited and replayed, except PhoenixSelectionProof.Met. So the theorem about one run in PhoenixSelectionProof.Request and the kernel's two runs in Copies and Fifty are accepted. Met did not compile, because a step in picks was left over after the goal was closed. The step was removed and not compiled since, and the module PhoenixSelection was skipped. Agents have reviewed the statements, and no person has. The posts, the scores and every answer of a service are made up. conditions_hold states what follows from the conditions and does not list them: that they hold is in its proof. None of the five scorers is on: the posts come with their scores. The answers to the early filters are supplied and visibility is simulated. So these are not examples of active scoring or of live reach. The 22 early filters are on because the example says so, and for 19 of them that is not what their enable was asked. Of the 19 the reading runs and its answers are written down: no filter removes a post except AuthorSocialgraphFilter, which removes those of one author. There is one source, no early hydrator, and one late one, for visibility, that is a model of its text. The Python copy in the check leaves out the filters that remove nothing. These two requests were not run in compiled Rust as a whole. checks/LateSelection.py runs the late part of the one with 51 posts. The Rust meaning in Bridge and the folders above it is written by hand, compared with rustc on samples and not proved against Rust. Which function a call goes to is linked by hand."
+ }
+]
