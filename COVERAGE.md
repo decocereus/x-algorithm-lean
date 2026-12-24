@@ -4,7 +4,7 @@
 
 [`VerifyAll.py`](VerifyAll.py) prints the current counts. [VERIFICATION.md](VERIFICATION.md) defines the evidence levels. The files in [Inventory/claims/](Inventory/claims) give the exact functions, theorems and gaps for each claim. A module with no file there adds no registered coverage.
 
-The [integrated Linux run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51449753784) for [`0332a925`](https://github.com/decocereus/x-algorithm-lean/commit/0332a92536166d55951810a63a3c1538e5dc6664) passed all 796 Lean modules and 71 comparison scripts. Lean checked 11,658 written public theorems. Of 84 verification targets, 8 were closed and 76 remained open. The theorem count includes examples and supporting lemmas, so it does not measure the fraction of X’s code verified.
+The [integrated Linux run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51481821409) for [`2be94101`](https://github.com/decocereus/x-algorithm-lean/commit/2be94101c7388802818f4b156d309ed038c23bda) passed all 845 Lean modules and 76 comparisons. Lean checked 12,221 written public theorems, including examples and supporting lemmas. Of 84 verification targets, 8 were closed and 76 remained open. Of 2,166 code files in the pinned X release, 1,751 had no registered evidence.
 
 ## Independently reviewed guarantees
 
@@ -59,6 +59,8 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | How six pipelines assemble and order their 222 component entries | [PipelineWiring](PipelineWiring.lean), [WiringProof/](WiringProof) | Parsed and tested with component behavior supplied as an input | [Construction, conditions and limits](notes/PipelineWiring.md) |
 | Finding candidates | [Retrieval](Retrieval.lean), [RetrievalSearch](RetrievalSearch.lean), [Thunder](Thunder.lean) | Model, tested | [Retrieval](notes/Retrieval.md), [search](notes/RetrievalSearch.md), [Thunder](notes/Thunder.md) |
 | Filters and what happens between them | [Filters](Filters.lean), [FilterComposition](FilterComposition.lean) | Model, tested | [Filters](notes/Filters.md), [composition](notes/FilterComposition.md) |
+| Post IDs and original IDs at scoring | [EarlySelection](EarlySelection.lean), [EarlySelectionProof/](EarlySelectionProof) | Lean checked the three filters that handle duplicate IDs, reposts and out-of-network replies. [Lean and Rust agreed on 416 requests](https://github.com/decocereus/x-algorithm-lean/actions/runs/51467132739/job/159046799553). | [Early filters and assumptions](notes/EarlySelection.md) |
+| Do duplicates reach scoring after all 22 filters? | [PartitionFilters](PartitionFilters.lean), [PartitionFilterProof/](PartitionFilterProof) | [Lean verified uniqueness](https://github.com/decocereus/x-algorithm-lean/actions/runs/51467132739) for well-formed inputs in the model. The other 19 filters preserve the order of surviving posts. The model takes their keep or remove decisions as inputs. | [Order of kept and removed posts](notes/PartitionFilters.md) |
 | Predictions and the ranking server | [Phoenix](Phoenix.lean), [Serving](Serving.lean) | Model, tested | [Phoenix](notes/Phoenix.md), [serving](notes/Serving.md) |
 | How predictions reach posts and the ranking step | [PredictionAttach](PredictionAttach.lean), [AttachProof/](AttachProof) | Parsed scoring loop and prediction lookups. Ranking handoff tested with supplied replies. | [Prediction lookups and failures](notes/PredictionAttach.md) |
 | Which candidates and fields go to the ranker | [RankRequestPath](RankRequestPath.lean), [RequestPathProof/](RequestPathProof) | Parsed request flags, payload and label merge. Compared the full scoring call, including topic and label lookups, against Rust. Message encoding is assumed. | [Ranker request](notes/RankRequestPath.md) |
@@ -69,8 +71,11 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | When local scoring and the ranker's value model disagree | [LocalValue](LocalValue.lean), [LocalValueProof/](LocalValueProof) | Parsed local scorer and unconfigured score path. Comparison tested against Rust with supplied predictions and request data | [Score comparisons and assumptions](notes/LocalValue.md) |
 | DPP, dedup, debias and cold start | [Reranking](Reranking.lean) | Model, tested | [Reranking](notes/Reranking.md) |
 | Which posts lose their score when content overlaps | [RankContentDedup](RankContentDedup.lean), [ContentProof/](ContentProof) | Tested against compiled Rust on 362 synthetic requests. Covers the scores immediately after this step. | [Duplicate-content examples and limits](notes/RankContentDedup.md) |
+| What the ranker returns after checking for duplicates | [ContentReply](ContentReply.lean), [ContentReplyProof/](ContentReplyProof) | Lean and Rust agreed on the IDs, scores and heads in all 196 synthetic messages. The main theorem applies to 160 of them. | [Returned scores and assumptions](notes/ContentReply.md) |
+| How duplicate scores reach Home Mixer | [ContentRoundTrip](ContentRoundTrip.lean), [ContentRoundTripProof/](ContentRoundTripProof) | [Lean verified the round trip](https://github.com/decocereus/x-algorithm-lean/actions/runs/51468401863/job/159051083249) under the stated assumptions. All 173 synthetic comparisons matched. The [final-score check](https://github.com/decocereus/x-algorithm-lean/actions/runs/51474469098) passed in all 97 qualifying runs. | [Quote IDs, media and final scores](notes/ContentRoundTrip.md) |
 | Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
 | Which of the five Phoenix scorers run and how their results reach the top-50 selector | [FiveScorers](FiveScorers.lean), [FiveProof/](FiveProof) | Parsed scoring loop, enable checks and selector with supplied predictions, ranking replies and switches. The selection guarantee excludes NaN scores. | [Scoring through selection](notes/FiveScorers.md) |
+| From the first 50 places to the 35-post limit | [LateSelection](LateSelection.lean), [LateSelectionProof/](LateSelectionProof) | Lean and compiled Rust matched on 131 requests using the published code. Checks on 25 deliberate edits also passed. | [Late filters and unfilled places](notes/LateSelection.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
 | Home and recommendation rules on the same facts | [TimelineRules](TimelineRules.lean), [TimelineProof/](TimelineProof) | Parsed rules, modeled engine, tested | [Visibility levels and their limits](notes/TimelineRules.md) |
@@ -134,6 +139,14 @@ This rule checks the **viewer**. It changes how the ranker scores posts from acc
 
 Even if the age limit increases, [Home Mixer's direct request](notes/RankRequestPath.md#the-new-user-weight) omits the number of accounts the viewer follows. If that missing field reads as zero, the request still fails the five-account check. The message schema is unpublished. This rule gives creators no reason to expect a reach boost from following five accounts.
 
+### Can two reposts both disappear before scoring?
+
+Yes. Suppose two accounts repost the same post. A viewer has muted the first account. If the first account’s repost comes first in the candidate list, the duplicate filter keeps it and drops the second copy. The mute filter then removes the first one. Neither reaches scoring. Reverse the input order and the unmuted account’s repost survives those filters.
+
+[Lean and compiled Rust agree on this example](notes/EarlySelection.md#a-muted-repost-can-take-another-one-with-it). The relevant order is the order in which the pipeline receives the candidates. Posting first does not guarantee the first slot.
+
+The [combined proof](notes/PartitionFilters.md#the-result) covers a single completed request under the stated assumptions. The scorers receive at most one copy of each post ID and at most one copy of each original ID, even when the inputs contain duplicates. A separate Rust check found the same property in 160 synthetic requests through all 22 filters. This tells us nothing about how many different viewers see a repost.
+
 ### Does a repost inherit the original's score?
 
 The repost shares the original's prediction lookup and gets its own ranking entry. The [duplicate filter](notes/PredictionAttach.md#a-repost-alone) keeps one copy per original before scoring. Suppose repost 9 survives and original 1 drops out. Phoenix looks up predictions for 1. Home Mixer sends 9 to the ranker, and the [published ranker returns 9](notes/PredictionAttach.md#which-ids-can-come-back). The two lookups use different IDs and both can succeed.
@@ -164,6 +177,20 @@ Only posts that keep their score can block another post. Suppose A uses media ID
 
 Config sync is off under the published startup defaults. The [comparison with Rust](https://github.com/decocereus/x-algorithm-lean/actions/runs/51442870817) checks this scoring step with supplied inputs. It cannot tell us how often X enables the rule or which posts a viewer sees.
 
+### Can a post keep its weighted score and still get a zero?
+
+Yes. In [a test with two posts quoting the same original](notes/ContentReply.md#small-messages), the first post has a weighted score of 3.5 and the second has 3.3. The first comes from outside the viewer’s network. The value model reduces its score to 2.625, so the second post wins the comparison. With duplicate checking active, the ranker returns final scores of 0 and 3.3. Both posts keep their weighted scores and their places in the reply.
+
+This example uses a configured ranker with DPP and negativity demotion off and an idle critic. The [comparison with Rust](https://github.com/decocereus/x-algorithm-lean/actions/runs/51457117351) uses synthetic messages, including some that omit fields Home Mixer would supply. It cannot tell us whether these posts would reach a viewer together.
+
+The [round-trip proof](notes/ContentRoundTrip.md#two-quotes-of-one-post) follows the zero back to Home Mixer. In this example, turning off the client’s duplicate inputs leaves the first post at 2.625, still behind the second at 3.3. The example starts with two cached scores. It leaves open how the request reached that state after the [cache check](notes/RetrievalRoutes.md#when-the-cache-is-used), which requires at least 500 usable posts before filtering.
+
+### Can the ranker still recognize a shared quote when the client turns off duplicate inputs?
+
+Yes. Home Mixer also [sends the quoted post’s ID with debias inputs](notes/ContentRoundTrip.md#what-the-switch-does). If that second route is active, the configured ranker can still spot two quotes of the same post. A shared media ID alone does not travel by that route.
+
+In the 97 synthetic runs that met the theorem’s conditions, 30 included a score cleared by duplicate checking. Six of those had the client’s duplicate-input switch off. These counts describe the test cases. They give no estimate of how often this happens on X.
+
 ### Does a missing score turn into zero?
 
 It depends on where the score is missing. With config sync and DPP off, the [ranker](notes/RankReplyPath.md#the-answer) returns one row per input post, in input order. It copies each supplied score. If a post arrives without a score, its row gets zero. The [ordinary Home Mixer request](notes/RankRequestPath.md#what-a-row-holds) already supplies a local score for each candidate.
@@ -191,6 +218,16 @@ Yes. In [one example](PageProof/Cut.lean), 51 posts each score 1. The decoder pi
 Even [a single tie at the cutoff](notes/PageRerank.md#who-is-selected) can change which posts advance. In the exploration example, post 51 is drawn for place 50. Post 50 has the same score and comes earlier in the input, so it takes that place. Lean and compiled Rust agree on all three 51-post examples.
 
 Among posts competing for the main list, if no scores tie across the cutoff, the same top 50 advance. Both optional rerankers are off at the published defaults. Input order says nothing about who posted first. Five more filters, a limit of 35 posts and the For You mixer still stand between selection and the feed.
+
+### Can post 51 move up if 19 selected posts are removed?
+
+Once the selector has chosen 50 posts, Phoenix returns up to 35 of the survivors. It does not go back to position 51 if later filters leave fewer than 35. This guarantee assumes distinct post IDs and applies to a single request.
+
+In the [original example](notes/LateSelection.md#two-tests-of-the-late-stage-only), posts 50 and 51 tie. Post 50 comes first in the input and gets the last place. The filters remove 19 posts. The Lean proof and the separate Rust test both give 31 posts, with post 51 still out. Two candidates repost the same original, so an earlier filter would remove one before scoring in For You.
+
+The [second example](notes/LateSelection.md#nothing-fills-an-empty-place) uses 51 distinct originals with different scores. Both early duplicate filters keep all 51. The selector takes the top 50, and supplied visibility decisions remove 19. Lean and compiled Rust both return 31 posts, leaving post 51 out. The example starts at selection and tests the two earlier duplicate filters separately. It cannot tell us which posts reach a live feed.
+
+What happens if we change only the selection cutoff? With 51 places, the same 19 posts drop out, leaving 32. Post 51 now gets through. The [Lean proof](https://github.com/decocereus/x-algorithm-lean/actions/runs/51450333632/job/158989886516) and the [corrected Rust comparison](https://github.com/decocereus/x-algorithm-lean/actions/runs/51458009505) agree. The published selector uses 50 places.
 
 ### Can two scores tie after ranking?
 
