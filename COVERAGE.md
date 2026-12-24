@@ -71,6 +71,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | Which posts lose their score when content overlaps | [RankContentDedup](RankContentDedup.lean), [ContentProof/](ContentProof) | Tested against compiled Rust on 362 synthetic requests. Covers the scores immediately after this step. | [Duplicate-content examples and limits](notes/RankContentDedup.md) |
 | What the ranker returns after checking for duplicates | [ContentReply](ContentReply.lean), [ContentReplyProof/](ContentReplyProof) | Lean and Rust agreed on the IDs, scores and heads in all 196 synthetic messages. The main theorem applies to 160 of them. | [Returned scores and assumptions](notes/ContentReply.md) |
 | How duplicate scores reach Home Mixer | [ContentRoundTrip](ContentRoundTrip.lean), [ContentRoundTripProof/](ContentRoundTripProof) | [Lean verified the round trip](https://github.com/decocereus/x-algorithm-lean/actions/runs/51468401863/job/159051083249) under the stated assumptions. All 173 synthetic comparisons matched. The [final-score check](https://github.com/decocereus/x-algorithm-lean/actions/runs/51474469098) passed in all 97 qualifying runs. | [Quote IDs, media and final scores](notes/ContentRoundTrip.md) |
+| Two quotes scored from fresh predictions | [FreshQuotes](FreshQuotes.lean), [FreshQuotesProof/](FreshQuotesProof) | [Lean and Rust matched bit for bit](https://github.com/decocereus/x-algorithm-lean/actions/runs/51479239392) across four client settings with a configured ranker. Retrieval, filtering and scoring are separate examples. | [Fresh scores and assumptions](notes/FreshQuotes.md) |
 | Page decode, exploration and ties at selection | [PageRerank](PageRerank.lean), [PageProof/](PageProof) | Parsed scorer order, enable checks, scoring and selection. Decoder slots and random draws are inputs. | [Page reranking](notes/PageRerank.md) |
 | Which of the five Phoenix scorers run and how their results reach the top-50 selector | [FiveScorers](FiveScorers.lean), [FiveProof/](FiveProof) | Parsed scoring loop, enable checks and selector with supplied predictions, ranking replies and switches. The selection guarantee excludes NaN scores. | [Scoring through selection](notes/FiveScorers.md) |
 | From the first 50 places to the 35-post limit | [LateSelection](LateSelection.lean), [LateSelectionProof/](LateSelectionProof) | Lean and compiled Rust matched on 131 requests using the published code. Checks on 25 deliberate edits also passed. | [Late filters and unfilled places](notes/LateSelection.md) |
@@ -188,6 +189,14 @@ The [round-trip proof](notes/ContentRoundTrip.md#two-quotes-of-one-post) follows
 Yes. Home Mixer also [sends the quoted post’s ID with debias inputs](notes/ContentRoundTrip.md#what-the-switch-does). If that second route is active, the configured ranker can still spot two quotes of the same post. A shared media ID alone does not travel by that route.
 
 In the 97 synthetic runs that met the theorem’s conditions, 30 included a score cleared by duplicate checking. Six of those had the client’s duplicate-input switch off. These counts describe the test cases. They give no estimate of how often this happens on X.
+
+### Can the post with a higher predicted chance of a like still score lower?
+
+Yes. In [a fresh request with two quotes](notes/FreshQuotes.md#the-result), the model predicts a 45% chance of a like for a post from a followed account and 50% for a post from an account the viewer does not follow. The second post starts ahead, 0.355 to 0.3196. Applying the out-of-network multiplier of 0.75 takes it down to 0.26625.
+
+Both posts quote the same original. When Home Mixer sends the quoted ID, duplicate checking clears the second post’s score to zero. With both ways of sending the ID turned off, its score stays at 0.26625. **The second post ranks lower either way.** The network multiplier changed their relative scores before duplicate checking ran.
+
+This example uses synthetic predictions and a ranker configuration that requires enabling config sync. The published startup default leaves it off. The example ends at scoring, so it cannot establish which post a viewer would see.
 
 ### Does a missing score turn into zero?
 
