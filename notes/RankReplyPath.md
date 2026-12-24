@@ -42,7 +42,7 @@ This is the server half of a gap in [LocalValue](LocalValue.md), which assumed t
 Three things have to be kept apart.
 
 - **Proved.** The closure in the text compares with `partial_cmp` and takes `Equal` for a NaN. With the usual meaning of these two, that is no order if there is a NaN (`log_sort_nan`).
-- **Seen in the test harness.** Rust documents that `sort_by` may panic if the comparison is no order. The check makes up requests with NaN scores. On 2 of its 253 cases the sort panicked, with the rustc used here. The evaluator is given that result and does not predict it.
+- **Seen in the test harness.** Rust documents that `sort_by` may panic if the comparison is no order. The check makes up requests with NaN scores. On 2 of the 285 cases the sort panicked, with the rustc used here. The evaluator is given that result and does not predict it.
 - **Not known.** Whether a NaN score can reach this sort on the real service. Nothing here shows that it does, and no reply is known to have been lost.
 
 ## The method around `rank`
@@ -99,8 +99,8 @@ It reuses `ScoringInputs`, `LocalValue` and `RankerOutcome` without changing the
 
 1. The eleven texts equal upstream byte for byte. The excerpt is the end of `rank_with_memo`, and no `return` or `?` comes before it. DPP and config sync are off by default. The 20 parameters that the texts read are declared.
 2. The modules compile without warnings, use only standard axioms, and pass the kernel a second time in `leanchecker`.
-3. 253 cases run in compiled Rust and in the evaluator, and agree bit for bit in six results: the parameters, the DPP switch, `ranked_candidates` alone, `rank`, the method, and the closing expression of the DPP model. 149 have a value model, 59 have heads, 104 are copies, 25 are internal errors, 28 are refused, and in 2 the log sort panics on made-up NaN scores.
-4. 21 edits to the Rust each change between 2 and 237 cases, and Lean follows each. They cover every text but `author_rules`, which only returns a field.
+3. The [expanded ranking comparison](https://github.com/decocereus/x-algorithm-lean/actions/runs/51504590255) checked 285 requests. The six results matched bit for bit for parameters, the DPP switch, `ranked_candidates` alone, `rank`, the service method and the closing expression of the DPP model. The run recorded 176 cases with a value model, 67 with heads, 109 copies, 25 internal errors and 33 refusals. Sorting the log panicked twice on synthetic NaN scores.
+4. Each of 22 edits changed between 2 and 269 cases. Lean matched the sampled Rust outputs in 1,604 comparisons of edited versions. The [order tests](RankOrder.md#the-check) swap duplicate removal and the critic on each ranking path.
 
 **Recorded, and so not compared:** what debias prepares, what the three later stages do after their switches, and the log sort if a score is NaN. These come from compiled Rust and are given to the evaluator. A stage must be asked for exactly the recorded scores. Without a NaN the check sorts the rows itself and must get the order of compiled Rust. For the panics of the log sort the two sides agree because one is told by the other.
 

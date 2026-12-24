@@ -1,0 +1,75 @@
+[
+ {
+  "id": "rank-order",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankOrder.rank_order"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "dpp_enabled",
+    "served_pre_dpp_scores",
+    "ranked_candidates"
+   ]
+  },
+  "says": "On both paths the parsed rank hands the scores from the value model to negativity demotion, then content dedup, then the critic. DPP gets them after the critic, and only on the path with DPP, which is taken exactly if the server has DPP and dpp_enabled allows it. Without DPP a missing score becomes 0.0 at the end. If the value model gives no output, the scores that were sent go in instead. A step that panics ends the sequence. Without DPP rank then has no answer. With DPP it returns an Err, as it does if the runtime drops the blocking task.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. This is the order of the calls in rank, seen in the scores that each hands to the next. The bodies of demotion, content dedup, the critic and DPP are arbitrary functions of the scores, and the output of the value model is arbitrary, so nothing is said about what they compute or in which order they work inside. A stage may be switched off and then does nothing: see rank-order-switches. The settings of DPP, the history and the semantic codes are read before the value model runs. They are total functions here, so a panic in them is not covered. spawn_blocking is a hand-written model of tokio in a build that unwinds. On the path with DPP, Fits asks that overrides are 32-bit numbers and that 0.0 <= 1.0. That the value model answers or panics is a hypothesis. ranker-1 is not discharged: its sentence names DPP on both paths, and which reading is meant is not decided."
+ },
+ {
+  "id": "rank-order-switches",
+  "level": "differential",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankOrder.rank_order"
+  ],
+  "sources": {
+   "vm-ranker/scoring/negativity_demotion.rs": [
+    "apply",
+    "from_params"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ],
+   "vm-ranker/scoring/critic.rs": [
+    "apply"
+   ]
+  },
+  "says": "A stage between the value model and the end leaves the scores as they are unless its switches are on. Demotion and content dedup need parameters and their own switch. The critic needs parameters, a weight that is finite and not zero, a pool size that is not zero, and a list that is not empty.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. Of content dedup and the critic only the first statements are run, up to the end of these switches. The rest is an arbitrary function here, and it can still return early and change nothing. The comparison with rustc is that of RankReplyPath.lean, whose functions these are."
+ },
+ {
+  "id": "rank-order-dpp-path",
+  "level": "source",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankOrder.dpp_not_called",
+   "RankOrder.dpp_called"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank"
+   ]
+  },
+  "says": "On the path without DPP the answer of the parsed rank is the same whatever function stands for DPP, also for one that panics on every input. On the path with DPP such a function leaves no rows. So DPP is part of one path only.",
+  "gaps": "The Rust meaning in ReplyPathProof/Semantics.lean is written by hand and compared with rustc on samples. It is not proved against Rust. The links between functions are by name. The conditions are those of rank-order. That DPP is not called is read from the answer: the evaluator has no list of calls. What DPP computes is not said."
+ },
+ {
+  "id": "rank-order-examples",
+  "level": "model",
+  "check": "checks/RankReplyPath.py",
+  "theorems": [
+   "RankOrder.not_on_both",
+   "RankOrder.order_matters",
+   "RankOrder.conditions_met"
+  ],
+  "sources": {
+   "vm-ranker/scoring/mod.rs": [
+    "rank"
+   ]
+  },
+  "says": "That DPP runs on every call of rank is false: with a DPP that panics on every input, a request to a server without DPP gets its rows, and so does a topic request to a server with DPP at the published topic switch. If content dedup and the critic change places in the text of rank, on either path, one request with three posts gets other scores, and another of two repeated posts keeps its score. Each edit leaves the other path alone. The conditions of rank-order hold for this request on both paths, with content dedup and the critic on.",
+  "gaps": "The answers of the value model, content dedup, the critic and DPP are made up, in exact fractions. The two edited texts are made in Lean from the published one. checks/RankReplyPath.py tests the swap on each path. The first passing Linux run supplied the second swap and 32 additional requests in the workflow. See notes/RankOrder.md. DPP was a stand-in there. How often the order matters for real requests is not said."
+ }
+]
