@@ -84,6 +84,8 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | From hydrated posts to the Phoenix response in one request | [PhoenixSelection](PhoenixSelection.lean), [PhoenixSelectionProof/](PhoenixSelectionProof) | [Lean verified the connection](https://github.com/decocereus/x-algorithm-lean/actions/runs/51482257809/job/159097470782) through the enabled filters, scorers, selection and final cut. The first two examples start with supplied scores. | [One request and its assumptions](notes/PhoenixSelection.md) |
 | How a request changes when two scorers run | [ActivePhoenix](ActivePhoenix.lean), [ActivePhoenixProof/](ActivePhoenixProof) | Lean verified an example with PhoenixScorer and VMRanker enabled. [Six cases and six deliberate edits passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51482257809/job/159097470349) using three Rust programs joined by Python. | [The six cases and their limits](notes/ActivePhoenix.md) |
 | How selected posts reach the For You response | [PhoenixToFeed](PhoenixToFeed.lean), [PhoenixToFeedProof/](PhoenixToFeedProof) | [Seven conditional theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51504589305) about ordinary post IDs and counts. Agreement between the models remains unproved for a nonempty request using the published components. | [Assumptions and limits](notes/PhoenixToFeed.md#what-is-assumed) |
+| Which post IDs reach the For You feed? | [FullPostFeed](FullPostFeed.lean), [FullPostFeedProof/](FullPostFeedProof) | [Nine model theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51509122135). The examples use a fixed query and pass post IDs to the server without scores. | [Full-post example and limits](notes/FullPostFeed.md) |
+| Can changing only the viewer ID change the feed? | [ViewerToFeed](ViewerToFeed.lean), [ViewerToFeedProof/](ViewerToFeedProof) | Ten model theorems cover a simulated lookup of muted authors in four requests with the same candidates. | [Viewer lookup and examples](notes/ViewerToFeed.md) |
 | Which post can receive a cold-start lift and what the recorded rank means | [ColdStartSelection](ColdStartSelection.lean), [ColdProof/](ColdProof) | Parsed, tested against Rust with supplied clock readings and random samples | [Eligibility, ties and limits](notes/ColdStartSelection.md) |
 | What the cold-start rank records | [ColdStartClosure](ColdStartClosure.lean), [ColdStartClosureProof/](ColdStartClosureProof) | [Seven theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51507695482), including the distinction between the recorded target and finishing position. | [Clock, rank and assumptions](notes/ColdStartClosure.md) |
 | Visibility | [Visibility](Visibility.lean), [VisibilityFlow](VisibilityFlow.lean) | Model, tested | [Rules](notes/Visibility.md), [flow](notes/VisibilityFlow.md) |
@@ -298,6 +300,16 @@ The [combined proof](notes/ForYouPath.md) follows the four For You request handl
 The initial proof takes the behavior of 143 component entries as inputs. When components share data during a request, [the second theorem](notes/ForYouPath.md#components-that-share-state) establishes which stages ran, in what order and with which inputs. It leaves open whether a later component reads exactly what an earlier component wrote.
 
 The [outer pipeline proof](notes/OuterComposition.md#where-each-post-is-from) connects the seven other sources, three filters and selector to the same request. Under its assumptions, every ordinary post in the response traces back to the Phoenix run that supplied that request. The response contains at most 35 ordinary posts. For each ID, the outer pipeline returns at most as many copies as Phoenix selected. This count excludes other item types, including ads, notification items and carousels. The proof leaves most of Phoenix's ranking behavior as an input.
+
+### Can the same seven posts give two viewers different feeds?
+
+Yes. In a [simulated For You request](notes/ViewerToFeed.md#the-result), the only change to the request is the viewer ID. The scores are fixed. The server uses that ID to look up muted authors.
+
+- One viewer muted the author of post 6. Posts 1 and 2 survive.
+- Another viewer muted the author of posts 1 and 2. Only post 6 survives.
+- A viewer with no mutes gets posts 6, 1 and 2. A failed lookup gives the same list in this example. It tells us nothing about whom that viewer muted.
+
+Lean checked these examples with a supplied lookup table and all scorers off. The check follows ordinary post IDs. It does not establish what appeared on anyone’s screen or how often lookups fail.
 
 ### Whose follower count matters for reply context?
 

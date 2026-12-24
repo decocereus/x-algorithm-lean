@@ -1,0 +1,71 @@
+[
+ {
+  "id": "viewer-to-phoenix-query",
+  "level": "model",
+  "check": "checks/ViewerToFeed.py",
+  "theorems": [
+   "ViewerToFeed.viewer_reaches_phoenix",
+   "ViewerToFeed.published_updates_keep",
+   "ViewerToFeed.lookup_text",
+   "ViewerToFeed.lookup_in_run",
+   "ViewerToFeed.conditions_hold"
+  ],
+  "sources": {
+   "home-mixer/server.rs": [
+    "build"
+   ],
+   "home-mixer/models/query.rs": [
+    "new"
+   ],
+   "home-mixer/scored_posts_server.rs": [
+    "run_pipeline"
+   ],
+   "home-mixer/sources/scored_posts_source.rs": [
+    "source"
+   ],
+   "home-mixer/query_hydrators/muted_user_ids_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ]
+  },
+  "says": "If one of the four For You methods comes back, it refused the request, or it shows a feed that has no ordinary post or whose ordinary posts are from one finished run of Phoenix on full posts, and the query that For You handed to Phoenix for it has the viewer_id of the message as its user_id and muted_user_ids that are still empty. This holds for any Phoenix, if the update methods of For You's query hydrators leave these two fields alone, and X's published update texts do. The texts of MutedUserIdsQueryHydrator ask the social graph for the user_id of their query and write its answer to muted_user_ids. A made-up server meets every premise.",
+  "gaps": "Run 51509122135 compiled, audited and replayed the module ViewerToFeed and its imports on Linux, at snapshot ea89b9c1, as part of 425 modules. It was not a run of the whole repository and did not read upstream in the kernel job. Discharges nothing. Agents have read the statements, and no person has. Links, Sound, FromTexts and Keeps are premises. The step from the query of the server to that of the run on full posts is no text of X, where both have one type. The query of which this speaks is the one that For You hands to Phoenix, and for any Phoenix nothing is said about what the run gets. Only ordinary posts are covered. Nothing is said about requests that panic or never end. QueryHydrator::run around the two texts is not run. The Rust meaning is written by hand. No request is compared with compiled Rust by this check."
+ },
+ {
+  "id": "viewers-in-for-you-requests",
+  "level": "model",
+  "check": "checks/ViewerToFeed.py",
+  "theorems": [
+   "ViewerToFeed.viewers_differ",
+   "ViewerToFeed.mutes_behind_feeds",
+   "ViewerToFeed.fixed_query",
+   "ViewerToFeed.nobody_asks",
+   "ViewerToFeed.other_answer"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages"
+   ],
+   "home-mixer/server.rs": [
+    "build"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients",
+    "result_size"
+   ],
+   "home-mixer/candidate_pipeline/for_you_candidate_pipeline.rs": [
+    "build",
+    "result_size"
+   ],
+   "home-mixer/query_hydrators/muted_user_ids_query_hydrator.rs": [
+    "hydrate",
+    "update"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Four made-up messages to get_for_you_feed that differ in viewer_id only, on one server with one list of seven posts and one table of mutes. The viewer who muted the author of post 6 gets the ordinary posts 1 and 2, the one who muted the author of all others gets 6, and the one who muted nobody and the one whose lookup fails get 6, 1 and 2. Each feed is from one finished run on a query for that viewer, whose hydrator looked up these mutes and whose parsed AuthorSocialgraphFilter ran on the posts of the run. If the query is fixed the viewer does not matter, if nobody asks the table nothing is removed for a mute, and another answer gives the same message another feed.",
+  "gaps": "Run 51509122135 compiled, audited and replayed the module ViewerToFeed and its imports on Linux, at snapshot ea89b9c1, as part of 425 modules. It was not a run of the whole repository and did not read upstream in the kernel job. Discharges nothing. Agents have read the statements, and no person has. The posts, the table and all other services are written down. Only user_id and muted_user_ids are carried into the query of the run, and the rest of that query is the same for all viewers. All scorers are off and no score is carried to the server: its candidate has the id, the author, the reposted id and a fixed brand safety verdict. FollowingRepliedUsersHydrator, which also reads muted_user_ids, is off, so only the effect of a mute through AuthorSocialgraphFilter is followed. An empty list in the response does not tell a viewer who muted nobody from a failed lookup or a hydrator that is off. Nobody is blocked. 18 early filters have answers that are written down, and so has the condition of AuthorSocialgraphFilter. The conditions of PhoenixSelection are not proved for these components. A lookup that panics or never ends is not covered. Nothing is said about how often a request is like this. The Rust meaning is written by hand. No request is compared with compiled Rust by this check."
+ }
+]
