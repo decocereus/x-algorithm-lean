@@ -1,0 +1,130 @@
+[
+ {
+  "id": "quote-pipeline-chain",
+  "level": "differential",
+  "check": "checks/QuotePipeline.py",
+  "theorems": [
+   "QuotePipeline.two_quotes",
+   "QuotePipeline.without_config",
+   "QuotePipeline.one_too_many",
+   "QuotePipeline.ranker_input",
+   "QuotePipeline.the_posts",
+   "QuotePipeline.one_encoding",
+   "QuotePipeline.sizes"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "home-mixer/scorers/vm_ranker_debias_payload.rs": [
+    "candidate_payload"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "compute"
+   ],
+   "candidate-pipeline/selector.rs": [
+    "run",
+    "sort"
+   ],
+   "home-mixer/selectors/top_k_score_selector.rs": [
+    "select",
+    "score"
+   ]
+  },
+  "says": "One definition carries two fresh posts that quote the same third post from the ids that the parsed runner retrieves, through twelve parsed filters, the parsed VMRanker with the parsed ranker service, and the parsed selector. Each step gets the value that the one before it returned. It is stated for a quote that was found or not, and for all values of VMRankerSendContentDedupInputs and VMRankerSendDebiasInputs. With a config at the server, a found quote and one of the two switches on, the second post ends with the score 0 and is still selected, after the first. Otherwise it has 0.26625 and is second as well. At a server without a config, the default of args.rs, the scores are 0.355 and 0.3196 and the second post is first. With 49 other posts of score 0.1 beside the two, for 50 places, the post with 0 is the one that is left out, and with its own score it is selected. The decimals are the exact numbers, and the theorem has them on f64 with bounds.",
+  "gaps": "The chain is written by hand. Retrieval has its own model of the request, and both requests are set to fresh by hand. No request with cached posts goes through the chain. It is no run of the parsed execute_stages, and it leaves out the functions enable, two filters that are always on, PhoenixScorer, the other scorers and everything after the selector. The posts, ages, hydrated fields, predictions, the history of the viewer, what the sources return and the answers of all other services are made up. The 49 other posts are given with their scores and did not go through the filters or the scorer. The server has no DPP and no debias models. The clock and the time in an id are made up. The Rust meaning is written by hand and compared with rustc on samples, not proved against Rust. The check runs four compiled programs, for the filters, the home mixer's scorer, the ranker and the selector, and carries ids, scores and the ranker's request and answer between them. No compiled program retrieves the posts. What X deploys is not published, and nothing is said about reach, a feed or how often this happens. Run 51505392644 passed on commit adb1381a31ed534032890e2cef106336105a2661: 282 modules compiled without warnings, and passed the axiom audit and the kernel replay, and Lean and rustc agreed bit for bit in 16 settings of this one example. The viewer and the time at the compiled scorer are not those of the theorem. No person has reviewed it."
+ },
+ {
+  "id": "quote-pipeline-filters",
+  "level": "differential",
+  "check": "checks/QuotePipeline.py",
+  "theorems": [
+   "QuotePipeline.the_filters",
+   "QuotePipeline.filters_kept",
+   "QuotePipeline.quotes_or_reposts",
+   "QuotePipeline.already_served",
+   "QuotePipeline.blocked_author",
+   "QuotePipeline.other_removals"
+  ],
+  "sources": {
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "filter",
+    "deduplicate"
+   ],
+   "home-mixer/filters/core_data_hydration_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/age_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/self_tweet_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/oon_nsfw_simclusters_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/ineligible_subscription_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/previously_seen_posts_backup_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/previously_served_posts_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/author_socialgraph_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/fair_share_ranking_filter.rs": [
+    "filter",
+    "selection_mask",
+    "fair_share_counts"
+   ],
+   "home-mixer/util/candidates_util.rs": [
+    "related_post_ids_iter"
+   ]
+  },
+  "says": "At the published defaults the constructor has thirteen filters that are always on and three that depend on the request. Eleven of the thirteen and FairShareRankingFilter run from their parsed texts, in its order. The two quotes pass all of them with no field changed. Of two reposts of one post the second is removed, by RetweetDeduplicationFilter. If the viewer was served or saw the third post, both reposts are removed and both quotes stay. If the viewer blocks the author of the quoted post both quotes are removed, and muting that author removes none. A second copy, a post of 49 hours, one of the viewer and one without an author are removed.",
+  "gaps": "PreviouslySeenPostsFilter and ViewerMutedKeywordFilter are always on and not run in Lean. VideoFilter, TopicIdsFilter and the functions enable are not run in Lean either. The results are runs on these posts and this query, not statements about all posts. The clock of AgeFilter and the time in an id are made up, and the compiled stand-in gives other ages, so the input of 49 hours is not compared. The Bloom filter of the comparison is a stand-in. Run 51505392644 passed on commit adb1381a31ed534032890e2cef106336105a2661: 282 modules compiled without warnings, and passed the axiom audit and the kernel replay, and the compiled filters ended as written by hand on 25 of the 26 inputs and with 3 edits. The theorems are compared with those results by hand-written values and not by a run of Lean beside rustc, except for the two posts of the chain. No person has reviewed it."
+ },
+ {
+  "id": "quote-pipeline-handoff",
+  "level": "model",
+  "check": "checks/QuotePipeline.py",
+  "theorems": [
+   "QuotePipeline.handed_over"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "fetch_candidates"
+   ],
+   "home-mixer/candidate_hydrators/quote_hydrator.rs": [
+    "QuoteHydrator"
+   ]
+  },
+  "says": "The candidates of the chain are the ids that the parsed execute_stages of RetrievalRoutes.lean retrieves with an empty cache, in its order, each with the fields of its post.",
+  "gaps": "That model has ids and no fields of posts. The fields are attached by id in a definition that is written by hand. It stands for the sources and all hydrators, none of which runs on these values. What the sources return is made up. QuoteHydrator is named because it is what would write the quoted id, and it does not run: whether its lookup succeeded is a parameter. checks/RetrievalRoutes.py is about the texts of the runner. Run 51505392644 passed on commit adb1381a31ed534032890e2cef106336105a2661: 282 modules compiled without warnings, and passed the axiom audit and the kernel replay. No compiled program retrieves the posts, so nothing in this claim is compared with rustc. No person has reviewed it."
+ }
+]

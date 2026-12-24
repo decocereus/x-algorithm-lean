@@ -75,6 +75,9 @@ EDITS = [
     ("dppClosing", "&c.tweet_id", "&c.author_id"),
     ("handler", "Status::internal(e)", "Status::resource_exhausted(e)"),
     ("handler", "let mut top: Vec<&RankedCandidate> = result.iter().collect();", "let mut top = result;", "RankResponse { candidates: result }", "RankResponse { candidates: top }"),
+    # The same exchange as above, on the path with DPP.
+    ("rank", "            content_dedup::apply(&req, params.as_ref(), &mut served_pre_dpp);\n            critic::apply(&req, params.as_ref(), &mut served_pre_dpp);\n            let mut memo",
+     "            critic::apply(&req, params.as_ref(), &mut served_pre_dpp);\n            content_dedup::apply(&req, params.as_ref(), &mut served_pre_dpp);\n            let mut memo"),
 ]
 # One accessor, `&self.author_rules`, has no other field to return.
 UNEDITED = {"authorRules"}
@@ -658,7 +661,10 @@ class Gen(I.Gen):
         out += [self.case(14, True, True, fails=0.0, force={"DppEnabled": True, "TopicDppEnabled": True, "DppWindow": 3, "DppWindowSidLambda": w}) for w in (-1.0, 0.0, 0.0, 0.3, 7.0) for _ in range(3)]
         out += [self.case(9, True, False, force=f) for f in ({"NegativityDemotionEnabled": True, "NegativityDemotionRepostLikeRatio": 0.001, "NegativityDemotionMinLikes": 1},
                 {"CriticWeight": 0.5, "CriticPoolTopK": 10, "ContentDedupEnabled": False}, {"CriticWeight": 0.5, "CriticPoolTopK": 10, "ContentDedupEnabled": True}) for _ in range(6)]
-        return out + [self.nan_case(n) for n in (3, 30, 60, 60, 90, 90)]
+        out += [self.nan_case(n) for n in (3, 30, 60, 60, 90, 90)]
+        # The stand-in for DPP returns 11 settings before the scores, so only a longer list shows one. Enable both stages and disable injected task drops and DPP panics.
+        both = {"DppEnabled": True, "TopicDppEnabled": True, "ContentDedupEnabled": True, "CriticWeight": 0.5, "CriticPoolTopK": 10}
+        return out + [self.case(n, True, True, fails=0.0, force=both) for n in (14, 32) for _ in range(16)]
 
 
 def main():
@@ -736,7 +742,8 @@ def main():
             again.result()
             compared = sum(pool.map(evaluated, [range(k, len(results), 2) for k in (1, 2)]))
         changed = [sum(a[0] != b[0] for a, b in zip(results[0], r)) for r in results[1:]]
-        print(f"edits: rustc and the evaluator agree on all {len(edits)}, on {compared} runs. Each changes between {min(changed)} and {max(changed)} of {len(cases)} cases", flush=True)
+        print(f"edits: rustc and the evaluator agree on all {len(edits)}, on {compared} runs. Each changes between {min(changed)} and {max(changed)} of {len(cases)} cases: {changed}", flush=True)
+        print(f"dedup and critic swapped: {changed[5]} changed without DPP, {changed[-1]} changed with DPP", flush=True)
     print(f"done in {time.time() - start:.0f}s")
 
 
