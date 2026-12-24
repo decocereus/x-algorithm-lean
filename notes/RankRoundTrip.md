@@ -15,7 +15,7 @@ The check needs Lean 4.37.1, `rustc` and the Python standard library. The proofs
 
 An [earlier run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51436087499) (`87cf8a7`) failed, because `RoundTripProof/Witness.lean` did not compile. The repair added three lemmas and changed no statement.
 
-Not done: a run on ARM64, and a full `VerifyAll.py` with the source on GitHub. Reviewed by agents, and by no person.
+The [integrated Linux run](https://github.com/decocereus/x-algorithm-lean/actions/runs/51449753784) for commit `0332a925` also passed with the pinned X source. This part has only run on x86-64. Agents reviewed the work. No person has reviewed it.
 
 **What is proved and what is tested.** The 15 theorems of `RankRoundTrip.lean` are about the parsed texts under a hand-written meaning of Rust. 7 of them only say how given small runs end. That this meaning is the one of rustc is only tested, on the runs of the check. So the claims are at `differential` and `model`, and none is at `source`. This is no proof about compiled Rust.
 
@@ -96,7 +96,7 @@ For the server with a config (`Valued`, `Steady`), also:
 - **The bytes.** `carried` hands the message over as it is. The schema is not in the release. A field that encoding or decoding loses would not be seen here.
 - **The evaluators.** Three of them are written by hand. Functions are linked by name.
 - **The network.** Timeouts, size limits and compression are not modeled. If the xDS route fails and the DNS route is tried, both get the same request (`second_route` is such a run). Which instance answers is left open.
-- **The rest of the ranker.** DPP, debias, and the bodies of the three later stages are not parsed.
+- **The rest of the ranker.** This proof leaves DPP, debias and the bodies of the three later stages as inputs. [RankContentDedup](RankContentDedup.md) parses the duplicate check separately.
 - **After the stage.** What the pipeline does with the scores later is not part of this.
 
 ## The check
