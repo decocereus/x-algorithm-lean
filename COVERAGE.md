@@ -258,6 +258,8 @@ Change only the reply’s score to 0.125 and the repost comes first, followed by
 
 The [test supplies the predictions, ranker replies and visibility decision](notes/ActivePhoenix.md#what-is-given-and-what-is-computed). It also uses a simplified local score, disables cold start and deliberately omits the parent’s ranker row to exercise fallback. The published ranker normally returns a row for every post it receives. The result concerns the Phoenix response, before the outer For You pipeline mixes in other items.
 
+**Scope of this example.** The [test gives two video filters different settings](notes/ActivePhoenix.md#the-request), even though they read the same switch in the published code. This example alone cannot establish what happens in a live feed.
+
 ### Can post 51 move up if 19 selected posts are removed?
 
 Once the selector has chosen 50 posts, Phoenix returns up to 35 of the survivors. It does not go back to position 51 if later filters leave fewer than 35. This guarantee assumes distinct post IDs and applies to a single request.

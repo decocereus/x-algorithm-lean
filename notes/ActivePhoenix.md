@@ -22,6 +22,8 @@ In [the run before](https://github.com/decocereus/x-algorithm-lean/actions/runs/
 
 ## The request
 
+**This example uses a combination of switches that a single published query cannot supply.** The [early video filter](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/filters/video_filter.rs#L7-L10) and the [later ancestor video filter](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/home-mixer/filters/ancestor_video_filter.rs#L7-L10) both read `query.exclude_videos`. The [example](../ActivePhoenixProof/Cases.lean#L98-L104) forces the early filter on and [leaves the later filter off](../ActivePhoenixProof/Asked.lean#L15-L19). It demonstrates how the scoring and conversation rules interact under those inputs. Whether a real request can produce the same outcome is a separate question.
+
 Seven posts arrive, and none has a score. `PhoenixScorer` and `VMRanker` are on, because their parsed `enable` says yes to this query (`scorers_are_on`).
 
 | Post | What it is | Phoenix predicts | Row of the ranker | What happens |
