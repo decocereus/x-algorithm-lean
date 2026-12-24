@@ -1,0 +1,148 @@
+[
+ {
+  "id": "carousel-select-videos",
+  "level": "differential",
+  "check": "checks/CarouselSelection.py",
+  "theorems": [
+   "CarouselSelection.select_videos",
+   "CarouselSelection.take_distinct",
+   "CarouselSelection.cosine_similarity",
+   "CarouselSelection.binary64"
+  ],
+  "sources": {
+   "home-mixer/util/video_carousel.rs": [
+    "select_videos",
+    "take_distinct",
+    "cosine_similarity",
+    "is_vertical",
+    "is_carousel_video",
+    "rank",
+    "video_open_score",
+    "md5_hashes",
+    "MAX_VERTICAL_ASPECT_RATIO"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_original_author_id",
+    "semantic_id_prefix"
+   ],
+   "home-mixer/params/config.rs": [
+    "VIDEO_CAROUSEL_MAX_VIDEOS",
+    "VIDEO_CAROUSEL_MIN_VIDEOS"
+   ]
+  },
+  "says": "The parsed select_videos returns choose, for every pool, every feed above and all three switches: the posts that may be shown, sorted by rank, from the best down each one that does not clash with the feed above or a video kept before, five at most, and none if fewer than three are kept. The parsed take_distinct keeps the same for any list, sorted or not. The parsed cosine_similarity is the quotient of the dot product and the two roots over the pairs, or 0 if a squared norm is 0. No list of picks is assumed.",
+  "gaps": "Draft: the theorems named here have not been compiled. In Actions run 51490970104, on commit 68327ce2abbe15b92b762fa1aa2b9adb88a49c3a, 207 of the 209 modules compiled and passed the audit and the replay, with Syntax, Source, Model, Context, Steps, Leaves, Take, Select, Facts and Wired, where the general proofs are. Examples was refused for the layout of one definition, greedy, and for the theorem that uses it, so CarouselSelection, which has every theorem named here, was not compiled. The repair made since has not been compiled. In that run checks/CarouselSelection.py passed: on 1,561 pools compiled Rust, a rule written in Python and Lean on the parsed text pick the same, each of the 28 edits changes what Rust picks, Lean follows it, and the theorem about the text fails, and Rust gives what the theorems state for 22 calls and two filter runs. No person has reviewed the statements. The Rust meaning in Bridge, SelectorProof, TopKProof, LateSelectionProof and CarouselSelectionProof/Context.lean is written by hand, compared with rustc on samples and not proved against Rust. That includes HashSet of slices, extend, flat_map and f64::from of an f32. Which function a call goes to is linked by hand. CarouselScoring::score is a parameter that gives one number for each post without a side effect. f64::sqrt is a parameter. sort_by is assumed to keep its contract, and total_cmp to be a total preorder, which is proved for binary64. An f32 is taken as the f64 of the same value. The posts must have the fields with the declared types. In the comparison Lean takes the bits of the carousel scores from compiled Rust, because Rust leaves the sign of a NaN open."
+ },
+ {
+  "id": "carousel-result",
+  "level": "differential",
+  "check": "checks/CarouselSelection.py",
+  "theorems": [
+   "CarouselSelection.eligible",
+   "CarouselSelection.sorted",
+   "CarouselSelection.count",
+   "CarouselSelection.below_minimum",
+   "CarouselSelection.apart",
+   "CarouselSelection.not_above",
+   "CarouselSelection.left_out_for_a_reason",
+   "CarouselSelection.author_rule",
+   "CarouselSelection.prefix_rule",
+   "CarouselSelection.embedding_rule"
+  ],
+  "sources": {
+   "home-mixer/util/video_carousel.rs": [
+    "select_videos",
+    "take_distinct",
+    "cosine_similarity",
+    "is_vertical",
+    "is_carousel_video",
+    "rank",
+    "video_open_score",
+    "md5_hashes",
+    "MAX_VERTICAL_ASPECT_RATIO"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_original_author_id",
+    "semantic_id_prefix"
+   ],
+   "home-mixer/params/config.rs": [
+    "VIDEO_CAROUSEL_MAX_VIDEOS",
+    "VIDEO_CAROUSEL_MIN_VIDEOS"
+   ]
+  },
+  "says": "What choose guarantees. A video of the result is a post of the pool with a video, one media at most, no reply, a video-open prediction and an aspect ratio below 1. The result is sorted by carousel score and then prediction, and has no video or three to five. No two videos share a media id or a hash. By the switches they have different original authors, no common prefix of the semantic ids, and a similarity below the threshold if both are compared. None has the media id or a hash of a post in the feed above. For a video that may be shown and is not kept, five are kept, or it clashes with the feed above and a first part of those kept. A post that quotes another is outside the embedding rule. A post with fewer codes than levels is outside the prefix rule.",
+  "gaps": "Draft: the theorems named here have not been compiled. In Actions run 51490970104, on commit 68327ce2abbe15b92b762fa1aa2b9adb88a49c3a, 207 of the 209 modules compiled and passed the audit and the replay, with Syntax, Source, Model, Context, Steps, Leaves, Take, Select, Facts and Wired, where the general proofs are. Examples was refused for the layout of one definition, greedy, and for the theorem that uses it, so CarouselSelection, which has every theorem named here, was not compiled. The repair made since has not been compiled. In that run checks/CarouselSelection.py passed: on 1,561 pools compiled Rust, a rule written in Python and Lean on the parsed text pick the same, each of the 28 edits changes what Rust picks, Lean follows it, and the theorem about the text fails, and Rust gives what the theorems state for 22 calls and two filter runs. No person has reviewed the statements. About choose, which is a definition. That the five kept videos rank before one that is left out is not stated. carousel-select-videos joins it to the parsed text. A similarity below the threshold means that the test at least the threshold is false, which it also is for a NaN. Nothing is said about whether two videos look alike. A media id and a hash are only compared for equality. The authors, codes and embeddings of the feed above are not compared by the code."
+ },
+ {
+  "id": "carousel-in-filter",
+  "level": "model",
+  "theorems": [
+   "CarouselSelection.filter_with_picker",
+   "CarouselSelection.late_stage_picks"
+  ],
+  "sources": {
+   "home-mixer/util/video_carousel.rs": [
+    "select_videos",
+    "take_distinct",
+    "cosine_similarity",
+    "is_vertical",
+    "is_carousel_video",
+    "rank",
+    "video_open_score",
+    "md5_hashes",
+    "MAX_VERTICAL_ASPECT_RATIO"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_original_author_id",
+    "semantic_id_prefix"
+   ],
+   "home-mixer/params/config.rs": [
+    "VIDEO_CAROUSEL_MAX_VIDEOS",
+    "VIDEO_CAROUSEL_MIN_VIDEOS"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "VideoCarouselFilter with the parsed select_videos inside. It offers its pool, and the carousel is choose of it. The filter returns and writes what LateSelection says for this carousel. The assumption Picks of LateSelection holds for a picker that is the parsed select_videos on posts with its fields.",
+  "gaps": "Draft: the theorems named here have not been compiled. In Actions run 51490970104, on commit 68327ce2abbe15b92b762fa1aa2b9adb88a49c3a, 207 of the 209 modules compiled and passed the audit and the replay, with Syntax, Source, Model, Context, Steps, Leaves, Take, Select, Facts and Wired, where the general proofs are. Examples was refused for the layout of one definition, greedy, and for the theorem that uses it, so CarouselSelection, which has every theorem named here, was not compiled. The repair made since has not been compiled. In that run checks/CarouselSelection.py passed: on 1,561 pools compiled Rust, a rule written in Python and Lean on the parsed text pick the same, each of the 28 edits changes what Rust picks, Lean follows it, and the theorem about the text fails, and Rust gives what the theorems state for 22 calls and two filter runs. No person has reviewed the statements. At model because the comparison does not run the parsed filter around the parsed select_videos. checks/LateSelection.py compares the parsed filter with the picks of Rust, and checks/CarouselSelection.py compares the picks. The picker of late_stage_picks returns no video for a list with a post without the ten fields. Upstream has no such test. excluded_safety_labels and from_query are parameters."
+ },
+ {
+  "id": "carousel-examples",
+  "level": "differential",
+  "check": "checks/CarouselSelection.py",
+  "theorems": [
+   "CarouselSelection.duplicate_empties",
+   "CarouselSelection.better_video_empties",
+   "CarouselSelection.five_at_most",
+   "CarouselSelection.quotes_pass",
+   "CarouselSelection.filter_example"
+  ],
+  "sources": {
+   "home-mixer/util/video_carousel.rs": [
+    "select_videos",
+    "take_distinct",
+    "cosine_similarity",
+    "is_vertical",
+    "is_carousel_video",
+    "rank",
+    "video_open_score",
+    "md5_hashes",
+    "MAX_VERTICAL_ASPECT_RATIO"
+   ],
+   "home-mixer/models/candidate.rs": [
+    "get_original_author_id",
+    "semantic_id_prefix"
+   ],
+   "home-mixer/params/config.rs": [
+    "VIDEO_CAROUSEL_MAX_VIDEOS",
+    "VIDEO_CAROUSEL_MIN_VIDEOS"
+   ],
+   "home-mixer/filters/video_carousel_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Made-up posts on which the kernel runs the parsed text on binary64. Three different videos are shown. If the second has the author, the original author, the media id or a hash of the first, or the media of the first is in the feed above, none is shown. A better video that is like two others can empty a carousel of three. Of eight videos five are shown, and lower ranks take the places of duplicates. Two posts that quote another pass with the embedding of a third. In the filter, one duplicate leaves the carousel empty and all posts in the feed. The check requires the same from compiled Rust, for posts read from the Lean file.",
+  "gaps": "Draft: the theorems named here have not been compiled. In Actions run 51490970104, on commit 68327ce2abbe15b92b762fa1aa2b9adb88a49c3a, 207 of the 209 modules compiled and passed the audit and the replay, with Syntax, Source, Model, Context, Steps, Leaves, Take, Select, Facts and Wired, where the general proofs are. Examples was refused for the layout of one definition, greedy, and for the theorem that uses it, so CarouselSelection, which has every theorem named here, was not compiled. The repair made since has not been compiled. In that run checks/CarouselSelection.py passed: on 1,561 pools compiled Rust, a rule written in Python and Lean on the parsed text pick the same, each of the 28 edits changes what Rust picks, Lean follows it, and the theorem about the text fails, and Rust gives what the theorems state for 22 calls and two filter runs. No person has reviewed the statements. The posts are made up, and how often such pools occur is not known. The carousel score is the prediction. The square root in Lean is the identity here, which is right for the embeddings used, whose squared norms are 1. Not evidence about a live feed or about what a user sees."
+ }
+]
