@@ -1,0 +1,131 @@
+[
+ {
+  "id": "visibility-writes-seven",
+  "level": "model",
+  "check": "checks/VisibilityWrites.py",
+  "theorems": [
+   "VisibilityWrites.Results.statement_may",
+   "VisibilityWrites.Results.computes_what_it_may",
+   "VisibilityWrites.Results.seven_fit",
+   "VisibilityWrites.Results.no_post_lost",
+   "VisibilityWrites.Results.seven_follow",
+   "VisibilityWrites.Results.mutualFollowJaccard_has_result",
+   "VisibilityWrites.Results.topicFeedbackContext_has_result",
+   "VisibilityWrites.Results.aiTrendFeedbackContext_has_result",
+   "VisibilityWrites.Results.videoMedia_has_result",
+   "VisibilityWrites.Results.videoEmbedding_has_result",
+   "VisibilityWrites.Results.immersiveAuthor_has_result",
+   "VisibilityWrites.Results.immersivePost_has_result",
+   "VisibilityWrites.Results.mutualFollowJaccard_run",
+   "VisibilityWrites.Results.topicFeedbackContext_run",
+   "VisibilityWrites.Results.aiTrendFeedbackContext_run",
+   "VisibilityWrites.Results.videoMedia_run",
+   "VisibilityWrites.Results.videoEmbedding_run",
+   "VisibilityWrites.Results.immersiveAuthor_run",
+   "VisibilityWrites.Results.immersivePost_run",
+   "VisibilityWrites.Results.vfFollowing_run",
+   "VisibilityWrites.Results.following_writes_visibility"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/mutual_follow_jaccard_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/topic_feedback_context_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/ai_trend_feedback_context_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/video_media_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/video_embedding_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/immersive_author_engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/immersive_post_engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/vf_following_candidate_hydrator.rs": [
+    "apply"
+   ]
+  },
+  "says": "The parsed apply functions of the seven two-phase hydrators after VFCandidateHydrator, run by an evaluator on posts and a fetched value. For any fetched value and any posts, what it computes is among what HydrationProof.Fields lets the text do, and a PostCandidate stays one. This is proven by induction for every loop of a certain form, and the seven have that form. For posts with the fields that are written, and fetched values of the shape of their Rust types, the evaluator has a result. Examples show each of the seven changing posts. An eighth published text, which is not in this stage, writes the action, the reason and the flag, and the evaluator does so too.",
+  "gaps": "Draft: none of these theorems has been compiled. In run 51524309905 on snapshot 5e9c8af7 the check passed, and the kernel job passed for 68 of 73 modules, failed at VisibilityWritesProof/Follow.lean and skipped the four files after it. Two proofs in Follow.lean have been changed since, and the changed file has not been compiled. Discharges nothing. The evaluator and Fields are written by hand and not proven to match Rust. The check compares the evaluator with compiled Rust on random values only, with stand-ins for types from other crates. Without a result the posts count as unchanged. Which operations are supported is listed in VisibilityWritesProof/Run.lean. A post is a value in the evaluator, so a text that gives it a second name would be misread. Such a text does not have the form asked for. How the services fill the fetched value, and merge, enable and fetch, are not covered. The examples are made up. Nothing here is about X's running service."
+ },
+ {
+  "id": "visibility-writes-stage",
+  "level": "model",
+  "theorems": [
+   "VisibilityWrites.Results.all_eleven_wired",
+   "VisibilityWrites.Results.eleven_keep",
+   "VisibilityWrites.Results.stage_returns",
+   "VisibilityWrites.Results.failed_lookup",
+   "VisibilityWrites.Results.eleven_write",
+   "VisibilityWrites.Results.stage_example"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/vf_candidate_hydrator.rs": [
+    "hydrate",
+    "fetch_vf_results",
+    "update",
+    "should_drop_ancillary",
+    "visibility_fields"
+   ],
+   "home-mixer/candidate_hydrators/ads_brand_safety_vf_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/tweet_type_metrics_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/following_replied_users_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/ancestor_video_hydrator.rs": [
+    "update"
+   ],
+   "home-mixer/candidate_hydrators/mutual_follow_jaccard_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/topic_feedback_context_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/ai_trend_feedback_context_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/video_media_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/video_embedding_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/immersive_author_engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_hydrators/immersive_post_engagement_counts_hydrator.rs": [
+    "apply"
+   ],
+   "home-mixer/candidate_pipeline/phoenix_candidate_pipeline.rs": [
+    "build_with_clients"
+   ],
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "hydrate_post_selection",
+    "run_hydrators"
+   ],
+   "candidate-pipeline/hydrator.rs": [
+    "update_all"
+   ],
+   "home-mixer/filters/vf_filter.rs": [
+    "filter",
+    "should_drop_action"
+   ],
+   "home-mixer/filters/ancillary_vf_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "The results of VisibilityStage for For You, for a stage in which all eleven hydrators after VFCandidateHydrator write by their parsed texts. That they do no more than their texts may do is proven and no longer a premise. When each is on and what it fetches are arbitrary. If none that is on panics while it gets its data, the stage returns a list, the conversion accepts every post, and the result of VFFilter and AncillaryVFFilter is given. After a failed lookup the post at that place holds the action and the flag from before, and both filters keep it exactly if these let it stay. In an example all eleven run one after another on a post with their 18 fields, each field changes and the post keeps its Drop. In another the whole stage runs with two failed lookups, one post kept and one removed.",
+  "gaps": "Draft: none of these theorems has been compiled. In run 51524309905 on snapshot 5e9c8af7 the check passed, and the kernel job passed for 68 of 73 modules, failed at VisibilityWritesProof/Follow.lean and skipped the four files after it. Two proofs in Follow.lean have been changed since, and the changed file has not been compiled. Discharges nothing. The limits of visibility-stage-to-filters and visibility-writes-seven remain. A hydrator here is one that writes what the evaluators compute, and X's compiled hydrators are not proven to be such. That none of the eleven panics while it gets its data is a premise. A panic in enable, update or apply cannot be expressed. Each post must hold an action, a reason and a flag before the stage. Only the action and the flag at each place are followed, and not the ID or other fields. That a type has the text next to it in the table is by hand, and checks/VisibilityStage.py compares it with upstream. That these filters get the output of this stage is a definition, and run_stages is not run. The three later filters, Following, Ranked Following and the rest of the feed are not covered. The clients and the answers of the example are made up. Nothing here is about X's running service."
+ }
+]
