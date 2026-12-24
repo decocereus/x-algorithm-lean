@@ -1,0 +1,88 @@
+[
+ {
+  "id": "topic-hydration-apply",
+  "level": "differential",
+  "check": "checks/TopicHydration.py",
+  "theorems": [
+   "TopicHydration.experiment_result",
+   "TopicHydration.apply_result",
+   "TopicHydration.written_fields",
+   "TopicHydration.short_and_long",
+   "TopicHydration.parsed_texts"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/filtered_topics_hydrator.rs": [
+    "FilteredTopicsHydrator",
+    "enable",
+    "experiment",
+    "apply"
+   ],
+   "home-mixer/models/candidate_features.rs": [
+    "TopicFilteringExperiment",
+    "FilteredTopicsByExperiment",
+    "parse",
+    "topic_ids_for_experiment"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicFilteringOverrideMap",
+    "resolve"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_topic_request",
+    "is_bulk_topic_request",
+    "has_excluded_topics"
+   ]
+  },
+  "says": "What experiment and apply of FilteredTopicsHydrator do, from their parsed texts, for every request, every list of posts and every list of lookups. The experiment is Unfiltered with more than six topics or any excluded one. Else it is the override of the first requested topic that has one, or the experiment that the parameter names. apply keeps the number and the order of the posts. A failed lookup leaves a post as it was. A lookup without data makes both label fields absent. An answer writes the list of the chosen experiment, and beside it the unfiltered list, or none if the chosen one is Unfiltered. Posts without a lookup stay as they were, and lookups without a post are not used.",
+  "gaps": "No theorem here has been compiled, checks/TopicHydration.py has not run, and no person has reviewed this. Discharges nothing. Bridge.eval is an evaluator written by hand. The reader TopicHydrationProof/Reader.lean rewrites two forms before the run: a local closure is put in at its calls, and an arm that names a variant of TopicFilteringExperiment becomes a comparison. iter_mut of a slice and is_empty of a map are written by hand, the variants are values that differ in their names, and Arc is not written. The lookups are an arbitrary list and TopicFilteringOverrideMap::parse is an arbitrary table. So nothing is proved about fetch, fetch_cached, the cache, the client or decode_topics, nor about when a lookup fails. The check runs those in compiled Rust, with a stand-in for the client, the cache and the byte format. legacy_hydrate, merge, apply_output and a fetch that fails as a whole are not in the theorems."
+ },
+ {
+  "id": "topic-hydration-to-filter",
+  "level": "differential",
+  "check": "checks/TopicHydration.py",
+  "theorems": [
+   "TopicHydration.enable_result",
+   "TopicHydration.chain_result",
+   "TopicHydration.failed_lookups",
+   "TopicHydration.empty_lookup",
+   "TopicHydration.chosen_list_missing",
+   "TopicHydration.few_topics",
+   "TopicHydration.many_topics",
+   "TopicHydration.excluded_topics",
+   "TopicHydration.seven_copies",
+   "TopicHydration.repeated_topic",
+   "TopicHydration.repeated_exclusion",
+   "TopicHydration.old_labels",
+   "TopicHydration.exclusion_changes_list",
+   "TopicHydration.removed_out_of_order"
+  ],
+  "sources": {
+   "home-mixer/candidate_hydrators/filtered_topics_hydrator.rs": [
+    "FilteredTopicsHydrator",
+    "enable",
+    "experiment",
+    "apply"
+   ],
+   "home-mixer/models/candidate_features.rs": [
+    "TopicFilteringExperiment",
+    "FilteredTopicsByExperiment",
+    "parse",
+    "topic_ids_for_experiment"
+   ],
+   "home-mixer/filters/topic_ids_filter.rs": [
+    "TopicFilteringOverrideMap",
+    "resolve",
+    "TopicIdsFilter",
+    "enable",
+    "filter"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_topic_request",
+    "is_bulk_topic_request",
+    "has_excluded_topics"
+   ]
+  },
+  "says": "What TopicIdsFilter does with the posts that apply leaves, when the parsed text of filter gets them and the same request. Both have the same enable. If all lookups failed the result is that of the filter on the old labels. After a lookup without data, or an answer whose list for the chosen experiment is absent or empty, a post is kept exactly if nothing is excluded and the request has no topics or more than six. For answers with labels there is a condition for each kind of request. A topic listed seven times counts as more than six. Up to six, a topic named again at the end changes nothing. An excluded topic named again changes nothing if expand depends only on the members of its set. Examples show old labels deciding, an excluded topic changing which list is read, and removed posts out of order.",
+  "gaps": "No theorem here has been compiled, checks/TopicHydration.py has not run, and no person has reviewed this. Discharges nothing. Bridge.eval is an evaluator written by hand. The reader TopicHydrationProof/Reader.lean rewrites two forms before the run: a local closure is put in at its calls, and an arm that names a variant of TopicFilteringExperiment becomes a comparison. iter_mut of a slice and is_empty of a map are written by hand, the variants are values that differ in their names, and Arc is not written. The lookups are an arbitrary list and TopicFilteringOverrideMap::parse is an arbitrary table. So nothing is proved about fetch, fetch_cached, the cache, the client or decode_topics, nor about when a lookup fails. The check runs those in compiled Rust, with a stand-in for the client, the cache and the byte format. The pipeline that calls the hydrator and the filter is not run: that the filter gets exactly these posts and that nothing between the two writes the label fields is not proved. The four functions of TopicIdExpansion that filter calls are arbitrary, and that the published expand depends only on the members of its set is by reading its type, a HashSet. The filter has the limits of the claim topic-filter-missing-labels. What other hydrators and filters do with missing data is not covered."
+ }
+]
