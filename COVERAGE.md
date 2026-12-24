@@ -61,6 +61,7 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | From a visibility lookup to two filters | [VisibilityTransfer](VisibilityTransfer.lean), [VisibilityTransferProof/](VisibilityTransferProof) | The conversion preserves the visibility action and the flag for attached posts. | [Proof](notes/VisibilityTransfer.md) and [comparison with Rust](notes/FilterMissingRust.md) |
 | For You visibility after selection | [VisibilityStage](VisibilityStage.lean), [VisibilityStageProof/](VisibilityStageProof) | [22 model theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51519017238). Seven components still have assumptions about which fields they change. | [Stage and limits](notes/VisibilityStage.md) |
 | How the topic filter treats missing labels | [TopicFilter](TopicFilter.lean), [TopicFilterProof/](TopicFilterProof) | [12 theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51513593356). The Lean model and compiled Rust agreed on 309 synthetic requests and 11 changes to the filter. | [The topic cutoff and exclusions](notes/TopicFilter.md#the-answer) |
+| How topic labels reach the filter | [TopicHydration](TopicHydration.lean), [TopicHydrationProof/](TopicHydrationProof) | [19 theorems passed](https://github.com/decocereus/x-algorithm-lean/actions/runs/51525221189). A failed lookup leaves existing labels in place. An empty response clears them. The comparison with Rust covered 286 requests and 14 edits. | [Lookup cases](notes/TopicHydration.md) |
 | Running all four hydration stages inside the pipeline | [RunnerComposition](RunnerComposition.lean), [RunnerProof/](RunnerProof) | Parsed, tested | [Stage order, partial failures and cancellations](notes/RunnerComposition.md) |
 | Which components run at published defaults | [Activation](Activation.lean) | Parsed, tested | [Verification](VERIFICATION.md#what-runs-in-order) |
 | How six pipelines assemble and order their 222 component entries | [PipelineWiring](PipelineWiring.lean), [WiringProof/](WiringProof) | Parsed and tested with component behavior supplied as an input | [Construction, conditions and limits](notes/PipelineWiring.md) |
@@ -156,6 +157,12 @@ Lean and compiled Rust agree on which post leads in [11 reversals](LocalValue.le
 This rule checks the **viewer**. It changes how the ranker scores posts from accounts the viewer does not follow. The [published rule](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/value_model.rs#L146-L169) requires a viewer younger than the configured account age limit who also follows at least five accounts. The [default age limit](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/params.rs#L295-L300) is zero seconds, so no account qualifies.
 
 Even if the age limit increases, [Home Mixer's direct request](notes/RankRequestPath.md#the-new-user-weight) omits the number of accounts the viewer follows. If that missing field reads as zero, the request still fails the five-account check. The message schema is unpublished. This rule gives creators no reason to expect a reach boost from following five accounts.
+
+### Can excluding a topic remove a post that never had that label?
+
+Yes. In a [checked example](TopicHydration.lean#L183-L191), a viewer asks for topic 42. A post matches because the selected label list contains 42. Its unfiltered list contains only 44.
+
+Now exclude topic 99. The lookup step switches to the unfiltered list, so the post no longer matches 42. Neither list contained 99. This is a consequence of [how the code chooses a label list](notes/TopicHydration.md#what-the-filter-then-does). The example does not establish how often those lists differ on X.
 
 ### Can a seventh requested topic let an unlabeled post through?
 
