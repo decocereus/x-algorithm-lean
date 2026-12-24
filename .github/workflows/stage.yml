@@ -1,0 +1,141 @@
+name: Video carousel selection
+on:
+  push:
+    branches: [ci/carousel-selection-v4]
+    paths: ['.github/workflows/stage.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.task }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [CarouselSelection, Kernel]
+    env:
+      LEAN_NUM_THREADS: '2'
+      PYTHON_CPU_COUNT: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 34227e4ae3be0d2a6cb0c4ff71ec0f3a549ac452
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = f594322cd3bb6f8f0d54e24e2c900511d0d550dc
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1114
+          echo "d11e21e9b3b0b67d20ba0e8bbc231389c8ae8b0c0b7ea75980d5e86cab44b310  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          git rev-parse HEAD
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/lean-4.37.1-linux/bin:$PATH"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch X source and verify its Git tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          tmp = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+          root = v.download(tmp)
+          v.require_tree(root)
+          print(v.inventory.COMMIT, v.inventory.TREE)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print(f'UPSTREAM={root}', file=f)
+          PY
+
+      - name: Compare the parsed video picker with compiled Rust
+        if: matrix.task != 'Kernel'
+        shell: bash
+        env:
+          CAROUSEL_WORKERS: '2'
+          STAGE: ${{ matrix.task }}
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v python3 -B "checks/$STAGE.py" "$UPSTREAM"
+      - name: Compile, audit and replay video carousel selection and dependencies
+        if: matrix.task == 'Kernel'
+        run: |
+          python3 -B - <<'PY'
+          import shutil, subprocess, sys, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          root = Path.cwd()
+          modules = v.lean_modules(root)
+          wanted = {'CarouselSelection'}
+          targets = wanted.copy()
+          assert wanted <= modules.keys()
+          pending = list(wanted)
+          while pending:
+              for dep in v.imports(modules[pending.pop()].read_text()):
+                  if dep in modules and dep not in wanted:
+                      wanted.add(dep)
+                      pending.append(dep)
+          with tempfile.TemporaryDirectory() as d:
+              dst = Path(d)
+              for file in [modules[m] for m in sorted(wanted)] + [root / 'VerifyAll.py', root / 'lean-toolchain']:
+                  target = dst / file.relative_to(root)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(file, target)
+              # Match the claim set to the exact import closure compiled in this job.
+              inventory = root / 'Inventory'
+              shutil.copytree(inventory, dst / 'Inventory', ignore=shutil.ignore_patterns('claims', '__pycache__'))
+              claims = dst / 'Inventory' / 'claims'
+              claims.mkdir()
+              for name in sorted(wanted):
+                  path = inventory / 'claims' / (name + '.json')
+                  if path.exists():
+                      shutil.copy2(path, claims / path.name)
+              expected = set(v.read_claims(root)) & wanted
+              assert expected == set(v.read_claims(dst)) and targets <= expected
+              print(f'Checking all {len(expected)} claim files for {len(wanted)} modules in this targeted job')
+              assert set(v.lean_modules(dst)) == wanted
+              print(f'Checking {len(wanted)} modules in video carousel selection and its imports only')
+              result = subprocess.run([sys.executable, '-B', 'VerifyAll.py', '--no-source', '--jobs', '2', '--timeout', '3600', '--json', str(dst.parent / (dst.name + '.json'))], cwd=dst)
+              if result.returncode:
+                  import json
+                  report = dst.parent / (dst.name + '.json')
+                  if report.is_file():
+                      for mod, rec in json.loads(report.read_text())['lean'].items():
+                          if rec['errors'] and not rec.get('skip', False):
+                              print(mod, *rec['errors'], sep=chr(10))
+                          elif rec['errors'] and not rec['errors'][0].startswith('skipped:'):
+                              print(mod, *rec['errors'], sep=chr(10))
+                  sys.exit(result.returncode)
+          PY
