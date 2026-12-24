@@ -57,6 +57,8 @@ The [review of 20 proposed guarantees](notes/Counterexamples.md) found 12 direct
 | How six pipelines assemble and order their 222 component entries | [PipelineWiring](PipelineWiring.lean), [WiringProof/](WiringProof) | Parsed and tested with component behavior supplied as an input | [Construction, conditions and limits](notes/PipelineWiring.md) |
 | Finding candidates | [Retrieval](Retrieval.lean), [RetrievalSearch](RetrievalSearch.lean), [Thunder](Thunder.lean) | Model, tested | [Retrieval](notes/Retrieval.md), [search](notes/RetrievalSearch.md), [Thunder](notes/Thunder.md) |
 | Filters and what happens between them | [Filters](Filters.lean), [FilterComposition](FilterComposition.lean) | Model, tested | [Filters](notes/Filters.md), [composition](notes/FilterComposition.md) |
+| Post IDs and original IDs at scoring | [EarlySelection](EarlySelection.lean), [EarlySelectionProof/](EarlySelectionProof) | Lean checked the three filters that handle duplicate IDs, reposts and out-of-network replies. [Lean and Rust agreed on 416 requests](https://github.com/decocereus/x-algorithm-lean/actions/runs/51467132739/job/159046799553). | [Early filters and assumptions](notes/EarlySelection.md) |
+| Do duplicates reach scoring after all 22 filters? | [PartitionFilters](PartitionFilters.lean), [PartitionFilterProof/](PartitionFilterProof) | [Lean verified uniqueness](https://github.com/decocereus/x-algorithm-lean/actions/runs/51467132739) for well-formed inputs in the model. The other 19 filters preserve the order of surviving posts. The model takes their keep or remove decisions as inputs. | [Order of kept and removed posts](notes/PartitionFilters.md) |
 | Predictions and the ranking server | [Phoenix](Phoenix.lean), [Serving](Serving.lean) | Model, tested | [Phoenix](notes/Phoenix.md), [serving](notes/Serving.md) |
 | How predictions reach posts and the ranking step | [PredictionAttach](PredictionAttach.lean), [AttachProof/](AttachProof) | Parsed scoring loop and prediction lookups. Ranking handoff tested with supplied replies. | [Prediction lookups and failures](notes/PredictionAttach.md) |
 | Which candidates and fields go to the ranker | [RankRequestPath](RankRequestPath.lean), [RequestPathProof/](RequestPathProof) | Parsed request flags, payload and label merge. Compared the full scoring call, including topic and label lookups, against Rust. Message encoding is assumed. | [Ranker request](notes/RankRequestPath.md) |
@@ -133,6 +135,14 @@ Lean and compiled Rust agree on which post leads in [11 reversals](LocalValue.le
 This rule checks the **viewer**. It changes how the ranker scores posts from accounts the viewer does not follow. The [published rule](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/scoring/value_model.rs#L146-L169) requires a viewer younger than the configured account age limit who also follows at least five accounts. The [default age limit](https://github.com/xai-org/x-algorithm/blob/706805eb64838b32149655d53aad106794f71122/vm-ranker/params.rs#L295-L300) is zero seconds, so no account qualifies.
 
 Even if the age limit increases, [Home Mixer's direct request](notes/RankRequestPath.md#the-new-user-weight) omits the number of accounts the viewer follows. If that missing field reads as zero, the request still fails the five-account check. The message schema is unpublished. This rule gives creators no reason to expect a reach boost from following five accounts.
+
+### Can two reposts both disappear before scoring?
+
+Yes. Suppose two accounts repost the same post. A viewer has muted the first account. If the first account’s repost comes first in the candidate list, the duplicate filter keeps it and drops the second copy. The mute filter then removes the first one. Neither reaches scoring. Reverse the input order and the unmuted account’s repost survives those filters.
+
+[Lean and compiled Rust agree on this example](notes/EarlySelection.md#a-muted-repost-can-take-another-one-with-it). The relevant order is the order in which the pipeline receives the candidates. Posting first does not guarantee the first slot.
+
+The [combined proof](notes/PartitionFilters.md#the-result) covers a single completed request under the stated assumptions. The scorers receive at most one copy of each post ID and at most one copy of each original ID, even when the inputs contain duplicates. A separate Rust check found the same property in 160 synthetic requests through all 22 filters. This tells us nothing about how many different viewers see a repost.
 
 ### Does a repost inherit the original's score?
 
