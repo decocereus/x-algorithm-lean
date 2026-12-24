@@ -1,0 +1,162 @@
+name: New score terms on December 18 and December 23
+on:
+  push:
+    branches: [ci/dec23-score-v1]
+    paths: ['.github/workflows/stage.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.task }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [ScoreComparison, ScoreKernel]
+    env:
+      LEAN_NUM_THREADS: '2'
+      PYTHON_CPU_COUNT: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 10c90ef6fa2c79bd146abe7656689ecb6efedace
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = b80f91adf4df5024756b1895ebe118a9b3af32e4
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1111
+          echo "91ce0896f6c7d74120525a1e6dc971dbcca8ac6a9c374dbfbd04bcffa0214c90  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          git rev-parse HEAD
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/lean-4.37.1-linux/bin:$PATH"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch both pinned X source trees
+        shell: bash
+        run: |
+          python3 -B - fetch <<'PY'
+          """Verify both unmodified X releases before and after running a comparison on GitHub."""
+          from pathlib import Path
+          from urllib.request import urlopen
+          import os, sys, tempfile, tarfile, shutil
+          import VerifyAll as v
+          pins = {
+              "DEC18": ("706805eb64838b32149655d53aad106794f71122", "a14ba98a66f681c9389af3d1bf82cb2867f2e428"),
+              "DEC23": ("7e15606a396122627075f34345461fa9090c8ac2", "bc29b3de24756d1635671db4364163d3b4ead311"),
+          }
+          assert pins["DEC18"] == (v.inventory.COMMIT, v.inventory.TREE)
+          assert sys.argv[1:] in (["fetch"], ["check"])
+          for name,(commit,tree) in pins.items():
+              if sys.argv[1]=="fetch":
+                  tmp=Path(tempfile.mkdtemp(dir=os.environ["RUNNER_TEMP"]))
+                  archive=tmp/"release.tar.gz"
+                  with urlopen("https://codeload.github.com/xai-org/x-algorithm/tar.gz/"+commit,timeout=90) as response, archive.open("wb") as f:
+                      shutil.copyfileobj(response,f)
+                  with tarfile.open(archive) as tar:
+                      tar.extractall(tmp/"repo",filter="data")
+                  folder,=(tmp/"repo").iterdir()
+                  assert folder.name=="x-algorithm-"+commit
+                  with open(os.environ["GITHUB_ENV"],"a") as env:
+                      print(f"{name}={folder}",file=env)
+              else:
+                  folder=Path(os.environ[name])
+              observed=v.inventory.git_tree(folder)
+              assert observed==tree, (name,commit,tree,observed)
+              print("Matched",name,commit,tree)
+          PY
+      - name: Compare Rust and Lean on both releases and run altered-source controls
+        if: matrix.task == 'ScoreComparison'
+        run: /usr/bin/time -v python3 -B ReleaseComparison/Score/check.py "$DEC18" "$DEC23"
+      - name: Independently audit and replay the score proofs
+        if: matrix.task == 'ScoreKernel'
+        run: |
+          python3 -B - <<'PY'
+          """Recheck the standalone scoring model with the repository's kernel and axiom audit."""
+          from pathlib import Path
+          import shutil, tempfile
+          import VerifyAll as v
+          target = 'ReleaseComparison.Score.DormantTerms'
+          path = Path(target.replace('.', '/') + '.lean')
+          with tempfile.TemporaryDirectory() as tmp:
+              snap, build = Path(tmp)/'src', Path(tmp)/'build'
+              build.mkdir()
+              (snap / path.parent).mkdir(parents=True)
+              shutil.copy2(path, snap/path)
+              shutil.copytree('Inventory', snap/'Inventory')
+              assert set(v.lean_modules(snap))=={target}
+              result = v.check_lean(snap, build, 3600, 1)
+              v.print_lean(result,{})
+              r=result[target]
+              assert not r['errors'],r['errors'][:1]
+              names={k.rsplit('.',1)[-1] for k in r['theorems']}
+              print('Checked',len(names),'theorems',sorted(names))
+              assert {'fuse_unchanged','pool_unchanged','signed_zero_corner','divisor_reorders','vm_defaults_unchanged','home_defaults_unchanged','terms_round_one_by_one','perturbed_overflow','exact_order'} <= names
+              assert r['stated']['written'] >= 75
+              print('Audited the handwritten Lean model only. No inventory target discharged.')
+          PY
+      - name: Check both pinned X source trees
+        shell: bash
+        run: |
+          python3 -B - check <<'PY'
+          """Verify both unmodified X releases before and after running a comparison on GitHub."""
+          from pathlib import Path
+          from urllib.request import urlopen
+          import os, sys, tempfile, tarfile, shutil
+          import VerifyAll as v
+          pins = {
+              "DEC18": ("706805eb64838b32149655d53aad106794f71122", "a14ba98a66f681c9389af3d1bf82cb2867f2e428"),
+              "DEC23": ("7e15606a396122627075f34345461fa9090c8ac2", "bc29b3de24756d1635671db4364163d3b4ead311"),
+          }
+          assert pins["DEC18"] == (v.inventory.COMMIT, v.inventory.TREE)
+          assert sys.argv[1:] in (["fetch"], ["check"])
+          for name,(commit,tree) in pins.items():
+              if sys.argv[1]=="fetch":
+                  tmp=Path(tempfile.mkdtemp(dir=os.environ["RUNNER_TEMP"]))
+                  archive=tmp/"release.tar.gz"
+                  with urlopen("https://codeload.github.com/xai-org/x-algorithm/tar.gz/"+commit,timeout=90) as response, archive.open("wb") as f:
+                      shutil.copyfileobj(response,f)
+                  with tarfile.open(archive) as tar:
+                      tar.extractall(tmp/"repo",filter="data")
+                  folder,=(tmp/"repo").iterdir()
+                  assert folder.name=="x-algorithm-"+commit
+                  with open(os.environ["GITHUB_ENV"],"a") as env:
+                      print(f"{name}={folder}",file=env)
+              else:
+                  folder=Path(os.environ[name])
+              observed=v.inventory.git_tree(folder)
+              assert observed==tree, (name,commit,tree,observed)
+              print("Matched",name,commit,tree)
+          PY
