@@ -1,0 +1,179 @@
+name: Post selection and ad slots on December 18 and December 23
+on:
+  push:
+    branches: [ci/dec23-slots-v3]
+    paths: ['.github/workflows/stage.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.task }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [SlotsRust, SlotsKernel]
+    env:
+      LEAN_NUM_THREADS: '2'
+      PYTHON_CPU_COUNT: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 023aa102e6bbbfee7328759870a100fb2b08048b
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = 7acd48211d4861c02e8eb6bf056a4a33cf8a04e0
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1123
+          echo "00c54428ae2cf4e231820168da81c70297fcb648274661a5b0427f1745751f85  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          git rev-parse HEAD
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/lean-4.37.1-linux/bin:$PATH"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch both pinned X source trees
+        shell: bash
+        run: |
+          python3 -B - fetch <<'PY'
+          """Verify both unmodified X releases before and after running a comparison on GitHub."""
+          from pathlib import Path
+          from urllib.request import urlopen
+          import os, sys, tempfile, tarfile, shutil
+          import VerifyAll as v
+          pins = {
+              "DEC18": ("706805eb64838b32149655d53aad106794f71122", "a14ba98a66f681c9389af3d1bf82cb2867f2e428"),
+              "DEC23": ("7e15606a396122627075f34345461fa9090c8ac2", "bc29b3de24756d1635671db4364163d3b4ead311"),
+          }
+          assert pins["DEC18"] == (v.inventory.COMMIT, v.inventory.TREE)
+          assert sys.argv[1:] in (["fetch"], ["check"])
+          for name,(commit,tree) in pins.items():
+              if sys.argv[1]=="fetch":
+                  tmp=Path(tempfile.mkdtemp(dir=os.environ["RUNNER_TEMP"]))
+                  archive=tmp/"release.tar.gz"
+                  with urlopen("https://codeload.github.com/xai-org/x-algorithm/tar.gz/"+commit,timeout=90) as response, archive.open("wb") as f:
+                      shutil.copyfileobj(response,f)
+                  with tarfile.open(archive) as tar:
+                      tar.extractall(tmp/"repo",filter="data")
+                  folder,=(tmp/"repo").iterdir()
+                  assert folder.name=="x-algorithm-"+commit
+                  with open(os.environ["GITHUB_ENV"],"a") as env:
+                      print(f"{name}={folder}",file=env)
+              else:
+                  folder=Path(os.environ[name])
+              observed=v.inventory.git_tree(folder)
+              assert observed==tree, (name,commit,tree,observed)
+              print("Matched",name,commit,tree)
+          PY
+      - name: Compare the two Rust releases and test changes to each default
+        if: matrix.task == 'SlotsRust'
+        run: /usr/bin/time -v python3 -B ReleaseComparison/Slots/check.py "$DEC18" "$DEC23"
+      - name: Compile, audit and replay proofs, then compare with Rust
+        if: matrix.task == 'SlotsKernel'
+        run: |
+          python3 -B - <<'PY'
+          """Rebuild and audit the exact import closure before comparing the versions."""
+          import os, sys, shutil, tempfile, subprocess
+          from pathlib import Path
+          import VerifyAll as v
+          root = Path.cwd()
+          top = "ReleaseComparison.Slots.Example"
+          mods = v.lean_modules(root)
+          todo, seen = [top, "ReleaseComparison.Slots.Early"], set()
+          while todo:
+              m = todo.pop()
+              if m in seen:
+                  continue
+              seen.add(m)
+              todo.extend(n for n in v.imports(mods[m].read_text()) if n in mods)
+          owned = {m for m in mods if m.startswith('ReleaseComparison.Slots.')}
+          assert len(seen)==209 and owned <= seen and len(owned)==5, (len(seen),owned-seen)
+          with tempfile.TemporaryDirectory() as d:
+              snap, build = Path(d)/'proof', Path(d)/'built'
+              build.mkdir()
+              for m in seen:
+                  target=snap / mods[m].relative_to(root)
+                  target.parent.mkdir(parents=True,exist_ok=True)
+                  shutil.copy2(mods[m],target)
+              shutil.copytree(root/'Inventory',snap/'Inventory')
+              assert set(v.lean_modules(snap)) == seen
+              results = v.check_lean(snap,build,3600,2)
+              v.print_lean(results,{})
+              failed = [m for m,r in results.items() if r['errors']]
+              for m in sorted(owned):
+                  rec=results[m]
+                  print(m, 'theorems', sorted(rec.get('theorems',{})), 'axioms',rec.get('axioms',[]))
+                  if rec['errors']:
+                      print(m,*rec['errors'],sep=chr(10))
+              assert set(results)==seen and not failed,failed
+              names = {k.rsplit('.',1)[-1] for m in owned for k in results[m]['theorems']}
+              assert {'light_page','light_counts','light_difference','premium_same','both_directions','heavy_more','heavy_fewer','five_before','at_most_eight','most_stay','any_page'} <= names
+              print("Replayed",len(seen),"modules including",len(owned),"new modules. No inventory targets discharged.")
+              subprocess.run([sys.executable,'-B','ReleaseComparison/Slots/check.py',os.environ['DEC18'],os.environ['DEC23'],'--compiled',str(build)],check=True)
+          PY
+      - name: Check both pinned X source trees
+        if: always()
+        shell: bash
+        run: |
+          python3 -B - check <<'PY'
+          """Verify both unmodified X releases before and after running a comparison on GitHub."""
+          from pathlib import Path
+          from urllib.request import urlopen
+          import os, sys, tempfile, tarfile, shutil
+          import VerifyAll as v
+          pins = {
+              "DEC18": ("706805eb64838b32149655d53aad106794f71122", "a14ba98a66f681c9389af3d1bf82cb2867f2e428"),
+              "DEC23": ("7e15606a396122627075f34345461fa9090c8ac2", "bc29b3de24756d1635671db4364163d3b4ead311"),
+          }
+          assert pins["DEC18"] == (v.inventory.COMMIT, v.inventory.TREE)
+          assert sys.argv[1:] in (["fetch"], ["check"])
+          for name,(commit,tree) in pins.items():
+              if sys.argv[1]=="fetch":
+                  tmp=Path(tempfile.mkdtemp(dir=os.environ["RUNNER_TEMP"]))
+                  archive=tmp/"release.tar.gz"
+                  with urlopen("https://codeload.github.com/xai-org/x-algorithm/tar.gz/"+commit,timeout=90) as response, archive.open("wb") as f:
+                      shutil.copyfileobj(response,f)
+                  with tarfile.open(archive) as tar:
+                      tar.extractall(tmp/"repo",filter="data")
+                  folder,=(tmp/"repo").iterdir()
+                  assert folder.name=="x-algorithm-"+commit
+                  with open(os.environ["GITHUB_ENV"],"a") as env:
+                      print(f"{name}={folder}",file=env)
+              else:
+                  folder=Path(os.environ[name])
+              observed=v.inventory.git_tree(folder)
+              assert observed==tree, (name,commit,tree,observed)
+              print("Matched",name,commit,tree)
+          PY
