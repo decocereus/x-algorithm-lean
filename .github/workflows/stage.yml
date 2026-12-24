@@ -1,0 +1,136 @@
+name: Visibility lookups only in Rust and Lean
+on:
+  push:
+    branches: [ci/visibility-only-v2]
+    paths: ['.github/workflows/stage.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-trial-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'decocereus/x-algorithm-lean' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.task }}
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [FilterMissingRust]
+    env:
+      LEAN_NUM_THREADS: '2'
+      PYTHON_CPU_COUNT: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+      RUSTUP_TOOLCHAIN: '1.97.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 7bc8d49c0462fc92c89f50554b5b91f51d34ad74
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Check frozen proof inputs and runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = 45219dedb3b4713bb3e9827ba5c87cae821da029
+          git ls-files -z | LC_ALL=C sort -z | sed -z 's|^|./|' | xargs -0 sha256sum > "$RUNNER_TEMP/proof.sha256"
+          test "$(wc -l < "$RUNNER_TEMP/proof.sha256")" -eq 1173
+          echo "1c40449d751b0791aff4f61bca4f8b12b3b71ff54a36d2838a1d01b70469fc64  $RUNNER_TEMP/proof.sha256" | sha256sum -c -
+          git rev-parse HEAD
+          python3 --version
+          nproc
+          free -h
+          df -h .
+      - name: Install pinned Lean and Rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.37.1
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 4 -o lean.tar.zst https://github.com/leanprover/lean4/releases/download/v4.37.1/lean-4.37.1-linux.tar.zst
+          echo 'dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1  lean.tar.zst' | sha256sum -c -
+          tar --zstd -xf lean.tar.zst
+          rm lean.tar.zst
+          export PATH="$RUNNER_TEMP/lean-4.37.1-linux/bin:$PATH"
+          echo "$RUNNER_TEMP/lean-4.37.1-linux/bin" >> "$GITHUB_PATH"
+          lean --version
+          command -v leanchecker
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update
+          rustc --version
+      - name: Fetch X source and verify its Git tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B - <<'PY'
+          import os, tempfile
+          from pathlib import Path
+          import VerifyAll as v
+          tmp = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
+          root = v.download(tmp)
+          v.require_tree(root)
+          print(v.inventory.COMMIT, v.inventory.TREE)
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              print(f'UPSTREAM={root}', file=f)
+          PY
+
+
+      - name: Check only visibility with the two repaired Lean runners
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v python3 -B - <<'PY'
+          """Check the four visibility parts independently of the six unrelated filters."""
+          from concurrent.futures import ThreadPoolExecutor
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from hashlib import sha256
+          import sys, os, traceback
+          sys.path.insert(0, str(Path.cwd() / 'checks'))
+          import FilterMissingRust as test
+          root = Path(os.environ["UPSTREAM"])
+          src = {}
+          for path, digest in test.DIGESTS.items():
+              data = (root/path).read_bytes()
+              assert sha256(data).hexdigest() == digest, path
+              src[path] = data.decode()
+          assert len(src) == 73
+          test.flow.check_text(src)
+          with TemporaryDirectory() as tmp, ThreadPoolExecutor(3) as pool:
+              work = Path(tmp)
+              visibility = test.Visibility(work, src, pool)
+              assert len(visibility.grid)==5184 and len(visibility.pages)==2400 and len(visibility.edited)==8
+              modules = test.Modules(work/'modules',pool)
+              imports = ['FilterMissingProof.Lookup', *test.BASE]
+              for m in imports:
+                  modules.want(m)
+              checks = {
+                  'compiled Rust': visibility.check_rust,
+                  'eight Rust edits': visibility.check_edits,
+                  'parsed visibility source': lambda: visibility.check_lean(work, modules, 'text', test.BASE, test.TEXT),
+                  'visibility definitions': lambda: visibility.check_lean(work, modules, 'statements', imports, test.STATEMENTS)
+              }
+              failed=[]
+              for name, check in checks.items():
+                  try:
+                      print(name,check(),flush=True)
+                  except (SystemExit, Exception):
+                      traceback.print_exc()
+                      failed.append(name)
+              if failed:
+                  raise SystemExit(f"Visibility failures: {failed}")
+              print("Only the four visibility comparisons ran. Other filters need a separate run.")
+          PY
+          python3 -B - <<'PY'
+          import os, subprocess
+          from pathlib import Path
+          import VerifyAll as v
+          v.require_tree(Path(os.environ["UPSTREAM"]))
+          assert not subprocess.check_output(["git","status","--porcelain"])
+          PY
