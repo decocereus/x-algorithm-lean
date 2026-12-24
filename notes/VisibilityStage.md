@@ -58,6 +58,8 @@ What is needed instead is in `Follows`: a hydrator gives a `PostCandidate` for a
 
 ## What is still assumed
 
+[VisibilityWrites](VisibilityWrites.md#what-is-proven) runs the seven update functions below in the Lean model and proves the field restrictions assumed here. The model still takes the fetched values as inputs and assumes that enabled fetches finish without a panic.
+
 - **Seven hydrators by premise.** `MutualFollowJaccardHydrator`, `TopicFeedbackContextHydrator`, `AiTrendFeedbackContextHydrator`, `VideoMediaHydrator`, `VideoEmbeddingHydrator`, `ImmersiveAuthorEngagementCountsHydrator` and `ImmersivePostEngagementCountsHydrator` have two phases. That their `apply` does no more than its text may do, in the sense of `HydrationProof.Fields`, is assumed. Their texts are not run here. In the example they write nothing.
 - **Which panics there are.** The model has a panic only while a hydrator gets its data (`hydrate`, or `fetch` with two phases). One in `enable`, `update` or `apply` cannot be expressed, so "none of the eleven panics" does not speak about it.
 - **Only the action and the flag are followed.** The theorems give both for each place of the list. They do not say that the post at a place still has its ID, or what its other fields are. The conversion takes all other fields, the ID too, from an arbitrary function `base`.
