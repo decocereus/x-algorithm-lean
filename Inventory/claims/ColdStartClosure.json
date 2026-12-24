@@ -1,0 +1,106 @@
+[
+ {
+  "id": "lift-in-call",
+  "level": "source",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": [
+   "ColdStartClosure.in_call",
+   "ColdStartClosure.lifted_gates",
+   "ColdStartClosure.no_age_no_lift",
+   "ColdStartClosure.recorded_rank"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "decide",
+    "apply_cold_start",
+    "cold_start_target",
+    "pick_by_score",
+    "pick_thompson",
+    "sample_reward",
+    "lift_to_rank",
+    "cold_start_base_eligible",
+    "cold_start_corpus_eligible",
+    "author_corpus",
+    "viewer_arm",
+    "readable_by_viewer",
+    "viewer_languages",
+    "positions_among_nonzero"
+   ],
+   "home-mixer/models/query.rs": [
+    "is_topic_request"
+   ]
+  },
+  "says": "Running the parsed apply_with_decisions from tick t returns at a tick t' that is not before t. It lifts at most one post, and only one that passes every gate with an age that the clock gave at a tick u, where t <= u < t'. If no age from t on is young enough, nothing is lifted, whatever the clock gave earlier. If it looked and lifted nothing, no post passed. The recorded rank is in the drawn range and in the pool, and the new score is the larger of the old score and the score at that rank. lift_to_rank gives that rank for that post and None for every other index.",
+  "gaps": "Relies on the Rust meaning in ColdProof/Semantics.lean, which is compared with rustc on samples and not proved against it. The text is read by ScoringInputs.readItem, which has the grammar of Bridge.parseItem without its last filter. ColdProof/Semantics.lean refuses what it cannot run instead. The links between functions are written by hand in ColdProof/Model.lean. A tick counts clock readings and draws in that evaluator. It orders them and is not a time: the clock may give any age at any tick, and nothing says that an age is right or that ages grow. Needs candidates and scores of equal length, follower counts in i32, the switch types of Table, a total order for total_cmp, an as usize that fits in 64 bits, and random_range inside its range. duration_since_creation_opt, Beta::new and the feature-switch client are not in the release and are stand-ins. The code asks for no age if a post fails an earlier gate, and then no tick is claimed for it. For the draws of pick_thompson no tick is stated and nothing is said about their distribution. Metrics, their labels and the count of tracked ids are treated as having no effect. Switch values are inputs here, not X's deployed values."
+ },
+ {
+  "id": "returned-rank",
+  "level": "source",
+  "check": "checks/RankerOutcome.py",
+  "theorems": [
+   "ColdStartClosure.returned_rank"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score",
+    "local_scores",
+    "update"
+   ],
+   "candidate-pipeline/scorer.rs": [
+    "run",
+    "update_all"
+   ],
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "decide",
+    "apply_cold_start",
+    "lift_to_rank"
+   ]
+  },
+  "says": "Running the parsed Scorer::run, VMRanker::score, update_all and update. If the stage returns, at most one post has a cold_start_lift_to_rank. It is the post that apply_with_decisions lifts when it is called on these posts, with their local weighted scores, at the tick at which the stage starts. It passed every gate at an age read in that call, and the number is the rank recorded there. A recorded lift always arrives, whatever the ranker answers and if it fails.",
+  "gaps": "The Rust meaning in OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in OutcomeProof/Model.lean. The stage may panic or never return, and then nothing is said about posts. The rank that arrives is a target in the local scores. The score that comes back with it can be the ranker's, so nothing is said about the final score or place. Needs what RankerOutcome.Setting lists: a total order for total_cmp, an as usize that fits in 64 bits, random_range inside its range, the switch types, and follower counts in i32. The tick orders clock readings and draws in the evaluator and is not a time. The stage begins with VMRanker. Other scorers, the pipeline around them, and the rank that is sent to the ranker are not run here."
+ },
+ {
+  "id": "later-updates-keep-rank",
+  "level": "source",
+  "check": "checks/RankerOutcome.py",
+  "theorems": [
+   "ColdStartClosure.later_updates_keep_rank"
+  ],
+  "sources": {
+   "home-mixer/scorers/phoenix_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/immersive_video_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/page_decode_rerank_scorer.rs": [
+    "update"
+   ],
+   "home-mixer/scorers/page_rl_exploration_scorer.rs": [
+    "update"
+   ]
+  },
+  "says": "The parsed update of PhoenixScorer, ImmersiveVideoScorer, PageDecodeRerankScorer and PageRlExplorationScorer leaves cold_start_lift_to_rank as it is.",
+  "gaps": "The Rust meaning in OutcomeProof/Semantics.lean is written by hand. It is stuck on syntax it does not know, is compared with rustc on samples and is not proved against Rust. The links between functions are written by hand in OutcomeProof/Model.lean. This is about one update that returns, for one post. The score bodies of these four scorers are not run, and the theorem does not say which scorers a pipeline has or in which order. Their update texts are compared byte for byte by the check and not run by rustc there. Filters, selectors and later stages are not covered."
+ },
+ {
+  "id": "rank-is-not-a-place",
+  "level": "source",
+  "check": "checks/ColdStartSelection.py",
+  "theorems": [
+   "ColdStartClosure.rank_is_not_a_place"
+  ],
+  "sources": {
+   "home-mixer/scorers/author_cold_start.rs": [
+    "apply_with_decisions",
+    "apply_cold_start",
+    "cold_start_target",
+    "positions_among_nonzero"
+   ]
+  },
+  "says": "The recorded rank is not the place where the post ends. At the declared defaults the parsed code can record a rank for a post that ends before that place, and for one that ends after it.",
+  "gaps": "Relies on the Rust meaning in ColdProof/Semantics.lean, which is compared with rustc on samples and not proved against it. The text is read by ScoringInputs.readItem, which has the grammar of Bridge.parseItem without its last filter. ColdProof/Semantics.lean refuses what it cannot run instead. The links between functions are written by hand in ColdProof/Model.lean. These are two examples on f64 with a fixed clock and the mean in place of a Beta sample, and the places are those among the scores of this step. A ranker that answers replaces these scores. How often this happens is not known. Declared defaults are not deployed values."
+ }
+]
