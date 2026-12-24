@@ -1,0 +1,97 @@
+[
+ {
+  "id": "fresh-quotes-run",
+  "level": "differential",
+  "check": "checks/FreshQuotes.py",
+  "theorems": [
+   "FreshQuotes.three_settings",
+   "FreshQuotes.plain_posts",
+   "FreshQuotes.what_is_sent",
+   "FreshQuotes.server_switch",
+   "FreshQuotes.exact_numbers",
+   "FreshQuotes.sizes"
+  ],
+  "sources": {
+   "home-mixer/scorers/vm_ranker.rs": [
+    "score"
+   ],
+   "home-mixer/scorers/vm_ranker_request.rs": [
+    "from_query",
+    "build",
+    "candidate"
+   ],
+   "home-mixer/scorers/vm_ranker_debias_payload.rs": [
+    "candidate_payload"
+   ],
+   "vm-ranker/scoring/mod.rs": [
+    "rank",
+    "ranked_candidates"
+   ],
+   "vm-ranker/ranker_service.rs": [
+    "rank"
+   ],
+   "vm-ranker/scoring/value_model.rs": [
+    "compute"
+   ],
+   "vm-ranker/scoring/content_dedup.rs": [
+    "apply"
+   ]
+  },
+  "says": "One fresh request on f64 at the published values, for all four values of VMRankerSendContentDedupInputs and VMRankerSendDebiasInputs. Two posts with different ids and authors, no repost and no reply, quote a third post that is not in the list. They have one predicted like each, 0.45 and 0.5, and no cached or earlier score. The parsed score computes 0.3196 and 0.355, sends one message about both posts, the parsed service with the parsed content dedup answers it, and the parsed merge puts the rows into the posts. The value model gives 0.3196 and 0.26625, because the second post is from out of network. If one of the two switches is on, the quoted id is in the message and the second post ends with 0. If both are off, it ends with 0.26625. The weighted scores are 0.3196 and 0.355 in every setting. These decimals are the exact numbers, and the theorem has them on f64 with bounds.",
+  "gaps": "The posts, the predictions and the answers of the other services are made up. Content dedup is on at the server in every setting, and the server has a config, no DPP and no debias models. A config is off by default in args.rs, and without one content dedup does nothing. Both programs have the same parameters for the value model. The Rust meaning is written by hand and compared with rustc on samples, not proved against Rust. The bytes between the programs are not modeled. powf is a parameter, and the one here is exact where it is needed. What X deploys is not published. The order of the two posts is the same in every setting, and nothing is said about later stages, a feed or how often this happens. No CI run of these files yet: the modules have not been compiled, and the comparison with rustc has not run."
+ },
+ {
+  "id": "fresh-quotes-route",
+  "level": "model",
+  "check": "checks/FreshQuotes.py",
+  "theorems": [
+   "FreshQuotes.opens_fresh",
+   "FreshQuotes.retrieved"
+  ],
+  "sources": {
+   "candidate-pipeline/candidate_pipeline.rs": [
+    "execute_stages",
+    "fetch_candidates"
+   ],
+   "home-mixer/sources/cached_posts_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/thunder_source.rs": [
+    "enable"
+   ],
+   "home-mixer/sources/phoenix_source.rs": [
+    "enable"
+   ],
+   "home-mixer/query_hydrators/cached_posts_query_hydrator.rs": [
+    "CachedPostsQueryHydrator"
+   ]
+  },
+  "says": "On a query whose field for cached posts is that of the request, CachedPostsSource is off and ThunderSource is on. In the runs of RetrievalRoutes.lean at the published defaults, ThunderSource can return the first post and PhoenixSource the second. That holds with an empty cache and with a cache of only these two posts. With 500 usable cached posts the cache is used and neither post comes.",
+  "gaps": "What the sources return is made up, and the small query is that of RetrievalRoutes.lean, with its limits. That the retrieved posts are those that the scorer gets is not one run: the ids and the field for cached posts are equal, and no theorem carries the posts from one stage to the other. checks/RetrievalRoutes.py is about the texts, and the check named here reads only the limit of 500. No CI run of these files yet: the modules have not been compiled, and the comparison with rustc has not run."
+ },
+ {
+  "id": "fresh-quotes-filters",
+  "level": "model",
+  "check": "checks/FreshQuotes.py",
+  "theorems": [
+   "FreshQuotes.different_posts_pass",
+   "FreshQuotes.two_pass",
+   "FreshQuotes.pass_duplicates",
+   "FreshQuotes.same_posts"
+  ],
+  "sources": {
+   "home-mixer/filters/drop_duplicates_filter.rs": [
+    "filter",
+    "deduplicate"
+   ],
+   "home-mixer/filters/retweet_deduplication_filter.rs": [
+    "filter"
+   ],
+   "home-mixer/filters/oon_retweet_reply_filter.rs": [
+    "filter"
+   ]
+  },
+  "says": "Posts with different ids and different originals all pass the parsed DropDuplicatesFilter and then the parsed RetweetDeduplicationFilter, for any query and whatever they quote. They keep their order and every field except retrieval_sources. So the two quotes pass. In a run by the kernel they also pass OONRetweetReplyFilter and still have the quoted id, while of two reposts of the same post one is removed, and so is a second copy of one post. The posts at the filters and at the scorer agree in ids, author, network, quoted id and missing scores.",
+  "gaps": "The other 19 filters before the scorers are not run on these posts, and no theorem joins the filters with the scorer: the two models list the fields of a post in another order, so the agreement is said field by field. That QuoteHydrator runs before the filters is read from the constructor. Other posts of a request are not there, and one with the same id or original could take a place. The compiled filters are compared in checks/EarlySelection.py, and not on these two posts. No CI run of these files yet: the modules have not been compiled, and the comparison with rustc has not run."
+ }
+]
